@@ -17,7 +17,7 @@ import {
 } from "../data/mockAuth";
 import { CURRENT_ORGANIZATION } from "../data/mockData";
 import { normalizeCode, normalizeHostInput, parseCodePayload } from "../domain/codes";
-import type { Organization } from "../types/models";
+import type { Organization, OrganizationRole } from "../types/models";
 
 /**
  * The app's sign-in state, backed by stand-in data for now. The states are the
@@ -30,6 +30,8 @@ export type AuthStatus = "signedOut" | "pending" | "active";
 export type AuthSession = {
   displayName: string;
   email: string;
+  /** The membership's role on the server. Registration never sets "admin". */
+  role: OrganizationRole;
   host: string;
   organization: Organization;
   deviceLabel: string;
@@ -50,6 +52,7 @@ export type PendingWait = {
   host: string;
   displayName?: string;
   email?: string;
+  role?: OrganizationRole;
   deviceLabel?: string;
   /** Shown large for a sign-in request, and matched on the administrator's roll. */
   digits?: string;
@@ -202,6 +205,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       activate({
         displayName: MOCK_MEMBER.displayName,
         email: MOCK_MEMBER.email,
+        role: MOCK_MEMBER.role,
         host: atHost ?? host ?? "",
         organization: CURRENT_ORGANIZATION,
         deviceLabel,
@@ -222,6 +226,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         host: host ?? "",
         displayName: displayName.trim(),
         email: email.trim().toLowerCase(),
+        // A join ticket only ever makes a regular member; an administrator has
+        // to grant a role on the server afterwards.
+        role: "member",
         deviceLabel,
         expiresAt: Date.now() + MOCK_ADDRESS_REQUEST_HOURS * 60 * 60 * 1000,
       });
@@ -244,13 +251,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
 
       if (address === MOCK_MEMBER.email) {
-        setPendingWait({ ...base, displayName: MOCK_MEMBER.displayName, digits: makeDigits() });
+        setPendingWait({
+          ...base,
+          role: MOCK_MEMBER.role,
+          displayName: MOCK_MEMBER.displayName,
+          digits: makeDigits(),
+        });
         return { ok: true };
       }
 
       if (address === MOCK_REMOVED_MEMBER.email) {
         setPendingWait({
           ...base,
+          role: MOCK_REMOVED_MEMBER.role,
           displayName: MOCK_REMOVED_MEMBER.displayName,
           digits: makeDigits(),
           rejoinRemovedOn: MOCK_REMOVED_MEMBER.removedOn,
@@ -274,6 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         organization: CURRENT_ORGANIZATION,
         host: host ?? "",
         email: email.trim().toLowerCase(),
+        role: "member",
         deviceLabel,
         expiresAt: Date.now() + MOCK_ADDRESS_REQUEST_HOURS * 60 * 60 * 1000,
       });
@@ -305,6 +319,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     activate({
       displayName: current.displayName ?? MOCK_MEMBER.displayName,
       email: current.email ?? MOCK_MEMBER.email,
+      role: current.role ?? "member",
       host: current.host,
       organization: current.organization,
       deviceLabel: current.deviceLabel ?? "",
@@ -318,6 +333,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       activate({
         displayName: displayName.trim(),
         email: email.trim().toLowerCase(),
+        role: "member",
         host: host ?? "",
         organization: CURRENT_ORGANIZATION,
         deviceLabel,

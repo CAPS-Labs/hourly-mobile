@@ -25,16 +25,21 @@ export const MOCK_JOIN_TICKET: MockJoinTicket = {
   expiresLabel: "closes in about an hour",
 };
 
-/** The member an enrollment code belongs to. */
+/**
+ * The member an enrollment code belongs to. The role is the server's stored
+ * one, not something the app or the person registering can choose.
+ */
 export const MOCK_MEMBER = {
   displayName: "Peter Schmidt",
   email: "peter@example.org",
+  role: "admin" as const,
 };
 
 /** A member whose membership was removed, so a sign-in can offer a rejoin. */
 export const MOCK_REMOVED_MEMBER = {
   displayName: "Cade Palmer",
   email: "cade@example.org",
+  role: "member" as const,
   removedOn: "14 March 2026",
 };
 

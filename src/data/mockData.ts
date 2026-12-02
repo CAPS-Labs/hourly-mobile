@@ -3,7 +3,6 @@ import {
   ProjectMembership,
   Member,
   Organization,
-  OrganizationRole,
   Opportunity,
 } from "../types/models";
 
@@ -115,11 +114,6 @@ export const OPPORTUNITIES: Opportunity[] = [
 
 // The signed-in member. Project memberships are keyed by this id.
 export const CURRENT_USER_ID = "member-1";
-
-// Stand-in for real auth. Flip this to "member" to preview the app as a regular
-// member: the new/edit project entry points disappear, and invite-only
-// projects the viewer is not approved for are hidden again.
-export const CURRENT_USER_ROLE: OrganizationRole = "admin";
 
 export const MEMBERS: Member[] = [
   { id: CURRENT_USER_ID, name: "Peter Schmidt" },

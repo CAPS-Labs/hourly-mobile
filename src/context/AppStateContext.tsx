@@ -12,7 +12,6 @@ import {
   PROJECT_MEMBERSHIPS,
   CURRENT_ORGANIZATION,
   CURRENT_USER_ID,
-  CURRENT_USER_ROLE,
   MEMBERS,
   ORGANIZATION_TOTAL_HOURS,
   OPPORTUNITIES,
@@ -106,6 +105,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const isSeededMember = viewerEmail === MOCK_MEMBER.email;
   const viewerId = isSeededMember ? CURRENT_USER_ID : `member:${viewerEmail}`;
   const viewerName = session?.displayName ?? MOCK_MEMBER.displayName;
+  // Management powers follow the membership's role, so someone who just
+  // registered is a regular member until an administrator promotes them.
+  const viewerRole: OrganizationRole = session?.role ?? "member";
 
   // The roster lists the viewer by their own name, ahead of the seeded members.
   const members = useMemo(() => {
@@ -273,7 +275,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       projectMemberships,
       requestProjectAccess,
       cancelProjectAccessRequest,
-      viewerRole: CURRENT_USER_ROLE,
+      viewerRole,
       members,
       createProject,
       updateProject,
@@ -303,6 +305,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       submissions,
       submitHours,
       members,
+      viewerRole,
     ]
   );
 
