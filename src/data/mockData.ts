@@ -14,16 +14,6 @@ export const CURRENT_ORGANIZATION: Organization = {
   slogan: "Lending a hand to those in need since 2025.",
 };
 
-// Organizations a new member can register with before they have joined one.
-export const ORGANIZATIONS: Organization[] = [
-  CURRENT_ORGANIZATION,
-  {
-    id: 2,
-    name: "Food Bank",
-    slogan: "Providing meals to those in need.",
-  },
-];
-
 export const ORGANIZATION_TOTAL_HOURS = 1240;
 
 // Hours already on the member's record before this session.

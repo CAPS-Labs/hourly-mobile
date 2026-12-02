@@ -22,6 +22,12 @@
     "plugins": [
       "expo-status-bar",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Hourly uses the camera only to read an enrollment or join code."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",

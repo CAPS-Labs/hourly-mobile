@@ -18,6 +18,8 @@ import {
   OPPORTUNITIES,
   STARTING_PERSONAL_HOURS,
 } from "../data/mockData";
+import { MOCK_MEMBER } from "../data/mockAuth";
+import { useAuth } from "./AuthContext";
 import {
   AccessStatus,
   Project,
@@ -94,6 +96,23 @@ const AppStateContext = createContext<AppState | null>(null);
  * it to the screens. Everything here is session-local mock data for now.
  */
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const { session } = useAuth();
+
+  // The viewer the tabs act as is whoever the auth gate signed in, not the
+  // stand-in member the seed data was written around. The seeded member keeps
+  // `CURRENT_USER_ID` so the mock roster, hours and memberships still line up
+  // when they sign in; everyone else gets an id of their own.
+  const viewerEmail = (session?.email ?? MOCK_MEMBER.email).trim().toLowerCase();
+  const isSeededMember = viewerEmail === MOCK_MEMBER.email;
+  const viewerId = isSeededMember ? CURRENT_USER_ID : `member:${viewerEmail}`;
+  const viewerName = session?.displayName ?? MOCK_MEMBER.displayName;
+
+  // The roster lists the viewer by their own name, ahead of the seeded members.
+  const members = useMemo(() => {
+    const others = MEMBERS.filter((member) => member.id !== viewerId);
+    return [{ id: viewerId, name: viewerName }, ...others];
+  }, [viewerId, viewerName]);
+
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
   const [signedUpOpportunityIds, setSignedUpOpportunityIds] = useState<number[]>([]);
@@ -129,7 +148,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const requestProjectAccess = useCallback((projectId: number) => {
     setAllProjectMemberships((current) => {
       const existing = current.find(
-        (entry) => entry.projectId === projectId && entry.userId === CURRENT_USER_ID
+        (entry) => entry.projectId === projectId && entry.userId === viewerId
       );
 
       if (existing && existing.status !== "denied") {
@@ -138,7 +157,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       const requested: ProjectMembership = {
         projectId,
-        userId: CURRENT_USER_ID,
+        userId: viewerId,
         status: "pending",
       };
 
@@ -146,7 +165,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         ? current.map((entry) => (entry === existing ? requested : entry))
         : [...current, requested];
     });
-  }, []);
+  }, [viewerId]);
 
   // Only a request still waiting can be recalled. An approval or a denial is a
   // decision someone already made, so this never clears one by accident.
@@ -156,16 +175,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         (entry) =>
           !(
             entry.projectId === projectId &&
-            entry.userId === CURRENT_USER_ID &&
+            entry.userId === viewerId &&
             entry.status === "pending"
           )
       )
     );
-  }, []);
+  }, [viewerId]);
 
   const projectMemberships = useMemo(
-    () => allProjectMemberships.filter((entry) => entry.userId === CURRENT_USER_ID),
-    [allProjectMemberships]
+    () => allProjectMemberships.filter((entry) => entry.userId === viewerId),
+    [allProjectMemberships, viewerId]
   );
 
   const membershipsFor = useCallback(
@@ -216,9 +235,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [opportunities]
   );
 
+  // The seeded hours belong to the seeded member's record, so a new registrant
+  // starts from zero rather than inheriting them.
   const personalHours = useMemo(
-    () => STARTING_PERSONAL_HOURS + submissions.reduce((sum, entry) => sum + entry.hours, 0),
-    [submissions]
+    () =>
+      (isSeededMember ? STARTING_PERSONAL_HOURS : 0) +
+      submissions.reduce((sum, entry) => sum + entry.hours, 0),
+    [isSeededMember, submissions]
   );
 
   const hoursByProject = useMemo(
@@ -251,7 +274,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       requestProjectAccess,
       cancelProjectAccessRequest,
       viewerRole: CURRENT_USER_ROLE,
-      members: MEMBERS,
+      members,
       createProject,
       updateProject,
       membershipsFor,
@@ -279,6 +302,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       setProjectMembership,
       submissions,
       submitHours,
+      members,
     ]
   );
 
