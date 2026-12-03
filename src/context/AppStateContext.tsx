@@ -2,8 +2,8 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
@@ -17,6 +17,7 @@ import {
   OPPORTUNITIES,
   STARTING_PERSONAL_HOURS,
 } from "../data/mockData";
+import { hourRepository, NewHourEntry } from "../data/hourRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
 import { useAuth } from "./AuthContext";
 import {
@@ -30,12 +31,6 @@ import {
   OrganizationRole,
   Opportunity,
 } from "../types/models";
-
-type SubmitHoursInput = {
-  hours: number;
-  projectId: number;
-  notes: string;
-};
 
 type ProjectInput = {
   name: string;
@@ -85,7 +80,8 @@ type AppState = {
   submissions: HourEntry[];
   /** Total hours per project, biggest first. Projects with no hours are omitted. */
   hoursByProject: { project: Project; hours: number }[];
-  submitHours: (input: SubmitHoursInput) => void;
+  /** Resolves to an error message when the hour store refused the entry. */
+  submitHours: (input: NewHourEntry) => Promise<string | null>;
 };
 
 const AppStateContext = createContext<AppState | null>(null);
@@ -121,9 +117,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [submissions, setSubmissions] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
-  // Submission ids double as list keys, so they must never repeat. Date.now()
-  // collides when two submissions land in the same millisecond; a counter does not.
-  const nextSubmissionId = useRef(1);
+  // The store is the record of truth, so the member's hours are read back from
+  // it whenever the account changes rather than trusted from the previous one.
+  useEffect(() => {
+    let cancelled = false;
+
+    hourRepository
+      .list(viewerId)
+      .catch(() => [])
+      .then((entries) => {
+        if (!cancelled) {
+          setSubmissions(entries);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerId]);
 
   const toggleOpportunitySignUp = useCallback((opportunityId: number) => {
     setSignedUpOpportunityIds((current) =>
@@ -133,12 +144,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const submitHours = useCallback(({ hours, projectId, notes }: SubmitHoursInput) => {
-    // Allocate outside the updater: React may replay updaters, and an increment
-    // inside one would burn ids on every replay.
-    const id = nextSubmissionId.current++;
-    setSubmissions((current) => [{ id, hours, projectId, notes }, ...current]);
-  }, []);
+  const submitHours = useCallback(
+    async ({ hours, projectId, notes }: NewHourEntry) => {
+      try {
+        const stored = await hourRepository.submit(viewerId, { hours, projectId, notes });
+        setSubmissions((current) => [stored, ...current]);
+        return null;
+      } catch {
+        // The store is the only record of truth, so a failed write adds nothing.
+        return "Those hours could not be saved. Try again.";
+      }
+    },
+    [viewerId]
+  );
 
   const isSignedUp = useCallback(
     (opportunityId: number) => signedUpOpportunityIds.includes(opportunityId),

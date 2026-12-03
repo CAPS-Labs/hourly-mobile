@@ -21,6 +21,8 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
   const [notesInput, setNotesInput] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Only projects this member actually serves in can receive hours: open ones
   // plus the restricted ones they have been approved for.
@@ -35,6 +37,8 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
     setNotesInput("");
     setSelectedProjectId(null);
     setPickerVisible(false);
+    setSubmitting(false);
+    setSubmitError(null);
   };
 
   const close = () => {
@@ -42,12 +46,27 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
     onClose();
   };
 
-  const handleSubmit = () => {
-    if (!canSubmit || !selectedProject) {
+  const handleSubmit = async () => {
+    if (!canSubmit || !selectedProject || submitting) {
       return;
     }
 
-    submitHours({ hours, projectId: selectedProject.id, notes: notesInput.trim() });
+    setSubmitting(true);
+    setSubmitError(null);
+
+    const message = await submitHours({
+      hours,
+      projectId: selectedProject.id,
+      notes: notesInput.trim(),
+    });
+
+    if (message) {
+      // Keep the form filled in so the person can retry what they typed.
+      setSubmitting(false);
+      setSubmitError(message);
+      return;
+    }
+
     close();
   };
 
@@ -93,17 +112,19 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
           style={[styles.FieldInput, styles.NotesInput]}
         />
 
+        {!!submitError && <Text style={styles.ErrorText}>{submitError}</Text>}
+
         <Pressable
-          disabled={!canSubmit}
+          disabled={!canSubmit || submitting}
           onPress={handleSubmit}
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
-            !canSubmit && styles.ButtonDisabled,
+            (!canSubmit || submitting) && styles.ButtonDisabled,
             pressed && { opacity: 0.8 },
           ]}
         >
-          <Text style={styles.ButtonText}>Submit Hours</Text>
+          <Text style={styles.ButtonText}>{submitting ? "Submitting…" : "Submit Hours"}</Text>
         </Pressable>
 
         <Pressable
@@ -213,6 +234,12 @@ const styles = StyleSheet.create({
   },
   NotesInput: {
     marginBottom: 26,
+  },
+  ErrorText: {
+    color: "#F0B4B4",
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 16,
   },
   SelectInput: {
     backgroundColor: Colors.card,
