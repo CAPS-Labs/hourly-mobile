@@ -11,8 +11,8 @@ import type { RosterStackParamList } from "../navigation/RosterStack";
 type Props = NativeStackScreenProps<RosterStackParamList, "RosterHome">;
 
 /**
- * The admin's roster: every volunteer with their hours, biggest first. Ids stay
- * out of the UI; a row opens the person for the details and the actions.
+ * The admin's roster: every volunteer with their hours, alphabetical by last
+ * name. Ids stay out of the UI; a row opens the person for the details and actions.
  */
 export default function RosterScreen({ navigation }: Props) {
   const {
@@ -49,7 +49,7 @@ export default function RosterScreen({ navigation }: Props) {
       >
         <Text style={styles.Title}>Roster</Text>
         <Text style={styles.Subtitle}>
-          Everyone serving with {organization.name}, by hours logged.
+          Everyone serving with {organization.name}, by last name.
         </Text>
 
         <View style={styles.SummaryRow}>

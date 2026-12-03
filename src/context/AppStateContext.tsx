@@ -62,7 +62,7 @@ type AppState = {
   viewerId: string;
   viewerRole: OrganizationRole;
   members: Member[];
-  /** Everyone with their hours, biggest first. */
+  /** Everyone with their hours, alphabetical by last name. */
   roster: RosterEntry[];
   projects: Project[];
   opportunities: Opportunity[];
@@ -119,6 +119,20 @@ function sumHours(rows: HourEntry[]) {
   return rows.reduce((sum, entry) => sum + entry.hours, 0);
 }
 
+/** A person's surname — the last word of the name they registered with. */
+function surname(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : "";
+}
+
+/** Roster order: surname first, then the whole name so two Smiths stay ordered. */
+function compareByLastName(a: Member, b: Member) {
+  return (
+    surname(a.name).localeCompare(surname(b.name), undefined, { sensitivity: "base" }) ||
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+  );
+}
+
 /**
  * Holds the organization's state: the roster with their roles, projects,
  * sign-ups and everyone's hours. Everything here is session-local mock data.
@@ -146,7 +160,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return stored ? stored.role : session?.role ?? "member";
   }, [rosterMembers, session?.role, viewerId]);
 
-  // The roster lists the viewer by their own name, ahead of the seeded members.
+  // Member lists carry the viewer by their own name instead of the seeded copy.
   const members = useMemo(
     () => [
       { id: viewerId, name: viewerName, role: viewerRole },
@@ -436,7 +450,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             lastLoggedAt: rows.length > 0 ? rows[0].createdAt : null,
           };
         })
-        .sort((a, b) => b.hours - a.hours),
+        .sort(compareByLastName),
     [entries, members]
   );
 
