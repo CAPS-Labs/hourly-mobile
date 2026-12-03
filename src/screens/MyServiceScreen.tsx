@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
+import type { HourEntry } from "../types/models";
 
 /**
  * The viewer's own service record: total hours, the submit-hours entry point,
@@ -13,8 +14,10 @@ export default function MyServiceScreen() {
   const { organization, personalHours, submissions, projects, hoursByProject } = useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
 
-  const projectName = (projectId: number) =>
-    projects.find((project) => project.id === projectId)?.name ?? "No project";
+  const projectLabel = (entry: HourEntry) =>
+    entry.projectName ||
+    projects.find((project) => project.id === entry.projectId)?.name ||
+    "No project";
 
   return (
     <View style={styles.Screen}>
@@ -67,7 +70,7 @@ export default function MyServiceScreen() {
             <View key={entry.id} style={styles.SubmissionCard}>
               <View style={styles.SubmissionRow}>
                 <Text style={styles.SubmissionHours}>{entry.hours} hrs</Text>
-                <Text style={styles.SubmissionField}>{projectName(entry.projectId)}</Text>
+                <Text style={styles.SubmissionField}>{projectLabel(entry)}</Text>
               </View>
 
               {!!entry.notes && <Text style={styles.SubmissionNotes}>{entry.notes}</Text>}

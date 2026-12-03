@@ -145,9 +145,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const submitHours = useCallback(
-    async ({ hours, projectId, notes }: NewHourEntry) => {
+    async (input: NewHourEntry) => {
       try {
-        const stored = await hourRepository.submit(viewerId, { hours, projectId, notes });
+        const stored = await hourRepository.submit(viewerId, input);
         setSubmissions((current) => [stored, ...current]);
         return null;
       } catch {

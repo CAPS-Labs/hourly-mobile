@@ -55,7 +55,9 @@ export type Opportunity = {
 export type HourEntry = {
   id: number;
   hours: number;
-  /** The project the hours were served in. */
-  projectId: number;
+  /** The project the hours were served in, or null when it was never posted. */
+  projectId: number | null;
+  /** The name typed for an unposted project; empty when the project was posted. */
+  projectName: string;
   notes: string;
 };

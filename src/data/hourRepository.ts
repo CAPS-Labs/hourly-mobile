@@ -3,7 +3,10 @@ import type { HourEntry } from "../types/models";
 /** What a submission carries before the store assigns it an id. */
 export type NewHourEntry = {
   hours: number;
-  projectId: number;
+  /** Null for work that never became a posted project. */
+  projectId: number | null;
+  /** Required when `projectId` is null, empty otherwise. */
+  projectName: string;
   notes: string;
 };
 
@@ -29,8 +32,8 @@ let nextId = 1;
 
 export const hourRepository: HourRepository = {
   list: async (userId) => [...(byUser.get(userId) ?? [])],
-  submit: async (userId, { hours, projectId, notes }) => {
-    const entry: HourEntry = { id: nextId++, hours, projectId, notes };
+  submit: async (userId, input) => {
+    const entry: HourEntry = { id: nextId++, ...input };
     byUser.set(userId, [entry, ...(byUser.get(userId) ?? [])]);
     return entry;
   },
