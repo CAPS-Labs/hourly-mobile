@@ -196,21 +196,31 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
           <>
             <Text style={styles.SectionLabel}>Access</Text>
 
-            <Pressable
-              onPress={() =>
-                setMemberRole(member.id, member.role === "admin" ? "member" : "admin")
-              }
-              accessibilityRole="button"
-              accessibilityLabel={
-                member.role === "admin" ? "Remove administrator" : "Make administrator"
-              }
-              style={({ pressed }) => [styles.ActionRow, pressed && { opacity: 0.8 }]}
-            >
-              <Text style={styles.ActionLabel}>
-                {member.role === "admin" ? "Remove administrator" : "Make administrator"}
-              </Text>
-              <Text style={styles.ActionChevron}>›</Text>
-            </Pressable>
+            <View style={styles.ActionRow}>
+              <Text style={styles.ActionLabel}>Administrator</Text>
+
+              <Pressable
+                onPress={() =>
+                  setMemberRole(member.id, member.role === "admin" ? "member" : "admin")
+                }
+                accessibilityRole="button"
+                accessibilityState={{ selected: member.role === "admin" }}
+                accessibilityLabel={
+                  member.role === "admin" ? "Remove administrator" : "Make administrator"
+                }
+                style={({ pressed }) => [
+                  styles.ToggleButton,
+                  member.role === "admin" && styles.ToggleButtonOn,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                <Text
+                  style={[styles.ToggleText, member.role === "admin" && styles.ToggleTextOn]}
+                >
+                  {member.role === "admin" ? "Remove administrator" : "Make administrator"}
+                </Text>
+              </Pressable>
+            </View>
 
             <Pressable
               onPress={() => setRemoveOpen(true)}
@@ -486,10 +496,6 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 15,
     fontWeight: "600",
-  },
-  ActionChevron: {
-    color: Colors.secondaryText,
-    fontSize: 18,
   },
   DangerRow: {
     borderRadius: 14,
