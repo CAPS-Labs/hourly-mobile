@@ -42,6 +42,11 @@ export type ProjectMembership = {
    * project they were not in: stepping down takes it away again.
    */
   addedForCoordinator?: boolean;
+  /**
+   * The status an appointment overrode — a pending request it approved — put
+   * back when the coordinator role is taken away again.
+   */
+  statusBeforeCoordinator?: AccessStatus;
 };
 
 /** Someone who belongs to the organization. */

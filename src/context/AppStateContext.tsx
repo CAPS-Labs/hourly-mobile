@@ -355,11 +355,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           );
         }
 
-        return current.map((entry) =>
-          entry.projectId === projectId && entry.userId === userId
-            ? { ...entry, status: coordinator ? "approved" : entry.status, coordinator }
-            : entry
-        );
+        return current.map((entry) => {
+          if (entry.projectId !== projectId || entry.userId !== userId) {
+            return entry;
+          }
+
+          if (coordinator) {
+            // Remember what the appointment overrode, so a request that was
+            // waiting goes back to waiting if the admin changes their mind.
+            return {
+              ...entry,
+              status: "approved" as const,
+              coordinator: true,
+              statusBeforeCoordinator:
+                entry.status === "approved" ? entry.statusBeforeCoordinator : entry.status,
+            };
+          }
+
+          const { statusBeforeCoordinator, ...rest } = entry;
+          return {
+            ...rest,
+            status: statusBeforeCoordinator ?? entry.status,
+            coordinator: false,
+          };
+        });
       });
     },
     []
