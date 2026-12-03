@@ -8,12 +8,10 @@ import React, {
 } from "react";
 
 import {
-  MOCK_ADDRESS_REQUEST_HOURS,
+  MOCK_JOIN_REQUEST_HOURS,
   MOCK_JOIN_TICKET,
   MOCK_MEMBER,
-  MOCK_PENDING_EXPIRY_MINUTES,
   MOCK_POLLS_BEFORE_DECISION,
-  MOCK_REMOVED_MEMBER,
 } from "../data/mockAuth";
 import { CURRENT_ORGANIZATION } from "../data/mockData";
 import { normalizeCode, normalizeHostInput, parseCodePayload } from "../domain/codes";
@@ -47,17 +45,12 @@ export type JoinTicket = {
 };
 
 export type PendingWait = {
-  kind: "join" | "ticketSignIn" | "address";
   organization: Organization;
   host: string;
-  displayName?: string;
-  email?: string;
-  role?: OrganizationRole;
-  deviceLabel?: string;
-  /** Shown large for a sign-in request, and matched on the administrator's roll. */
-  digits?: string;
-  /** Set for a sign-in that found a removed membership. */
-  rejoinRemovedOn?: string;
+  displayName: string;
+  email: string;
+  role: OrganizationRole;
+  deviceLabel: string;
   expiresAt: number;
 };
 
@@ -68,7 +61,7 @@ export type CodeResolution =
   | { kind: "invalid"; message: string };
 
 /** What a poll of a pending request came back with. */
-export type PollResult = "waiting" | "active" | "register" | "grant" | "closed";
+export type PollResult = "waiting" | "active" | "closed";
 
 export type RegistrationInput = {
   displayName: string;
@@ -76,18 +69,8 @@ export type RegistrationInput = {
   deviceLabel: string;
 };
 
-export type ContactInput = {
-  email: string;
-  deviceLabel: string;
-};
-
-export type SignInAttempt = { ok: true } | { ok: false; message: string };
-
 export const EMAIL_IN_USE_MESSAGE =
   "That address is already registered here. Ask an administrator to add you.";
-
-export const SIGN_IN_UNAVAILABLE_MESSAGE =
-  "No membership here matches that address. Ask your coordinator, or scan the join code if you are new.";
 
 type AuthState = {
   status: AuthStatus;
@@ -100,10 +83,7 @@ type AuthState = {
   resolveCode: (raw: string) => CodeResolution;
   enroll: (code: string, deviceLabel: string, atHost?: string) => void;
   beginRegistration: (input: RegistrationInput) => string | null;
-  beginTicketSignIn: (input: ContactInput) => SignInAttempt;
-  beginAddressRequest: (input: ContactInput) => void;
   pollPending: () => PollResult;
-  completeApprovedRegistration: (input: RegistrationInput) => void;
   abandonPending: () => void;
   dismissEnrollmentConfirmation: () => void;
   signOut: () => void;
@@ -119,10 +99,6 @@ function ticketAt(host: string): JoinTicket {
     places: MOCK_JOIN_TICKET.places,
     expiresLabel: MOCK_JOIN_TICKET.expiresLabel,
   };
-}
-
-function makeDigits() {
-  return String(Math.floor(1000 + Math.random() * 9000));
 }
 
 /**
@@ -221,7 +197,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       setPendingWait({
-        kind: "join",
         organization: CURRENT_ORGANIZATION,
         host: host ?? "",
         displayName: displayName.trim(),
@@ -230,67 +205,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // to grant a role on the server afterwards.
         role: "member",
         deviceLabel,
-        expiresAt: Date.now() + MOCK_ADDRESS_REQUEST_HOURS * 60 * 60 * 1000,
+        expiresAt: Date.now() + MOCK_JOIN_REQUEST_HOURS * 60 * 60 * 1000,
       });
 
       return null;
-    },
-    [host, setPendingWait]
-  );
-
-  const beginTicketSignIn = useCallback(
-    ({ email, deviceLabel }: ContactInput): SignInAttempt => {
-      const address = email.trim().toLowerCase();
-      const base = {
-        kind: "ticketSignIn" as const,
-        organization: CURRENT_ORGANIZATION,
-        host: host ?? "",
-        email: address,
-        deviceLabel,
-        expiresAt: Date.now() + MOCK_PENDING_EXPIRY_MINUTES * 60 * 1000,
-      };
-
-      if (address === MOCK_MEMBER.email) {
-        setPendingWait({
-          ...base,
-          role: MOCK_MEMBER.role,
-          displayName: MOCK_MEMBER.displayName,
-          digits: makeDigits(),
-        });
-        return { ok: true };
-      }
-
-      if (address === MOCK_REMOVED_MEMBER.email) {
-        setPendingWait({
-          ...base,
-          role: MOCK_REMOVED_MEMBER.role,
-          displayName: MOCK_REMOVED_MEMBER.displayName,
-          digits: makeDigits(),
-          rejoinRemovedOn: MOCK_REMOVED_MEMBER.removedOn,
-        });
-        return { ok: true };
-      }
-
-      // A sign-in ticket for an address that is not a member, and one that does
-      // not exist, read the same (C9.15).
-      return { ok: false, message: SIGN_IN_UNAVAILABLE_MESSAGE };
-    },
-    [host, setPendingWait]
-  );
-
-  const beginAddressRequest = useCallback(
-    ({ email, deviceLabel }: ContactInput) => {
-      // The answer is uniform for every address (C9.19), so nothing here
-      // depends on whether the mock server recognizes it.
-      setPendingWait({
-        kind: "address",
-        organization: CURRENT_ORGANIZATION,
-        host: host ?? "",
-        email: email.trim().toLowerCase(),
-        role: "member",
-        deviceLabel,
-        expiresAt: Date.now() + MOCK_ADDRESS_REQUEST_HOURS * 60 * 60 * 1000,
-      });
     },
     [host, setPendingWait]
   );
@@ -308,39 +226,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return "waiting";
     }
 
-    if (current.kind === "address") {
-      const address = current.email ?? "";
-      const known = address === MOCK_MEMBER.email || address === MOCK_REMOVED_MEMBER.email;
-
-      // A known member is approved with a grant, not a session (C9.21).
-      return known ? "grant" : "register";
-    }
-
     activate({
-      displayName: current.displayName ?? MOCK_MEMBER.displayName,
-      email: current.email ?? MOCK_MEMBER.email,
-      role: current.role ?? "member",
+      displayName: current.displayName,
+      email: current.email,
+      role: current.role,
       host: current.host,
       organization: current.organization,
-      deviceLabel: current.deviceLabel ?? "",
+      deviceLabel: current.deviceLabel,
     });
 
     return "active";
   }, [activate]);
-
-  const completeApprovedRegistration = useCallback(
-    ({ displayName, email, deviceLabel }: RegistrationInput) => {
-      activate({
-        displayName: displayName.trim(),
-        email: email.trim().toLowerCase(),
-        role: "member",
-        host: host ?? "",
-        organization: CURRENT_ORGANIZATION,
-        deviceLabel,
-      });
-    },
-    [activate, host]
-  );
 
   const abandonPending = useCallback(() => {
     pendingRef.current = null;
@@ -371,10 +267,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       resolveCode,
       enroll,
       beginRegistration,
-      beginTicketSignIn,
-      beginAddressRequest,
       pollPending,
-      completeApprovedRegistration,
       abandonPending,
       dismissEnrollmentConfirmation,
       signOut,
@@ -389,10 +282,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       resolveCode,
       enroll,
       beginRegistration,
-      beginTicketSignIn,
-      beginAddressRequest,
       pollPending,
-      completeApprovedRegistration,
       abandonPending,
       dismissEnrollmentConfirmation,
       signOut,

@@ -70,9 +70,6 @@ export const authStyles = StyleSheet.create({
     borderColor: "rgba(255, 255, 255, 0.06)",
     marginBottom: 20,
   },
-  FieldInputLocked: {
-    opacity: 0.6,
-  },
   Button: {
     paddingVertical: 16,
     borderRadius: 999,
@@ -186,14 +183,6 @@ export const authStyles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.4,
     marginTop: 6,
-  },
-  Digits: {
-    color: Colors.text,
-    fontSize: 56,
-    fontWeight: "700",
-    letterSpacing: 12,
-    textAlign: "center",
-    marginVertical: 22,
   },
   FieldHint: {
     color: Colors.secondaryText,

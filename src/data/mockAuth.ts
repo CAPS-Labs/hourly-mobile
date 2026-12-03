@@ -35,14 +35,6 @@ export const MOCK_MEMBER = {
   role: "admin" as const,
 };
 
-/** A member whose membership was removed, so a sign-in can offer a rejoin. */
-export const MOCK_REMOVED_MEMBER = {
-  displayName: "Cade Palmer",
-  email: "cade@example.org",
-  role: "member" as const,
-  removedOn: "14 March 2026",
-};
-
 /**
  * How many foreground polls the stand-in server takes to decide a request.
  * Real approval is a person tapping on another device; two polls keeps the
@@ -50,8 +42,5 @@ export const MOCK_REMOVED_MEMBER = {
  */
 export const MOCK_POLLS_BEFORE_DECISION = 2;
 
-/** How long a sign-in request stays open. */
-export const MOCK_PENDING_EXPIRY_MINUTES = 10;
-
-/** How long an address-only request stays open. */
-export const MOCK_ADDRESS_REQUEST_HOURS = 24;
+/** How long a join request stays open. */
+export const MOCK_JOIN_REQUEST_HOURS = 24;

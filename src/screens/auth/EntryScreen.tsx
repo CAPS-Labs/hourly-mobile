@@ -3,7 +3,6 @@ import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-na
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
-import { isEmailShaped } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
@@ -14,28 +13,24 @@ const DEVICE_LABEL =
   Platform.select({ ios: "iPhone", android: "Android phone", default: "This device" }) ??
   "This device";
 
+const SIGN_IN_CODE_MESSAGE =
+  "That code signs a device in. Ask an administrator for a new code.";
+
 type EnrollConfirm = { host: string; code: string };
-type SignInTicket = { host: string; code: string };
 
 /**
- * The signed-out home: one screen with three inputs (scan, code, address).
- * A scanned payload is routed by its prefix, never by probing the address
- * (C9.2).
+ * The signed-out home: scan a code with the camera, or type one. A scanned
+ * payload is routed by its prefix, never by probing the address (C9.2).
  */
 export default function EntryScreen({ navigation }: Props) {
-  const { host, connect, resolveCode, enroll, beginTicketSignIn, beginAddressRequest } = useAuth();
+  const { host, connect, resolveCode, enroll } = useAuth();
 
   const [codeInput, setCodeInput] = useState("");
-  const [emailInput, setEmailInput] = useState("");
-  const [deviceLabel, setDeviceLabel] = useState(DEVICE_LABEL);
   const [error, setError] = useState<string | null>(null);
 
   const [scanVisible, setScanVisible] = useState(false);
 
   const [enrollConfirm, setEnrollConfirm] = useState<EnrollConfirm | null>(null);
-  const [signInTicket, setSignInTicket] = useState<SignInTicket | null>(null);
-
-  const deviceName = () => deviceLabel.trim() || DEVICE_LABEL;
 
   const submitCode = () => {
     setError(null);
@@ -58,7 +53,7 @@ export default function EntryScreen({ navigation }: Props) {
     }
 
     if (resolved.kind === "signIn") {
-      setError("That code signs a device in. Scan its link instead.");
+      setError(SIGN_IN_CODE_MESSAGE);
       return;
     }
 
@@ -86,7 +81,7 @@ export default function EntryScreen({ navigation }: Props) {
     }
 
     if (resolved.kind === "signIn") {
-      setSignInTicket({ host: resolved.host ?? host ?? "", code: resolved.code });
+      setError(SIGN_IN_CODE_MESSAGE);
       return;
     }
 
@@ -107,29 +102,8 @@ export default function EntryScreen({ navigation }: Props) {
       }
     }
 
-    enroll(enrollConfirm.code, deviceName(), enrollConfirm.host || undefined);
+    enroll(enrollConfirm.code, DEVICE_LABEL, enrollConfirm.host || undefined);
     setEnrollConfirm(null);
-  };
-
-  const submitAddress = () => {
-    setError(null);
-
-    if (!isEmailShaped(emailInput)) {
-      setError("Enter the address you use with your organization.");
-      return;
-    }
-
-    if (signInTicket) {
-      const attempt = beginTicketSignIn({ email: emailInput, deviceLabel: deviceName() });
-
-      if (!attempt.ok) {
-        setError(attempt.message);
-      }
-
-      return;
-    }
-
-    beginAddressRequest({ email: emailInput, deviceLabel: deviceName() });
   };
 
   return (
@@ -216,106 +190,40 @@ export default function EntryScreen({ navigation }: Props) {
               <View style={styles.DividerLine} />
             </View>
 
-            {signInTicket ? (
-              <View style={styles.NoticeCard}>
-                <Text style={styles.NoticeTitle}>Sign-in ticket scanned</Text>
-                <Text style={styles.NoticeBody}>
-                  Enter the address that belongs to your membership. An administrator will let
-                  this phone in.
-                </Text>
-              </View>
-            ) : (
-              <>
-                <Text style={styles.FieldLabel}>Code</Text>
-                <TextInput
-                  value={codeInput}
-                  onChangeText={setCodeInput}
-                  placeholder="ABCD-EFGH-IJKL"
-                  placeholderTextColor="#777"
-                  autoCapitalize="characters"
-                  autoCorrect={false}
-                  returnKeyType="go"
-                  onSubmitEditing={submitCode}
-                  accessibilityLabel="Twelve-character code"
-                  style={styles.FieldInput}
-                />
-
-                <Pressable
-                  disabled={!codeInput.trim()}
-                  onPress={submitCode}
-                  accessibilityRole="button"
-                  accessibilityLabel="Continue with code"
-                  style={({ pressed }) => [
-                    styles.Button,
-                    styles.ButtonPrimary,
-                    !codeInput.trim() && styles.ButtonDisabled,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                >
-                  <Text style={styles.ButtonText}>Continue</Text>
-                </Pressable>
-
-                <View style={styles.DividerRow}>
-                  <View style={styles.DividerLine} />
-                  <Text style={styles.DividerText}>or</Text>
-                  <View style={styles.DividerLine} />
-                </View>
-              </>
-            )}
-
-            <Text style={styles.FieldLabel}>Email</Text>
+            <Text style={styles.FieldLabel}>Code</Text>
             <TextInput
-              value={emailInput}
-              onChangeText={setEmailInput}
-              placeholder="you@example.org"
+              value={codeInput}
+              onChangeText={setCodeInput}
+              placeholder="ABCD-EFGH-IJKL"
               placeholderTextColor="#777"
-              autoCapitalize="none"
+              autoCapitalize="characters"
               autoCorrect={false}
-              keyboardType="email-address"
-              accessibilityLabel="Email address"
-              style={styles.FieldInput}
-            />
-
-            <Text style={styles.FieldLabel}>Device name</Text>
-            <TextInput
-              value={deviceLabel}
-              onChangeText={setDeviceLabel}
-              placeholder="e.g. Pixel 8 — Dee"
-              placeholderTextColor="#777"
-              autoCorrect={false}
-              accessibilityLabel="Device name"
+              returnKeyType="go"
+              onSubmitEditing={submitCode}
+              accessibilityLabel="Twelve-character code"
               style={styles.FieldInput}
             />
 
             <Pressable
-              disabled={!emailInput.trim()}
-              onPress={submitAddress}
+              disabled={!codeInput.trim()}
+              onPress={submitCode}
               accessibilityRole="button"
-              accessibilityLabel={signInTicket ? "Continue" : "Ask to be let in"}
+              accessibilityLabel="Continue with code"
               style={({ pressed }) => [
                 styles.Button,
                 styles.ButtonPrimary,
-                !emailInput.trim() && styles.ButtonDisabled,
+                !codeInput.trim() && styles.ButtonDisabled,
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Text style={styles.ButtonText}>
-                {signInTicket ? "Continue" : "Ask to be let in"}
-              </Text>
+              <Text style={styles.ButtonText}>Continue</Text>
             </Pressable>
 
             <Text style={styles.HintText}>
-              We never send you email. Your address is only how an administrator finds your
-              membership.
+              If you are the only administrator of this organization, whoever installed this
+              server can issue you a code.
             </Text>
           </>
-        )}
-
-        {!enrollConfirm && (
-          <Text style={styles.HintText}>
-            If you are the only administrator of this organization, whoever installed this
-            server can issue you a code.
-          </Text>
         )}
       </ScrollView>
 

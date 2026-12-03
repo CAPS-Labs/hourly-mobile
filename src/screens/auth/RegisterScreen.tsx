@@ -14,16 +14,15 @@ const DEVICE_LABEL =
   "This device";
 
 /**
- * Registration behind a join ticket, and the finishing form for a new
- * volunteer whose address request was approved. Three fields and no password:
- * the display name is the person's own and is never prefilled (C9.4).
+ * Registration behind a join ticket. Three fields and no password: the display
+ * name is the person's own and is never prefilled (C9.4).
  */
 export default function RegisterScreen({ navigation, route }: Props) {
-  const { ticket, email: approvedEmail } = route.params;
-  const { beginRegistration, completeApprovedRegistration } = useAuth();
+  const { ticket } = route.params;
+  const { beginRegistration } = useAuth();
 
   const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState(approvedEmail ?? "");
+  const [email, setEmail] = useState("");
   const [deviceLabel, setDeviceLabel] = useState(DEVICE_LABEL);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,23 +36,15 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
     setError(null);
 
-    const input = {
+    const message = beginRegistration({
       displayName: trimmedName,
       email,
       deviceLabel: deviceLabel.trim() || DEVICE_LABEL,
-    };
+    });
 
-    if (ticket) {
-      const message = beginRegistration(input);
-
-      if (message) {
-        setError(message);
-      }
-
-      return;
+    if (message) {
+      setError(message);
     }
-
-    completeApprovedRegistration(input);
   };
 
   return (
@@ -64,25 +55,19 @@ export default function RegisterScreen({ navigation, route }: Props) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* An approved request cannot be gone back from: the approval is spent
-            once this form is the only way in. */}
-        {!approvedEmail && (
-          <Pressable
-            onPress={() => navigation.goBack()}
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            hitSlop={12}
-            style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
-          >
-            <Text style={styles.BackText}>‹ Back</Text>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          hitSlop={12}
+          style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={styles.BackText}>‹ Back</Text>
+        </Pressable>
 
         <Text style={styles.Title}>Register</Text>
         <Text style={styles.Subtitle}>
-          {ticket
-            ? `${ticket.organization.name} · ${ticket.host}`
-            : "You're approved. Confirm your details to finish signing up."}
+          {ticket.organization.name} · {ticket.host}
         </Text>
 
         {!!error && (
@@ -117,14 +102,11 @@ export default function RegisterScreen({ navigation, route }: Props) {
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="email-address"
-          editable={!approvedEmail}
           accessibilityLabel="Email address"
-          style={[styles.FieldInput, !!approvedEmail && styles.FieldInputLocked]}
+          style={styles.FieldInput}
         />
         <Text style={styles.FieldHint}>
-          {approvedEmail
-            ? "This is the address you asked with. It is how you get back in."
-            : "Your way back in at every door. We never send you email."}
+          Your way back in at every door. We never send you email.
         </Text>
 
         <Text style={styles.FieldLabel}>Device name</Text>
@@ -142,7 +124,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           disabled={!canSubmit}
           onPress={submit}
           accessibilityRole="button"
-          accessibilityLabel={ticket ? "Create account" : "Finish signing up"}
+          accessibilityLabel="Create account"
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
@@ -150,9 +132,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
             pressed && { opacity: 0.85 },
           ]}
         >
-          <Text style={styles.ButtonText}>
-            {ticket ? "Create account" : "Finish signing up"}
-          </Text>
+          <Text style={styles.ButtonText}>Create account</Text>
         </Pressable>
 
         {!canSubmit && (
@@ -161,11 +141,9 @@ export default function RegisterScreen({ navigation, route }: Props) {
           </Text>
         )}
 
-        {!!ticket && (
-          <Text style={styles.HintText}>
-            An administrator still has to approve you before the app opens.
-          </Text>
-        )}
+        <Text style={styles.HintText}>
+          An administrator still has to approve you before the app opens.
+        </Text>
       </ScrollView>
     </View>
   );

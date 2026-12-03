@@ -13,12 +13,12 @@ import WaitingScreen from "../screens/auth/WaitingScreen";
 export type AuthStackParamList = {
   /** First run: type and confirm the server address. */
   Connect: undefined;
-  /** The three ways in: scan, a code, or an address. */
+  /** The two ways in: scan a code, or type one. */
   Entry: undefined;
   /** The doorway behind a scanned join ticket. */
   Join: { ticket: JoinTicket };
-  /** Registration, either from a join ticket or after an approved request. */
-  Register: { ticket?: JoinTicket; email?: string };
+  /** Registration behind a scanned join ticket. */
+  Register: { ticket: JoinTicket };
   /** A pending session that reaches nothing until an administrator decides. */
   Waiting: undefined;
 };
