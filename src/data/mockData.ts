@@ -4,6 +4,7 @@ import {
   Member,
   Organization,
   Opportunity,
+  HourEntry,
 } from "../types/models";
 
 // The organization the whole app is oriented around.
@@ -12,11 +13,6 @@ export const CURRENT_ORGANIZATION: Organization = {
   name: "The Oaks Ambassadors",
   slogan: "Lending a hand to those in need since 2025.",
 };
-
-export const ORGANIZATION_TOTAL_HOURS = 1240;
-
-// Hours already on the member's record before this session.
-export const STARTING_PERSONAL_HOURS = 42;
 
 // Groupings of service opportunities. Members open a project to see the
 // opportunities inside it.
@@ -117,10 +113,10 @@ export const OPPORTUNITIES: Opportunity[] = [
 export const CURRENT_USER_ID = "0001";
 
 export const MEMBERS: Member[] = [
-  { id: CURRENT_USER_ID, name: "Peter Schmidt" },
-  { id: "0002", name: "Cade Palmer" },
-  { id: "0003", name: "Colin Alvis" },
-  { id: "0004", name: "Justice Pepper" },
+  { id: CURRENT_USER_ID, name: "Peter Schmidt", role: "admin" },
+  { id: "0002", name: "Cade Palmer", role: "member" },
+  { id: "0003", name: "Colin Alvis", role: "member" },
+  { id: "0004", name: "Justice Pepper", role: "member" },
 ];
 
 // Seed state. For the current member: Coffee Bar and Concessions are open and
@@ -128,11 +124,41 @@ export const MEMBERS: Member[] = [
 // not (so they can request access), and Publications is invite-only with no
 // invitation, which hides it from them entirely.
 //
-// The other members exist so an admin has something to act on: Jordan and Alex
-// are waiting on Sports Events, and Priya is already in Publications.
+// The other members exist so an admin has something to act on: Cade is waiting
+// on Sports Events, and Colin already runs Publications. Justice runs Sports
+// Events without being an admin, which is the case the coordinator-only rules
+// exist for; Cade's request to that project is theirs to answer.
 export const PROJECT_MEMBERSHIPS: ProjectMembership[] = [
   { projectId: 4, userId: CURRENT_USER_ID, status: "approved" },
   { projectId: 3, userId: "0002", status: "pending" },
-  { projectId: 3, userId: "0004", status: "pending" },
-  { projectId: 5, userId: "0003", status: "approved" },
+  { projectId: 3, userId: "0004", status: "approved", coordinator: true },
+  { projectId: 5, userId: "0003", status: "approved", coordinator: true },
+];
+
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+/**
+ * Hours already logged by the seeded roster, spread over the last three weeks
+ * so the roster, the project leaderboard and the activity feed have something
+ * to show before anyone submits anything. `userId` names the member; the
+ * organization's totals are the sum of these.
+ */
+export const SEED_HOURS: HourEntry[] = [
+  { id: 1, userId: "0004", hours: 4, projectId: 2, projectName: "", notes: "Friday night concessions", createdAt: daysAgo(1) },
+  { id: 2, userId: "0002", hours: 5, projectId: 3, projectName: "", notes: "Basketball staffing", createdAt: daysAgo(1) },
+  { id: 3, userId: "0001", hours: 3, projectId: 1, projectName: "", notes: "Saturday coffee bar", createdAt: daysAgo(2) },
+  { id: 4, userId: "0002", hours: 2, projectId: 1, projectName: "", notes: "", createdAt: daysAgo(2) },
+  { id: 5, userId: "0003", hours: 2, projectId: 5, projectName: "", notes: "Yearbook photos", createdAt: daysAgo(3) },
+  { id: 6, userId: "0003", hours: 4, projectId: 4, projectName: "", notes: "Outreach table", createdAt: daysAgo(4) },
+  { id: 7, userId: "0002", hours: 3, projectId: 2, projectName: "", notes: "", createdAt: daysAgo(5) },
+  { id: 8, userId: "0004", hours: 3, projectId: 1, projectName: "", notes: "Weekend shift", createdAt: daysAgo(6) },
+  { id: 9, userId: "0002", hours: 6, projectId: null, projectName: "Riverside shelter dinner", notes: "Set up with the shelter, never posted as a project", createdAt: daysAgo(7) },
+  { id: 10, userId: "0003", hours: 6, projectId: 4, projectName: "", notes: "Park cleanup", createdAt: daysAgo(8) },
+  { id: 11, userId: "0001", hours: 4, projectId: 2, projectName: "", notes: "", createdAt: daysAgo(9) },
+  { id: 12, userId: "0002", hours: 4, projectId: 3, projectName: "", notes: "Setup and teardown", createdAt: daysAgo(12) },
+  { id: 13, userId: "0004", hours: 5, projectId: 3, projectName: "", notes: "", createdAt: daysAgo(14) },
+  { id: 14, userId: "0001", hours: 2.5, projectId: 4, projectName: "", notes: "Cleanup morning", createdAt: daysAgo(16) },
+  { id: 15, userId: "0003", hours: 3.5, projectId: 1, projectName: "", notes: "", createdAt: daysAgo(18) },
+  { id: 16, userId: "0004", hours: 2, projectId: 4, projectName: "", notes: "", createdAt: daysAgo(21) },
 ];

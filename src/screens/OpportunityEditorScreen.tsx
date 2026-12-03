@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
-import { isAdmin } from "../domain/access";
+import { canManageProject } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "OpportunityEditor">;
@@ -15,7 +15,7 @@ type Props = NativeStackScreenProps<ProjectsStackParamList, "OpportunityEditor">
  * positive whole number of spots.
  */
 export default function OpportunityEditorScreen({ navigation, route }: Props) {
-  const { projects, createOpportunity, viewerRole } = useAppState();
+  const { projects, createOpportunity, viewerRole, projectMemberships } = useAppState();
 
   const { projectId } = route.params;
   const project = projects.find((entry) => entry.id === projectId);
@@ -37,14 +37,14 @@ export default function OpportunityEditorScreen({ navigation, route }: Props) {
     </Pressable>
   );
 
-  if (!isAdmin(viewerRole)) {
+  if (!canManageProject(projectId, projectMemberships, viewerRole)) {
     return (
       <View style={styles.Screen}>
         <View style={styles.Content}>
           {back}
           <Text style={styles.Title}>Admins only</Text>
           <Text style={styles.Subtitle}>
-            Only organization admins can add service opportunities.
+            Only organization admins, or this project's coordinator, can add service opportunities.
           </Text>
         </View>
       </View>

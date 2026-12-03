@@ -8,7 +8,7 @@ import type { HourEntry } from "../types/models";
 
 /**
  * The viewer's own service record: total hours, the submit-hours entry point,
- * and the list of hours they have logged this session.
+ * and the hours on their record.
  */
 export default function MyServiceScreen() {
   const { organization, personalHours, submissions, projects, hoursByProject } = useAppState();
@@ -46,7 +46,7 @@ export default function MyServiceScreen() {
 
         {hoursByProject.length > 0 && (
           <>
-            <Text style={styles.SectionTitle}>By Project (This Session)</Text>
+            <Text style={styles.SectionTitle}>By Project</Text>
 
             <View style={styles.BreakdownCard}>
               {hoursByProject.map((row) => (

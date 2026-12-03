@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
 import { useAuth } from "../context/AuthContext";
+import { useAppState } from "../context/AppStateContext";
 
 /** "Dee Okafor" becomes "DO"; a single word gives its first two letters. */
 function initialsFor(name: string) {
@@ -26,7 +27,18 @@ function initialsFor(name: string) {
  */
 export default function AccountMenu() {
   const { session, signOut } = useAuth();
+  const { viewerRole, viewerId, setMemberRole } = useAppState();
   const [open, setOpen] = useState(false);
+  // The developer grant stands in for the server console until there is one,
+  // so it stays folded away behind a long press on the avatar.
+  const [devTools, setDevTools] = useState(false);
+
+  // Closing folds the developer controls away again, so a later plain tap on
+  // the avatar shows only what a member is meant to see.
+  const close = () => {
+    setOpen(false);
+    setDevTools(false);
+  };
 
   if (!session) {
     return null;
@@ -36,6 +48,10 @@ export default function AccountMenu() {
     <>
       <Pressable
         onPress={() => setOpen(true)}
+        onLongPress={() => {
+          setDevTools(true);
+          setOpen(true);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`Account for ${session.displayName}`}
         hitSlop={8}
@@ -48,12 +64,12 @@ export default function AccountMenu() {
         visible={open}
         transparent
         animationType="fade"
-        onRequestClose={() => setOpen(false)}
+        onRequestClose={close}
       >
         <View style={styles.Backdrop}>
           <Pressable
             style={StyleSheet.absoluteFill}
-            onPress={() => setOpen(false)}
+            onPress={close}
             accessibilityRole="button"
             accessibilityLabel="Close account"
           />
@@ -62,12 +78,39 @@ export default function AccountMenu() {
             <Text style={styles.CardLabel}>Signed in as</Text>
             <Text style={styles.Name}>{session.displayName}</Text>
             <Text style={styles.Meta}>
-              {session.role === "admin" ? "Administrator" : "Member"}
+              {viewerRole === "admin" ? "Administrator" : "Member"}
             </Text>
             <Text style={styles.Meta}>at {session.host}</Text>
 
             <View style={styles.Divider} />
             <Text style={styles.Meta}>{session.deviceLabel}</Text>
+
+            {__DEV__ && devTools && viewerRole !== "admin" && (
+              <>
+                <View style={styles.Divider} />
+                <Text style={styles.CardLabel}>Developer</Text>
+
+                <Pressable
+                  onPress={() => {
+                    setMemberRole(viewerId, "admin");
+                    close();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Grant admin"
+                  style={({ pressed }) => [
+                    styles.Button,
+                    styles.DevButton,
+                    pressed && { opacity: 0.85 },
+                  ]}
+                >
+                  <Text style={styles.DevButtonText}>Grant admin</Text>
+                </Pressable>
+
+                <Text style={styles.DevNote}>
+                  Stands in for the grant an administrator will issue from the server console.
+                </Text>
+              </>
+            )}
 
             <Pressable
               onPress={signOut}
@@ -83,7 +126,7 @@ export default function AccountMenu() {
             </Pressable>
 
             <Pressable
-              onPress={() => setOpen(false)}
+              onPress={close}
               accessibilityRole="button"
               accessibilityLabel="Cancel"
               style={({ pressed }) => [
@@ -161,6 +204,23 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "rgba(255, 255, 255, 0.08)",
     marginVertical: 16,
+  },
+  DevButton: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+  },
+  DevButtonText: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  DevNote: {
+    color: Colors.secondaryText,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 8,
   },
   Button: {
     paddingVertical: 14,

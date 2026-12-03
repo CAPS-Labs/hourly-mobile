@@ -4,7 +4,12 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
-import { canSignUpInProject, canViewProject, isAdmin, statusInProject } from "../domain/access";
+import {
+  canManageProject,
+  canSignUpInProject,
+  canViewProject,
+  statusInProject,
+} from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectDetail">;
@@ -57,7 +62,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
   const opportunities = opportunitiesInProject(project.id);
   const canSignUp = canSignUpInProject(project, projectMemberships, viewerRole);
   const pending = statusInProject(project.id, projectMemberships) === "pending";
-  const admin = isAdmin(viewerRole);
+  const canManage = canManageProject(project.id, projectMemberships, viewerRole);
 
   return (
     <View style={styles.Screen}>
@@ -71,7 +76,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
         <Text style={styles.Title}>{project.name}</Text>
         <Text style={styles.Subtitle}>{project.description}</Text>
 
-        {admin && (
+        {canManage && (
           <View style={styles.AdminActions}>
             <Pressable
               onPress={() =>
@@ -119,7 +124,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
 
         {opportunities.length === 0 ? (
           <Text style={styles.Empty}>
-            {admin
+            {canManage
               ? "No opportunities in this project yet. Tap New opportunity to add the first shift."
               : "No opportunities in this project yet. Check back soon."}
           </Text>

@@ -8,6 +8,7 @@ import React, {
 } from "react";
 
 import {
+  MOCK_COORDINATOR,
   MOCK_JOIN_REQUEST_HOURS,
   MOCK_JOIN_TICKET,
   MOCK_MEMBER,
@@ -186,12 +187,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const enroll = useCallback(
-    (_code: string, deviceLabel: string, atHost?: string) => {
+    (code: string, deviceLabel: string, atHost?: string) => {
+      // One code belongs to the seeded coordinator instead of the administrator,
+      // so the coordinator-only views can be reached during development. It is
+      // the server's account either way: nothing here lets a person pick a role.
+      const coordinator = normalizeCode(code) === normalizeCode(MOCK_COORDINATOR.code);
+
       setJustEnrolled(true);
       activate({
-        userId: CURRENT_USER_ID,
-        displayName: MOCK_MEMBER.displayName,
-        role: MOCK_MEMBER.role,
+        userId: coordinator ? MOCK_COORDINATOR.userId : CURRENT_USER_ID,
+        displayName: coordinator ? MOCK_COORDINATOR.displayName : MOCK_MEMBER.displayName,
+        role: coordinator ? MOCK_COORDINATOR.role : MOCK_MEMBER.role,
         host: atHost ?? host ?? "",
         organization: CURRENT_ORGANIZATION,
         deviceLabel,

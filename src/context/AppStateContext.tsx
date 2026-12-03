@@ -13,9 +13,7 @@ import {
   CURRENT_ORGANIZATION,
   CURRENT_USER_ID,
   MEMBERS,
-  ORGANIZATION_TOTAL_HOURS,
   OPPORTUNITIES,
-  STARTING_PERSONAL_HOURS,
 } from "../data/mockData";
 import { hourRepository, NewHourEntry } from "../data/hourRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
@@ -46,27 +44,45 @@ type OpportunityInput = {
   spots: number;
 };
 
+/** A roster row: the member, their hours, and when they last logged any. */
+export type RosterEntry = Member & {
+  hours: number;
+  lastLoggedAt: string | null;
+};
+
 type AppState = {
   organization: Organization;
+  /** Every member's hours together. */
   organizationTotalHours: number;
+  /** Hours logged in the last seven days, by anyone. */
+  hoursThisWeek: number;
+  volunteerCount: number;
   personalHours: number;
+  /** The signed-in member's id. It names them in the data, never in the UI. */
+  viewerId: string;
+  viewerRole: OrganizationRole;
+  members: Member[];
+  /** Everyone with their hours, biggest first. */
+  roster: RosterEntry[];
   projects: Project[];
   opportunities: Opportunity[];
   opportunitiesInProject: (projectId: number) => Opportunity[];
-  /** Admin action: add an opportunity to a project. */
+  /** Admin or coordinator action: add an opportunity to a project. */
   createOpportunity: (input: OpportunityInput) => void;
   signedUpOpportunityIds: number[];
   isSignedUp: (opportunityId: number) => boolean;
   toggleOpportunitySignUp: (opportunityId: number) => void;
   /** The current member's memberships, for the access rules in domain/access. */
   projectMemberships: ProjectMembership[];
+  /** One person's memberships, for the roster's coordinator controls. */
+  membershipsOf: (userId: string) => ProjectMembership[];
   requestProjectAccess: (projectId: number) => void;
   /** A member withdrawing their own request before it is decided. */
   cancelProjectAccessRequest: (projectId: number) => void;
+  /** Project requests still waiting on a decision, across every project. */
+  pendingRequestCount: number;
 
-  // Admin surface. The screens gate these behind isAdmin; they are dumb writers.
-  viewerRole: OrganizationRole;
-  members: Member[];
+  // Admin surface. The screens gate these behind the role; they are dumb writers.
   createProject: (input: ProjectInput) => void;
   updateProject: (projectId: number, input: Partial<ProjectInput>) => void;
   /** Everyone's membership in one project, not just the viewer's. */
@@ -77,56 +93,79 @@ type AppState = {
     userId: string,
     status: AccessStatus | null
   ) => void;
+  /** Give or take away the running of one project. */
+  setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
+  setMemberRole: (userId: string, role: OrganizationRole) => void;
+  /** Remove someone and everything they were part of. */
+  removeMember: (userId: string) => void;
+
   submissions: HourEntry[];
-  /** Total hours per project, biggest first. Projects with no hours are omitted. */
+  /** The viewer's hours per project, biggest first. */
   hoursByProject: { project: Project; hours: number }[];
+  /** Everyone's hours per project, biggest first. */
+  organizationHoursByProject: { project: Project; hours: number }[];
+  /** The newest entries across the organization. */
+  recentHours: HourEntry[];
+  hoursFor: (userId: string) => HourEntry[];
   /** Resolves to an error message when the hour store refused the entry. */
   submitHours: (input: NewHourEntry) => Promise<string | null>;
 };
 
 const AppStateContext = createContext<AppState | null>(null);
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+function sumHours(rows: HourEntry[]) {
+  return rows.reduce((sum, entry) => sum + entry.hours, 0);
+}
+
 /**
- * Holds the in-memory app state (projects, sign-ups, submitted hours) and hands
- * it to the screens. Everything here is session-local mock data for now.
+ * Holds the organization's state: the roster with their roles, projects,
+ * sign-ups and everyone's hours. Everything here is session-local mock data.
  */
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
 
   // The viewer the tabs act as is whoever the auth gate signed in, and the
-  // membership id travels with the session. The seeded member keeps
-  // `CURRENT_USER_ID` so the mock roster, hours and memberships still line up
-  // when they sign in; a registration gets the id it was assigned.
+  // membership id travels with the session.
   const viewerId = session?.userId ?? CURRENT_USER_ID;
-  const isSeededMember = viewerId === CURRENT_USER_ID;
   const viewerName = session?.displayName ?? MOCK_MEMBER.displayName;
-  // Management powers follow the membership's role, so someone who just
-  // registered is a regular member until an administrator promotes them.
-  const viewerRole: OrganizationRole = session?.role ?? "member";
 
-  // The roster lists the viewer by their own name, ahead of the seeded members.
-  const members = useMemo(() => {
-    const others = MEMBERS.filter((member) => member.id !== viewerId);
-    return [{ id: viewerId, name: viewerName }, ...others];
-  }, [viewerId, viewerName]);
-
+  const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
   const [signedUpOpportunityIds, setSignedUpOpportunityIds] = useState<number[]>([]);
-  const [submissions, setSubmissions] = useState<HourEntry[]>([]);
+  const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
-  // The store is the record of truth, so the member's hours are read back from
-  // it whenever the account changes rather than trusted from the previous one.
+
+  // Management powers follow the roster, so a grant made from the roster (or
+  // the developer stand-in) takes effect immediately.
+  const viewerRole: OrganizationRole = useMemo(() => {
+    const stored = rosterMembers.find((member) => member.id === viewerId);
+    return stored ? stored.role : session?.role ?? "member";
+  }, [rosterMembers, session?.role, viewerId]);
+
+  // The roster lists the viewer by their own name, ahead of the seeded members.
+  const members = useMemo(
+    () => [
+      { id: viewerId, name: viewerName, role: viewerRole },
+      ...rosterMembers.filter((member) => member.id !== viewerId),
+    ],
+    [rosterMembers, viewerId, viewerName, viewerRole]
+  );
+
+  // The store holds every member's hours, so it is read back whenever the
+  // account changes rather than trusted from the previous one.
   useEffect(() => {
     let cancelled = false;
 
     hourRepository
-      .list(viewerId)
+      .listAll()
       .catch(() => [])
-      .then((entries) => {
+      .then((all) => {
         if (!cancelled) {
-          setSubmissions(entries);
+          setEntries(all);
         }
       });
 
@@ -134,6 +173,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [viewerId]);
+
+  // Registering is the moment someone joins the organization in this mock, so
+  // the roster keeps that person: otherwise a new volunteer is invisible to the
+  // admin until somebody hands them a role, and could never be managed.
+  useEffect(() => {
+    if (!session?.userId) {
+      return;
+    }
+
+    setRosterMembers((current) =>
+      current.some((member) => member.id === session.userId)
+        ? current
+        : [
+            ...current,
+            { id: session.userId, name: session.displayName, role: session.role ?? "member" },
+          ]
+    );
+  }, [session?.userId, session?.displayName, session?.role]);
 
   const toggleOpportunitySignUp = useCallback((opportunityId: number) => {
     setSignedUpOpportunityIds((current) =>
@@ -147,7 +204,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     async (input: NewHourEntry) => {
       try {
         const stored = await hourRepository.submit(viewerId, input);
-        setSubmissions((current) => [stored, ...current]);
+        setEntries((current) => [stored, ...current]);
         return null;
       } catch {
         // The store is the only record of truth, so a failed write adds nothing.
@@ -164,42 +221,48 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   // A project request only ever moves the viewer from "no membership" (or a
   // previous denial) to "pending"; approving is an admin action for later.
-  const requestProjectAccess = useCallback((projectId: number) => {
-    setAllProjectMemberships((current) => {
-      const existing = current.find(
-        (entry) => entry.projectId === projectId && entry.userId === viewerId
-      );
+  const requestProjectAccess = useCallback(
+    (projectId: number) => {
+      setAllProjectMemberships((current) => {
+        const existing = current.find(
+          (entry) => entry.projectId === projectId && entry.userId === viewerId
+        );
 
-      if (existing && existing.status !== "denied") {
-        return current;
-      }
+        if (existing && existing.status !== "denied") {
+          return current;
+        }
 
-      const requested: ProjectMembership = {
-        projectId,
-        userId: viewerId,
-        status: "pending",
-      };
+        const requested: ProjectMembership = {
+          projectId,
+          userId: viewerId,
+          status: "pending",
+        };
 
-      return existing
-        ? current.map((entry) => (entry === existing ? requested : entry))
-        : [...current, requested];
-    });
-  }, [viewerId]);
+        return existing
+          ? current.map((entry) => (entry === existing ? requested : entry))
+          : [...current, requested];
+      });
+    },
+    [viewerId]
+  );
 
   // Only a request still waiting can be recalled. An approval or a denial is a
   // decision someone already made, so this never clears one by accident.
-  const cancelProjectAccessRequest = useCallback((projectId: number) => {
-    setAllProjectMemberships((current) =>
-      current.filter(
-        (entry) =>
-          !(
-            entry.projectId === projectId &&
-            entry.userId === viewerId &&
-            entry.status === "pending"
-          )
-      )
-    );
-  }, [viewerId]);
+  const cancelProjectAccessRequest = useCallback(
+    (projectId: number) => {
+      setAllProjectMemberships((current) =>
+        current.filter(
+          (entry) =>
+            !(
+              entry.projectId === projectId &&
+              entry.userId === viewerId &&
+              entry.status === "pending"
+            )
+        )
+      );
+    },
+    [viewerId]
+  );
 
   const projectMemberships = useMemo(
     () => allProjectMemberships.filter((entry) => entry.userId === viewerId),
@@ -212,20 +275,82 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [allProjectMemberships]
   );
 
+  const membershipsOf = useCallback(
+    (userId: string) => allProjectMemberships.filter((entry) => entry.userId === userId),
+    [allProjectMemberships]
+  );
+
+  const pendingRequestCount = useMemo(
+    () => allProjectMemberships.filter((entry) => entry.status === "pending").length,
+    [allProjectMemberships]
+  );
+
   const setProjectMembership = useCallback(
     (projectId: number, userId: string, status: AccessStatus | null) => {
       setAllProjectMemberships((current) => {
+        const existing = current.find(
+          (entry) => entry.projectId === projectId && entry.userId === userId
+        );
         const withoutEntry = current.filter(
           (entry) => !(entry.projectId === projectId && entry.userId === userId)
         );
 
-        return status === null
-          ? withoutEntry
-          : [...withoutEntry, { projectId, userId, status }];
+        if (status === null) {
+          return withoutEntry;
+        }
+
+        // A decision keeps whoever was already running the project running it.
+        return [
+          ...withoutEntry,
+          { projectId, userId, status, coordinator: existing?.coordinator },
+        ];
       });
     },
     []
   );
+
+  const setCoordinator = useCallback(
+    (projectId: number, userId: string, coordinator: boolean) => {
+      setAllProjectMemberships((current) =>
+        current.map((entry) =>
+          entry.projectId === projectId && entry.userId === userId
+            ? { ...entry, coordinator }
+            : entry
+        )
+      );
+    },
+    []
+  );
+
+  const setMemberRole = useCallback(
+    (userId: string, role: OrganizationRole) => {
+      setRosterMembers((current) => {
+        if (current.some((member) => member.id === userId)) {
+          return current.map((member) =>
+            member.id === userId ? { ...member, role } : member
+          );
+        }
+
+        // Someone who registered on this device lives in the session, not the
+        // seeded roster, until a role is set on them. Their name comes from the
+        // roster the UI already shows, never from whoever is signed in.
+        const known = members.find((member) => member.id === userId);
+        return [...current, { id: userId, name: known?.name ?? "Unknown member", role }];
+      });
+    },
+    [members]
+  );
+
+  const removeMember = useCallback((userId: string) => {
+    setRosterMembers((current) => current.filter((member) => member.id !== userId));
+    setAllProjectMemberships((current) =>
+      current.filter((entry) => entry.userId !== userId)
+    );
+    // The store keeps the hours, so it has to forget them too: otherwise the
+    // next read of it brings a removed volunteer's hours back into the totals.
+    void hourRepository.removeForUser(userId).catch(() => undefined);
+    setEntries((current) => current.filter((entry) => entry.userId !== userId));
+  }, []);
 
   const createProject = useCallback((input: ProjectInput) => {
     setProjects((current) => {
@@ -254,34 +379,78 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [opportunities]
   );
 
-  // The seeded hours belong to the seeded member's record, so a new registrant
-  // starts from zero rather than inheriting them.
-  const personalHours = useMemo(
-    () =>
-      (isSeededMember ? STARTING_PERSONAL_HOURS : 0) +
-      submissions.reduce((sum, entry) => sum + entry.hours, 0),
-    [isSeededMember, submissions]
+  const submissions = useMemo(
+    () => entries.filter((entry) => entry.userId === viewerId),
+    [entries, viewerId]
   );
+
+  const hoursFor = useCallback(
+    (userId: string) => entries.filter((entry) => entry.userId === userId),
+    [entries]
+  );
+
+  const personalHours = useMemo(() => sumHours(submissions), [submissions]);
+  const organizationTotalHours = useMemo(() => sumHours(entries), [entries]);
+  const volunteerCount = members.length;
+
+  const hoursThisWeek = useMemo(() => {
+    const since = Date.now() - WEEK_MS;
+    return sumHours(entries.filter((entry) => Date.parse(entry.createdAt) >= since));
+  }, [entries]);
 
   const hoursByProject = useMemo(
     () =>
       projects
         .map((project) => ({
           project,
-          hours: submissions
-            .filter((entry) => entry.projectId === project.id)
-            .reduce((sum, entry) => sum + entry.hours, 0),
+          hours: sumHours(submissions.filter((entry) => entry.projectId === project.id)),
         }))
         .filter((row) => row.hours > 0)
         .sort((a, b) => b.hours - a.hours),
     [projects, submissions]
   );
 
+  const organizationHoursByProject = useMemo(
+    () =>
+      projects
+        .map((project) => ({
+          project,
+          hours: sumHours(entries.filter((entry) => entry.projectId === project.id)),
+        }))
+        .filter((row) => row.hours > 0)
+        .sort((a, b) => b.hours - a.hours),
+    [entries, projects]
+  );
+
+  const recentHours = useMemo(() => entries.slice(0, 6), [entries]);
+
+  const roster = useMemo<RosterEntry[]>(
+    () =>
+      members
+        .map((member) => {
+          const rows = entries.filter((entry) => entry.userId === member.id);
+
+          return {
+            ...member,
+            hours: sumHours(rows),
+            lastLoggedAt: rows.length > 0 ? rows[0].createdAt : null,
+          };
+        })
+        .sort((a, b) => b.hours - a.hours),
+    [entries, members]
+  );
+
   const value: AppState = useMemo(
     () => ({
       organization: CURRENT_ORGANIZATION,
-      organizationTotalHours: ORGANIZATION_TOTAL_HOURS,
+      organizationTotalHours,
+      hoursThisWeek,
+      volunteerCount,
       personalHours,
+      viewerId,
+      viewerRole,
+      members,
+      roster,
       projects,
       opportunities,
       opportunitiesInProject,
@@ -290,39 +459,58 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       isSignedUp,
       toggleOpportunitySignUp,
       projectMemberships,
+      membershipsOf,
       requestProjectAccess,
       cancelProjectAccessRequest,
-      viewerRole,
-      members,
+      pendingRequestCount,
       createProject,
       updateProject,
       membershipsFor,
       setProjectMembership,
+      setCoordinator,
+      setMemberRole,
+      removeMember,
       submissions,
       hoursByProject,
+      organizationHoursByProject,
+      recentHours,
+      hoursFor,
       submitHours,
     }),
     [
-      projects,
-      hoursByProject,
+      organizationTotalHours,
+      hoursThisWeek,
+      volunteerCount,
       personalHours,
-      signedUpOpportunityIds,
-      isSignedUp,
+      viewerId,
+      viewerRole,
+      members,
+      roster,
+      projects,
       opportunities,
       opportunitiesInProject,
       createOpportunity,
+      signedUpOpportunityIds,
+      isSignedUp,
       toggleOpportunitySignUp,
       projectMemberships,
+      membershipsOf,
       requestProjectAccess,
       cancelProjectAccessRequest,
+      pendingRequestCount,
       createProject,
       updateProject,
       membershipsFor,
       setProjectMembership,
+      setCoordinator,
+      setMemberRole,
+      removeMember,
       submissions,
+      hoursByProject,
+      organizationHoursByProject,
+      recentHours,
+      hoursFor,
       submitHours,
-      members,
-      viewerRole,
     ]
   );
 

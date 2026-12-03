@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
-import { isAdmin } from "../domain/access";
+import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "Requests">;
@@ -14,7 +14,14 @@ type Props = NativeStackScreenProps<ProjectsStackParamList, "Requests">;
  * spans projects, so it does not belong inside a single project's form.
  */
 export default function RequestsScreen({ navigation }: Props) {
-  const { projects, viewerRole, members, membershipsFor, setProjectMembership } = useAppState();
+  const {
+    projects,
+    viewerRole,
+    members,
+    membershipsFor,
+    setProjectMembership,
+    projectMemberships,
+  } = useAppState();
 
   const back = (
     <Pressable
@@ -28,28 +35,34 @@ export default function RequestsScreen({ navigation }: Props) {
     </Pressable>
   );
 
-  if (!isAdmin(viewerRole)) {
+  // Admins answer every project's queue; a coordinator answers only their own.
+  const managed = projects.filter((project) =>
+    canManageProject(project.id, projectMemberships, viewerRole)
+  );
+
+  if (!isAdmin(viewerRole) && managed.length === 0) {
     return (
       <View style={styles.Screen}>
         <View style={styles.Content}>
           {back}
           <Text style={styles.Title}>Admins only</Text>
           <Text style={styles.Subtitle}>
-            Only organization admins can approve requests to join a project.
+            Only organization admins and a project's coordinator can approve requests to join it.
           </Text>
         </View>
       </View>
     );
   }
 
+  // Ids are for the data layer; the queue only ever names people.
   const memberName = (userId: string) => {
     const member = members.find((entry) => entry.id === userId);
-    return member ? member.name : userId;
+    return member ? member.name : "A volunteer";
   };
 
   // Projects with nobody waiting are dropped entirely, so the queue is exactly
   // as long as the work left.
-  const groups = projects
+  const groups = managed
     .map((project) => ({
       project,
       pending: membershipsFor(project.id).filter((entry) => entry.status === "pending"),

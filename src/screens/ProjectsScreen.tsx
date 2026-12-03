@@ -6,6 +6,7 @@ import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
   accessLabel,
+  canManageProject,
   isAdmin,
   joinedProjects,
   joinableProjects,
@@ -72,7 +73,8 @@ export default function ProjectsScreen({ navigation }: Props) {
         {listed.map((project) => {
           const opportunities = opportunitiesInProject(project.id);
           const signedUpCount = opportunities.filter((opportunity) => isSignedUp(opportunity.id)).length;
-          const pendingCount = admin
+          const canManage = canManageProject(project.id, projectMemberships, viewerRole);
+          const pendingCount = canManage
             ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
             : 0;
 
@@ -100,7 +102,7 @@ export default function ProjectsScreen({ navigation }: Props) {
                 <Text style={styles.Chevron}>›</Text>
               </Pressable>
 
-              {admin && (
+              {canManage && (
                 <View style={styles.AccessRow}>
                   <View style={styles.LockChip}>
                     <Text style={styles.LockChipText}>{accessLabel(project.access)}</Text>

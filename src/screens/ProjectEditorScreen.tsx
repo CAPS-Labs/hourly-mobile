@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
-import { isAdmin } from "../domain/access";
+import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import { ProjectAccess } from "../types/models";
 
@@ -34,7 +34,14 @@ const ACCESS_OPTIONS: { value: ProjectAccess; label: string; detail: string }[] 
  * to the previous screen.
  */
 export default function ProjectEditorScreen({ navigation, route }: Props) {
-  const { projects, createProject, updateProject, viewerRole, membershipsFor } = useAppState();
+  const {
+    projects,
+    createProject,
+    updateProject,
+    viewerRole,
+    membershipsFor,
+    projectMemberships,
+  } = useAppState();
 
   const projectId = route.params?.projectId;
   const project = projects.find((entry) => entry.id === projectId);
@@ -55,14 +62,21 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
     </Pressable>
   );
 
-  if (!isAdmin(viewerRole)) {
+  const canEdit =
+    projectId === undefined
+      ? isAdmin(viewerRole)
+      : canManageProject(projectId, projectMemberships, viewerRole);
+
+  if (!canEdit) {
     return (
       <View style={styles.Screen}>
         <View style={styles.Content}>
           {back}
           <Text style={styles.Title}>Admins only</Text>
           <Text style={styles.Subtitle}>
-            Only organization admins can create projects or change who sees them.
+            {projectId === undefined
+              ? "Only organization admins can create projects."
+              : "Only organization admins, or the coordinator of this project, can change it."}
           </Text>
         </View>
       </View>

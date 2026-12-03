@@ -21,6 +21,24 @@ export function isAdmin(role: OrganizationRole): boolean {
   return role === "admin";
 }
 
+/** Runs one project: edits it, its opportunities and its join requests. */
+export function isCoordinator(
+  projectId: number,
+  memberships: ProjectMembership[]
+): boolean {
+  const membership = memberships.find((entry) => entry.projectId === projectId);
+  return membership?.status === "approved" && membership.coordinator === true;
+}
+
+/** Admins manage every project; a coordinator manages only the ones they run. */
+export function canManageProject(
+  projectId: number,
+  memberships: ProjectMembership[],
+  role: OrganizationRole
+): boolean {
+  return isAdmin(role) || isCoordinator(projectId, memberships);
+}
+
 /** How each mode is described in the UI. */
 export function accessLabel(access: ProjectAccess): string {
   if (access === "open") {

@@ -35,6 +35,19 @@ export const MOCK_MEMBER = {
 };
 
 /**
+ * A second account the stand-in server accepts a code for, so the views a
+ * project coordinator gets — and the ones they must not get — can be walked
+ * without an admin promoting somebody first. This person is on the roster in
+ * mockData and runs Sports Events there; their role stays "member".
+ */
+export const MOCK_COORDINATOR = {
+  code: "SPORTS-COACH-1",
+  userId: "0004",
+  displayName: "Justice Pepper",
+  role: "member" as const,
+};
+
+/**
  * How many foreground polls the stand-in server takes to decide a request.
  * Real approval is a person tapping on another device; two polls keeps the
  * waiting screen demonstrable without pretending it is instant.

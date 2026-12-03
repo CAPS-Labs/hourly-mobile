@@ -35,12 +35,15 @@ export type ProjectMembership = {
   projectId: number;
   userId: string;
   status: AccessStatus;
+  /** Runs this project: edits it, its opportunities and its join requests. */
+  coordinator?: boolean;
 };
 
 /** Someone who belongs to the organization. */
 export type Member = {
   id: string;
   name: string;
+  role: OrganizationRole;
 };
 
 export type Opportunity = {
@@ -54,10 +57,14 @@ export type Opportunity = {
 
 export type HourEntry = {
   id: number;
+  /** The member whose hours these are. */
+  userId: string;
   hours: number;
   /** The project the hours were served in, or null when it was never posted. */
   projectId: number | null;
   /** The name typed for an unposted project; empty when the project was posted. */
   projectName: string;
   notes: string;
+  /** ISO timestamp of when the hours were logged. */
+  createdAt: string;
 };

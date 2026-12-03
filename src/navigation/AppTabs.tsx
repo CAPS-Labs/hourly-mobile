@@ -1,23 +1,42 @@
 import React from "react";
 import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import type { NavigatorScreenParams } from "@react-navigation/native";
 
 import AccountMenu from "../components/AccountMenu";
+import { useAppState } from "../context/AppStateContext";
+import { isAdmin } from "../domain/access";
 import HomeScreen from "../screens/HomeScreen";
 import MyServiceScreen from "../screens/MyServiceScreen";
-import ProjectsStack from "./ProjectsStack";
-
-const Tab = createBottomTabNavigator();
+import ProjectsStack, { ProjectsStackParamList } from "./ProjectsStack";
+import RosterStack, { RosterStackParamList } from "./RosterStack";
 
 /**
- * Bottom-tab shell of the signed-in app: My Service, Home, and Projects, with
- * the account control floating above every tab. It is only mounted by
- * RootNavigation once a session is active.
+ * The signed-in tabs. The first one is the roster for an admin and My Service
+ * for everyone else: an admin manages and views rather than logging hours.
+ */
+export type AppTabsParamList = {
+  MyService: NavigatorScreenParams<RosterStackParamList> | undefined;
+  Home: undefined;
+  Projects: NavigatorScreenParams<ProjectsStackParamList> | undefined;
+};
+
+const Tab = createBottomTabNavigator<AppTabsParamList>();
+
+/**
+ * Bottom-tab shell of the signed-in app, with the account control floating
+ * above every tab. It is only mounted by RootNavigation once a session is
+ * active, and remounts when the viewer's role changes so the tab set follows
+ * the role.
  */
 export default function AppTabs() {
+  const { viewerRole } = useAppState();
+  const admin = isAdmin(viewerRole);
+
   return (
     <View style={{ flex: 1 }}>
       <Tab.Navigator
+        key={admin ? "admin" : "member"}
         screenOptions={{
           // Bottom Tab Bar
           tabBarStyle: {
@@ -26,6 +45,12 @@ export default function AppTabs() {
           },
           tabBarActiveTintColor: "#ffffff",
           tabBarInactiveTintColor: "#686868",
+          // No icons on purpose: the labels carry the bar. Without an icon the
+          // navigator would draw a placeholder glyph above every label and push
+          // the label against the bottom edge, so the label sits beside (in
+          // practice: centred on) the empty icon slot instead.
+          tabBarIcon: () => null,
+          tabBarLabelPosition: "beside-icon",
 
           // Header
           headerShown: false,
@@ -33,9 +58,10 @@ export default function AppTabs() {
       >
         <Tab.Screen
           name="MyService"
-          component={MyServiceScreen}
-          options={{ tabBarLabel: "My Service" }}
-        />
+          options={{ tabBarLabel: admin ? "Roster" : "My Service" }}
+        >
+          {() => (admin ? <RosterStack /> : <MyServiceScreen />)}
+        </Tab.Screen>
 
         <Tab.Screen name="Home" component={HomeScreen} />
 
