@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
@@ -17,6 +17,7 @@ type Props = NativeStackScreenProps<RosterStackParamList, "MemberDetail">;
  */
 export default function MemberDetailScreen({ navigation, route }: Props) {
   const {
+    organization,
     members,
     hoursFor,
     projects,
@@ -28,7 +29,13 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
     viewerId,
   } = useAppState();
 
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+
+  const closeRemove = () => {
+    setRemoveOpen(false);
+    setConfirmText("");
+  };
 
   const member = members.find((entry) => entry.id === route.params.userId);
 
@@ -86,18 +93,13 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
     return [...rows, { label, hours: entry.hours }];
   }, []);
 
-  const approvedProjects = projects.filter((project) =>
-    membershipsOf(member.id).some(
-      (entry) => entry.projectId === project.id && entry.status === "approved"
-    )
-  );
-
   const isCoordinator = (projectId: number) =>
     membershipsOf(member.id).some(
       (entry) => entry.projectId === projectId && entry.coordinator && entry.status === "approved"
     );
 
   const isSelf = member.id === viewerId;
+  const canRemove = confirmText.trim().toLowerCase() === "confirm";
 
   return (
     <View style={styles.Screen}>
@@ -154,34 +156,41 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
         <Text style={styles.SectionLabel}>Project coordinator</Text>
 
-        {approvedProjects.length === 0 ? (
-          <Text style={styles.Empty}>
-            {member.name} is not approved for any projects yet.
-          </Text>
-        ) : (
-          approvedProjects.map((project) => {
-            const coordinates = isCoordinator(project.id);
+        <Text style={styles.SectionHint}>
+          Choose which project {member.name} runs. A coordinator can edit that project, its
+          opportunities and its join requests, and is added to the project if they are not in it
+          already.
+        </Text>
 
-            return (
+        {projects.map((project) => {
+          const coordinates = isCoordinator(project.id);
+
+          return (
+            <View key={project.id} style={styles.ActionRow}>
+              <Text style={styles.ActionLabel}>{project.name}</Text>
+
               <Pressable
-                key={project.id}
                 onPress={() => setCoordinator(project.id, member.id, !coordinates)}
                 accessibilityRole="button"
+                accessibilityState={{ selected: coordinates }}
                 accessibilityLabel={
                   coordinates
                     ? `Stop ${member.name} coordinating ${project.name}`
                     : `Make ${member.name} coordinator of ${project.name}`
                 }
-                style={({ pressed }) => [styles.ActionRow, pressed && { opacity: 0.8 }]}
+                style={({ pressed }) => [
+                  styles.ToggleButton,
+                  coordinates && styles.ToggleButtonOn,
+                  pressed && { opacity: 0.8 },
+                ]}
               >
-                <Text style={styles.ActionLabel}>{project.name}</Text>
-                <Text style={[styles.ActionState, coordinates && styles.ActionStateOn]}>
-                  {coordinates ? "Coordinator" : "Make coordinator"}
+                <Text style={[styles.ToggleText, coordinates && styles.ToggleTextOn]}>
+                  {coordinates ? "Stop coordinating" : "Make coordinator"}
                 </Text>
               </Pressable>
-            );
-          })
-        )}
+            </View>
+          );
+        })}
 
         {!isSelf && (
           <>
@@ -204,16 +213,12 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             </Pressable>
 
             <Pressable
-              onPress={() => (confirmRemove ? removeMember(member.id) : setConfirmRemove(true))}
+              onPress={() => setRemoveOpen(true)}
               accessibilityRole="button"
-              accessibilityLabel={
-                confirmRemove ? `Confirm removing ${member.name}` : `Remove ${member.name}`
-              }
+              accessibilityLabel={`Remove ${member.name} from the organization`}
               style={({ pressed }) => [styles.DangerRow, pressed && { opacity: 0.8 }]}
             >
-              <Text style={styles.DangerText}>
-                {confirmRemove ? "Tap again to remove them" : "Remove from organization"}
-              </Text>
+              <Text style={styles.DangerText}>Remove from organization</Text>
             </Pressable>
           </>
         )}
@@ -225,6 +230,67 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
           </Text>
         )}
       </ScrollView>
+
+      <Modal
+        visible={removeOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={closeRemove}
+      >
+        <View style={styles.ModalBackdrop}>
+          <View style={styles.ModalCard}>
+            <Text style={styles.ModalTitle}>Remove from organization?</Text>
+            <Text style={styles.ModalBody}>
+              Are you sure you want to remove {member.name} from {organization.name}? Their hours
+              and project memberships go with them.
+            </Text>
+
+            <Text style={styles.ModalFieldLabel}>Type Confirm to continue</Text>
+            <TextInput
+              value={confirmText}
+              onChangeText={setConfirmText}
+              placeholder="Confirm"
+              placeholderTextColor="#777"
+              autoCapitalize="none"
+              autoCorrect={false}
+              accessibilityLabel="Type Confirm to remove"
+              style={styles.ModalInput}
+            />
+
+            <Pressable
+              disabled={!canRemove}
+              onPress={() => {
+                removeMember(member.id);
+                closeRemove();
+                navigation.goBack();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${member.name} from ${organization.name}`}
+              style={({ pressed }) => [
+                styles.ModalButton,
+                styles.ModalDangerButton,
+                !canRemove && styles.ModalButtonDisabled,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ModalDangerText}>Remove</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={closeRemove}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel removal"
+              style={({ pressed }) => [
+                styles.ModalButton,
+                styles.ModalCancelButton,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ModalCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -326,13 +392,100 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     paddingRight: 12,
   },
-  ActionState: {
+  SectionHint: {
     color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 12,
+  },
+  ToggleButton: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    flexShrink: 0,
+  },
+  ToggleButtonOn: {
+    borderColor: "rgba(143, 208, 138, 0.6)",
+    backgroundColor: "rgba(143, 208, 138, 0.14)",
+  },
+  ToggleText: {
+    color: Colors.text,
     fontSize: 13,
     fontWeight: "600",
   },
-  ActionStateOn: {
+  ToggleTextOn: {
     color: "#8FD08A",
+  },
+  ModalBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    padding: 20,
+  },
+  ModalCard: {
+    backgroundColor: "#1F1F1F",
+    borderRadius: 20,
+    padding: 20,
+  },
+  ModalTitle: {
+    color: Colors.text,
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  ModalBody: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 10,
+  },
+  ModalFieldLabel: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  ModalInput: {
+    backgroundColor: Colors.card,
+    color: Colors.text,
+    fontSize: 15,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  ModalButton: {
+    paddingVertical: 14,
+    borderRadius: 999,
+    alignItems: "center",
+    marginTop: 12,
+  },
+  ModalDangerButton: {
+    backgroundColor: "#8E2F2F",
+    marginTop: 16,
+  },
+  ModalButtonDisabled: {
+    opacity: 0.4,
+  },
+  ModalCancelButton: {
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+  },
+  ModalDangerText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  ModalCancelText: {
+    color: Colors.secondaryText,
+    fontSize: 15,
+    fontWeight: "600",
   },
   ActionChevron: {
     color: Colors.secondaryText,

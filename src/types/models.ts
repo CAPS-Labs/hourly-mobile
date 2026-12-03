@@ -37,6 +37,11 @@ export type ProjectMembership = {
   status: AccessStatus;
   /** Runs this project: edits it, its opportunities and its join requests. */
   coordinator?: boolean;
+  /**
+   * The membership exists only because somebody was appointed coordinator of a
+   * project they were not in: stepping down takes it away again.
+   */
+  addedForCoordinator?: boolean;
 };
 
 /** Someone who belongs to the organization. */

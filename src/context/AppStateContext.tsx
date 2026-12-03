@@ -325,13 +325,42 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const setCoordinator = useCallback(
     (projectId: number, userId: string, coordinator: boolean) => {
-      setAllProjectMemberships((current) =>
-        current.map((entry) =>
+      setAllProjectMemberships((current) => {
+        const existing = current.find(
+          (entry) => entry.projectId === projectId && entry.userId === userId
+        );
+
+        // Running a project means belonging to it, so appointing someone who is
+        // not in the project yet approves them at the same time. The membership
+        // is marked as coming from the appointment, so stepping down again takes
+        // it away instead of leaving access behind that nobody asked for.
+        if (!existing) {
+          return coordinator
+            ? [
+                ...current,
+                {
+                  projectId,
+                  userId,
+                  status: "approved" as const,
+                  coordinator: true,
+                  addedForCoordinator: true,
+                },
+              ]
+            : current;
+        }
+
+        if (!coordinator && existing.addedForCoordinator) {
+          return current.filter(
+            (entry) => !(entry.projectId === projectId && entry.userId === userId)
+          );
+        }
+
+        return current.map((entry) =>
           entry.projectId === projectId && entry.userId === userId
-            ? { ...entry, coordinator }
+            ? { ...entry, status: coordinator ? "approved" : entry.status, coordinator }
             : entry
-        )
-      );
+        );
+      });
     },
     []
   );
