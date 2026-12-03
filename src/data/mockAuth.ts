@@ -45,12 +45,12 @@ export const MOCK_POLLS_BEFORE_DECISION = 2;
 export const MOCK_JOIN_REQUEST_HOURS = 24;
 
 /**
- * Ids for people who register on this device, starting past the seeded roster.
- * A server issues the real identifier; the app only needs it unique and stable
- * for the account's lifetime.
+ * Ids for people who register on this device, continuing the roll's four-digit
+ * numbers. A server issues the real identifier; the app only needs it unique
+ * and stable for the account's lifetime.
  */
-let nextMemberNumber = MEMBERS.length + 1;
+let nextMemberNumber = MEMBERS.reduce((max, member) => Math.max(max, Number(member.id)), 0) + 1;
 
 export function newMemberId() {
-  return `member-${nextMemberNumber++}`;
+  return String(nextMemberNumber++).padStart(4, "0");
 }

@@ -112,14 +112,15 @@ export const OPPORTUNITIES: Opportunity[] = [
   },
 ];
 
+// Member ids are four-digit numbers, the way the server will issue them.
 // The signed-in member. Project memberships are keyed by this id.
-export const CURRENT_USER_ID = "member-1";
+export const CURRENT_USER_ID = "0001";
 
 export const MEMBERS: Member[] = [
   { id: CURRENT_USER_ID, name: "Peter Schmidt" },
-  { id: "member-2", name: "Cade Palmer" },
-  { id: "member-3", name: "Colin Alvis" },
-  { id: "member-4", name: "Justice Pepper" },
+  { id: "0002", name: "Cade Palmer" },
+  { id: "0003", name: "Colin Alvis" },
+  { id: "0004", name: "Justice Pepper" },
 ];
 
 // Seed state. For the current member: Coffee Bar and Concessions are open and
@@ -131,7 +132,7 @@ export const MEMBERS: Member[] = [
 // are waiting on Sports Events, and Priya is already in Publications.
 export const PROJECT_MEMBERSHIPS: ProjectMembership[] = [
   { projectId: 4, userId: CURRENT_USER_ID, status: "approved" },
-  { projectId: 3, userId: "member-2", status: "pending" },
-  { projectId: 3, userId: "member-4", status: "pending" },
-  { projectId: 5, userId: "member-3", status: "approved" },
+  { projectId: 3, userId: "0002", status: "pending" },
+  { projectId: 3, userId: "0004", status: "pending" },
+  { projectId: 5, userId: "0003", status: "approved" },
 ];
