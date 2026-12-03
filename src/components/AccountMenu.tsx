@@ -61,7 +61,9 @@ export default function AccountMenu() {
           <View style={styles.Card} accessibilityViewIsModal>
             <Text style={styles.CardLabel}>Signed in as</Text>
             <Text style={styles.Name}>{session.displayName}</Text>
-            <Text style={styles.Meta}>{session.email}</Text>
+            <Text style={styles.Meta}>
+              {session.role === "admin" ? "Administrator" : "Member"}
+            </Text>
             <Text style={styles.Meta}>at {session.host}</Text>
 
             <View style={styles.Divider} />

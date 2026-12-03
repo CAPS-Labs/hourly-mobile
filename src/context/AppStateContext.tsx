@@ -93,13 +93,12 @@ const AppStateContext = createContext<AppState | null>(null);
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
 
-  // The viewer the tabs act as is whoever the auth gate signed in, not the
-  // stand-in member the seed data was written around. The seeded member keeps
+  // The viewer the tabs act as is whoever the auth gate signed in, and the
+  // membership id travels with the session. The seeded member keeps
   // `CURRENT_USER_ID` so the mock roster, hours and memberships still line up
-  // when they sign in; everyone else gets an id of their own.
-  const viewerEmail = (session?.email ?? MOCK_MEMBER.email).trim().toLowerCase();
-  const isSeededMember = viewerEmail === MOCK_MEMBER.email;
-  const viewerId = isSeededMember ? CURRENT_USER_ID : `member:${viewerEmail}`;
+  // when they sign in; a registration gets the id it was assigned.
+  const viewerId = session?.userId ?? CURRENT_USER_ID;
+  const isSeededMember = viewerId === CURRENT_USER_ID;
   const viewerName = session?.displayName ?? MOCK_MEMBER.displayName;
   // Management powers follow the membership's role, so someone who just
   // registered is a regular member until an administrator promotes them.

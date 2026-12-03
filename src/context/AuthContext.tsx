@@ -12,8 +12,9 @@ import {
   MOCK_JOIN_TICKET,
   MOCK_MEMBER,
   MOCK_POLLS_BEFORE_DECISION,
+  newMemberId,
 } from "../data/mockAuth";
-import { CURRENT_ORGANIZATION } from "../data/mockData";
+import { CURRENT_ORGANIZATION, CURRENT_USER_ID, MEMBERS } from "../data/mockData";
 import { normalizeCode, normalizeHostInput, parseCodePayload } from "../domain/codes";
 import type { Organization, OrganizationRole } from "../types/models";
 
@@ -26,8 +27,9 @@ import type { Organization, OrganizationRole } from "../types/models";
 export type AuthStatus = "signedOut" | "pending" | "active";
 
 export type AuthSession = {
+  /** The membership's id, assigned when the account was created. */
+  userId: string;
   displayName: string;
-  email: string;
   /** The membership's role on the server. Registration never sets "admin". */
   role: OrganizationRole;
   host: string;
@@ -47,8 +49,8 @@ export type JoinTicket = {
 export type PendingWait = {
   organization: Organization;
   host: string;
+  userId: string;
   displayName: string;
-  email: string;
   role: OrganizationRole;
   deviceLabel: string;
   expiresAt: number;
@@ -64,20 +66,20 @@ export type CodeResolution =
 export type PollResult = "waiting" | "active" | "closed";
 
 export type RegistrationInput = {
-  displayName: string;
-  email: string;
+  firstName: string;
+  lastName: string;
   deviceLabel: string;
 };
 
-export const EMAIL_IN_USE_MESSAGE =
-  "That address is already registered here. Ask an administrator to add you.";
+export const NAME_IN_USE_MESSAGE =
+  "Someone with that name is already on this roll. Add a middle name, or ask your coordinator to check the roster.";
 
 type AuthState = {
   status: AuthStatus;
   host: string | null;
   session: AuthSession | null;
   pending: PendingWait | null;
-  /** True right after an enrollment code redeemed, until the person continues. */
+  /** True right after an account is created, until the person continues. */
   justEnrolled: boolean;
   connect: (input: string) => string | null;
   resolveCode: (raw: string) => CodeResolution;
@@ -101,6 +103,11 @@ function ticketAt(host: string): JoinTicket {
   };
 }
 
+/** Names that differ only in case or spacing belong to the same person. */
+function nameKey(...parts: string[]) {
+  return parts.join(" ").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 /**
  * Holds the server address, the pending request and the active session. The
  * mock server approves on the second foreground poll so the Waiting screen can
@@ -116,6 +123,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // depend on a render having happened in between.
   const pendingRef = useRef<PendingWait | null>(null);
   const pollsRef = useRef(0);
+  // Names already on the organization's roll, so two people cannot register as
+  // the same person.
+  const takenNames = useRef(new Set(MEMBERS.map((member) => nameKey(member.name))));
 
   const setPendingWait = useCallback((next: PendingWait | null) => {
     pendingRef.current = next;
@@ -179,8 +189,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (_code: string, deviceLabel: string, atHost?: string) => {
       setJustEnrolled(true);
       activate({
+        userId: CURRENT_USER_ID,
         displayName: MOCK_MEMBER.displayName,
-        email: MOCK_MEMBER.email,
         role: MOCK_MEMBER.role,
         host: atHost ?? host ?? "",
         organization: CURRENT_ORGANIZATION,
@@ -191,16 +201,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const beginRegistration = useCallback(
-    ({ displayName, email, deviceLabel }: RegistrationInput) => {
-      if (email.trim().toLowerCase() === MOCK_MEMBER.email) {
-        return EMAIL_IN_USE_MESSAGE;
+    ({ firstName, lastName, deviceLabel }: RegistrationInput) => {
+      const displayName = `${firstName.trim()} ${lastName.trim()}`;
+
+      if (takenNames.current.has(nameKey(displayName))) {
+        return NAME_IN_USE_MESSAGE;
       }
 
       setPendingWait({
         organization: CURRENT_ORGANIZATION,
         host: host ?? "",
-        displayName: displayName.trim(),
-        email: email.trim().toLowerCase(),
+        // The server would mint this; here the app does, so every account has a
+        // stable id from the moment it exists.
+        userId: newMemberId(),
+        displayName,
         // A join ticket only ever makes a regular member; an administrator has
         // to grant a role on the server afterwards.
         role: "member",
@@ -226,14 +240,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return "waiting";
     }
 
+    // The name is spoken for only once the account exists, so a request that is
+    // abandoned does not hold it against the next person.
+    takenNames.current.add(nameKey(current.displayName));
     activate({
+      userId: current.userId,
       displayName: current.displayName,
-      email: current.email,
       role: current.role,
       host: current.host,
       organization: current.organization,
       deviceLabel: current.deviceLabel,
     });
+    // A registration lands in the app the same way an enrollment code does: the
+    // first screen names the account the phone became (C2.2).
+    setJustEnrolled(true);
 
     return "active";
   }, [activate]);

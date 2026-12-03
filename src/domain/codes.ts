@@ -80,12 +80,6 @@ export function normalizeCode(raw: string): string {
     .replace(/U/g, "V");
 }
 
-/** The only client-side email test: non-empty, with exactly one `@` (C9.5). */
-export function isEmailShaped(raw: string): boolean {
-  const parts = raw.trim().split("@");
-  return parts.length === 2 && parts[0].length > 0 && parts[1].length > 0;
-}
-
 export type HostCheck = { host: string } | { error: string };
 
 /**

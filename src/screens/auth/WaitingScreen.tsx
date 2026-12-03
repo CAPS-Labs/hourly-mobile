@@ -43,6 +43,8 @@ export default function WaitingScreen() {
     return null;
   }
 
+  const hoursLeft = Math.max(1, Math.round((pending.expiresAt - Date.now()) / 3600000));
+
   return (
     <View style={styles.Screen}>
       <ScrollView
@@ -61,6 +63,10 @@ export default function WaitingScreen() {
           <Text style={styles.TicketMeta}>{pending.displayName}</Text>
           <Text style={styles.TicketMeta}>{pending.host}</Text>
         </View>
+
+        <Text style={styles.HintText}>
+          This request expires in about {hoursLeft} {hoursLeft === 1 ? "hour" : "hours"}.
+        </Text>
 
         <View style={styles.StatusRow}>
           <View style={styles.StatusDot} />

@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-na
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
+import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
@@ -16,11 +17,15 @@ const DEVICE_LABEL =
 const SIGN_IN_CODE_MESSAGE =
   "That code signs a device in. Ask an administrator for a new code.";
 
-type EnrollConfirm = { host: string; code: string };
+/** A code that belongs to a server this phone is not connected to yet. */
+type ConnectConfirm =
+  | { kind: "enroll"; host: string; code: string }
+  | { kind: "join"; host: string; ticket: JoinTicket };
 
 /**
  * The signed-out home: scan a code with the camera, or type one. A scanned
- * payload is routed by its prefix, never by probing the address (C9.2).
+ * payload is routed by its prefix, never by probing the address (C9.2), and a
+ * code from another server is confirmed before the app connects to it.
  */
 export default function EntryScreen({ navigation }: Props) {
   const { host, connect, resolveCode, enroll } = useAuth();
@@ -30,71 +35,48 @@ export default function EntryScreen({ navigation }: Props) {
 
   const [scanVisible, setScanVisible] = useState(false);
 
-  const [enrollConfirm, setEnrollConfirm] = useState<EnrollConfirm | null>(null);
+  const [confirm, setConfirm] = useState<ConnectConfirm | null>(null);
 
-  const submitCode = () => {
+  const route = (raw: string, fromScan: boolean) => {
     setError(null);
-    const resolved = resolveCode(codeInput);
+    const resolved = resolveCode(raw);
 
     if (resolved.kind === "invalid") {
-      setError(resolved.message);
+      setError(
+        fromScan
+          ? "That code isn't an Hourly code. Try the one your coordinator gave you."
+          : resolved.message
+      );
       return;
     }
 
-    if (resolved.host && host && resolved.host !== host) {
-      setError(`That code is for ${resolved.host}. Connect to that server first.`);
+    if (resolved.kind === "signIn") {
+      setError(SIGN_IN_CODE_MESSAGE);
       return;
     }
 
     if (resolved.kind === "join") {
+      if (resolved.ticket.host && resolved.ticket.host !== host) {
+        setConfirm({ kind: "join", host: resolved.ticket.host, ticket: resolved.ticket });
+        return;
+      }
+
       setCodeInput("");
       navigation.navigate("Join", { ticket: resolved.ticket });
       return;
     }
 
-    if (resolved.kind === "signIn") {
-      setError(SIGN_IN_CODE_MESSAGE);
-      return;
-    }
-
     setCodeInput("");
-    setEnrollConfirm({ host: resolved.host ?? host ?? "", code: resolved.code });
+    setConfirm({ kind: "enroll", host: resolved.host ?? host ?? "", code: resolved.code });
   };
 
-  const useScannedCode = (raw: string) => {
-    setError(null);
-    const resolved = resolveCode(raw);
-
-    if (resolved.kind === "invalid") {
-      setError("That code isn't an Hourly code. Try the one your coordinator gave you.");
+  const confirmConnect = () => {
+    if (!confirm) {
       return;
     }
 
-    if (resolved.host && host && resolved.host !== host) {
-      setError(`That code is for ${resolved.host}. Connect to that server first.`);
-      return;
-    }
-
-    if (resolved.kind === "join") {
-      navigation.navigate("Join", { ticket: resolved.ticket });
-      return;
-    }
-
-    if (resolved.kind === "signIn") {
-      setError(SIGN_IN_CODE_MESSAGE);
-      return;
-    }
-
-    setEnrollConfirm({ host: resolved.host ?? host ?? "", code: resolved.code });
-  };
-
-  const confirmEnroll = () => {
-    if (!enrollConfirm) {
-      return;
-    }
-
-    if (enrollConfirm.host && enrollConfirm.host !== host) {
-      const message = connect(enrollConfirm.host);
+    if (confirm.host && confirm.host !== host) {
+      const message = connect(confirm.host);
 
       if (message) {
         setError(message);
@@ -102,8 +84,13 @@ export default function EntryScreen({ navigation }: Props) {
       }
     }
 
-    enroll(enrollConfirm.code, DEVICE_LABEL, enrollConfirm.host || undefined);
-    setEnrollConfirm(null);
+    if (confirm.kind === "enroll") {
+      enroll(confirm.code, DEVICE_LABEL, confirm.host || undefined);
+    } else {
+      navigation.navigate("Join", { ticket: confirm.ticket });
+    }
+
+    setConfirm(null);
   };
 
   return (
@@ -138,17 +125,23 @@ export default function EntryScreen({ navigation }: Props) {
           </View>
         )}
 
-        {enrollConfirm ? (
+        {confirm ? (
           <View style={styles.NoticeCard}>
-            <Text style={styles.NoticeTitle}>Connect to {enrollConfirm.host}</Text>
+            <Text style={styles.NoticeTitle}>
+              {confirm.host ? `Connect to ${confirm.host}` : "Use this code"}
+            </Text>
             <Text style={styles.NoticeBody}>
-              Only continue if your organization gave you this address. The code is single use.
+              {confirm.kind === "enroll"
+                ? "Only continue if your organization gave you this address. The code is single use."
+                : "Only continue if this ticket is from your organization. The code is single use."}
             </Text>
 
             <Pressable
-              onPress={confirmEnroll}
+              onPress={confirmConnect}
               accessibilityRole="button"
-              accessibilityLabel={`Connect to ${enrollConfirm.host} and sign in`}
+              accessibilityLabel={
+                confirm.host ? `Connect to ${confirm.host} and continue` : "Continue"
+              }
               style={({ pressed }) => [
                 styles.Button,
                 styles.ButtonPrimary,
@@ -156,11 +149,13 @@ export default function EntryScreen({ navigation }: Props) {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Text style={styles.ButtonText}>Connect and sign in</Text>
+              <Text style={styles.ButtonText}>
+                {confirm.kind === "enroll" ? "Connect and sign in" : "Connect and join"}
+              </Text>
             </Pressable>
 
             <Pressable
-              onPress={() => setEnrollConfirm(null)}
+              onPress={() => setConfirm(null)}
               accessibilityRole="button"
               accessibilityLabel="Cancel"
               style={({ pressed }) => [
@@ -199,14 +194,14 @@ export default function EntryScreen({ navigation }: Props) {
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="go"
-              onSubmitEditing={submitCode}
+              onSubmitEditing={() => route(codeInput, false)}
               accessibilityLabel="Twelve-character code"
               style={styles.FieldInput}
             />
 
             <Pressable
               disabled={!codeInput.trim()}
-              onPress={submitCode}
+              onPress={() => route(codeInput, false)}
               accessibilityRole="button"
               accessibilityLabel="Continue with code"
               style={({ pressed }) => [
@@ -232,7 +227,7 @@ export default function EntryScreen({ navigation }: Props) {
         onClose={() => setScanVisible(false)}
         onScanned={(data) => {
           setScanVisible(false);
-          useScannedCode(data);
+          route(data, true);
         }}
       />
     </View>

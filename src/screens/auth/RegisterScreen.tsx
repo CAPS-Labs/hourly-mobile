@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
-import { isEmailShaped } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
@@ -14,20 +13,21 @@ const DEVICE_LABEL =
   "This device";
 
 /**
- * Registration behind a join ticket. Three fields and no password: the display
- * name is the person's own and is never prefilled (C9.4).
+ * Registration behind a join ticket. Three fields and no password: the name is
+ * the person's own and is never prefilled (C9.4).
  */
 export default function RegisterScreen({ navigation, route }: Props) {
   const { ticket } = route.params;
   const { beginRegistration } = useAuth();
 
-  const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [deviceLabel, setDeviceLabel] = useState(DEVICE_LABEL);
   const [error, setError] = useState<string | null>(null);
 
-  const trimmedName = displayName.trim();
-  const canSubmit = trimmedName.length > 0 && isEmailShaped(email);
+  const trimmedFirst = firstName.trim();
+  const trimmedLast = lastName.trim();
+  const canSubmit = trimmedFirst.length > 0 && trimmedLast.length > 0;
 
   const submit = () => {
     if (!canSubmit) {
@@ -37,8 +37,8 @@ export default function RegisterScreen({ navigation, route }: Props) {
     setError(null);
 
     const message = beginRegistration({
-      displayName: trimmedName,
-      email,
+      firstName: trimmedFirst,
+      lastName: trimmedLast,
       deviceLabel: deviceLabel.trim() || DEVICE_LABEL,
     });
 
@@ -76,37 +76,34 @@ export default function RegisterScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        <Text style={styles.FieldLabel}>Display name</Text>
+        <Text style={styles.FieldLabel}>First name</Text>
         <TextInput
-          value={displayName}
-          onChangeText={setDisplayName}
-          placeholder="e.g. Dee Okafor"
+          value={firstName}
+          onChangeText={setFirstName}
+          placeholder="e.g. Dee"
           placeholderTextColor="#777"
           autoCapitalize="words"
           autoCorrect={false}
-          maxLength={100}
-          accessibilityLabel="Display name"
+          maxLength={50}
+          accessibilityLabel="First name"
+          style={styles.FieldInput}
+        />
+
+        <Text style={styles.FieldLabel}>Last name</Text>
+        <TextInput
+          value={lastName}
+          onChangeText={setLastName}
+          placeholder="e.g. Okafor"
+          placeholderTextColor="#777"
+          autoCapitalize="words"
+          autoCorrect={false}
+          maxLength={50}
+          accessibilityLabel="Last name"
           style={styles.FieldInput}
         />
         <Text style={styles.FieldHint}>
           This is the name an administrator sees on the roll, and the one that appears on your
-          hours.
-        </Text>
-
-        <Text style={styles.FieldLabel}>Email</Text>
-        <TextInput
-          value={email}
-          onChangeText={setEmail}
-          placeholder="you@example.org"
-          placeholderTextColor="#777"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          accessibilityLabel="Email address"
-          style={styles.FieldInput}
-        />
-        <Text style={styles.FieldHint}>
-          Your way back in at every door. We never send you email.
+          hours. Two people cannot register under the same name.
         </Text>
 
         <Text style={styles.FieldLabel}>Device name</Text>
@@ -136,9 +133,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         </Pressable>
 
         {!canSubmit && (
-          <Text style={styles.HintText}>
-            A display name and an address with one @ are required.
-          </Text>
+          <Text style={styles.HintText}>A first name and a last name are required.</Text>
         )}
 
         <Text style={styles.HintText}>

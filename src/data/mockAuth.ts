@@ -1,4 +1,4 @@
-import { CURRENT_ORGANIZATION } from "./mockData";
+import { CURRENT_ORGANIZATION, MEMBERS } from "./mockData";
 import type { Organization } from "../types/models";
 
 /**
@@ -31,7 +31,6 @@ export const MOCK_JOIN_TICKET: MockJoinTicket = {
  */
 export const MOCK_MEMBER = {
   displayName: "Peter Schmidt",
-  email: "peter@example.org",
   role: "admin" as const,
 };
 
@@ -44,3 +43,14 @@ export const MOCK_POLLS_BEFORE_DECISION = 2;
 
 /** How long a join request stays open. */
 export const MOCK_JOIN_REQUEST_HOURS = 24;
+
+/**
+ * Ids for people who register on this device, starting past the seeded roster.
+ * A server issues the real identifier; the app only needs it unique and stable
+ * for the account's lifetime.
+ */
+let nextMemberNumber = MEMBERS.length + 1;
+
+export function newMemberId() {
+  return `member-${nextMemberNumber++}`;
+}
