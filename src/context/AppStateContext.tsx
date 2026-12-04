@@ -4,7 +4,6 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 
@@ -153,6 +152,15 @@ function withStoredSignUps(
   }));
 }
 
+/** A new account's first calendar: one shift ahead and one already served. */
+function withSeededViewer(events: Opportunity[], viewerId: string): Opportunity[] {
+  return events.map((event) =>
+    SEEDED_VIEWER_SIGN_UPS.includes(event.id) && !event.signedUpIds.includes(viewerId)
+      ? { ...event, signedUpIds: [viewerId, ...event.signedUpIds] }
+      : event
+  );
+}
+
 function sumHours(rows: HourEntry[]) {
   return rows.reduce((sum, entry) => sum + entry.hours, 0);
 }
@@ -183,18 +191,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // membership id travels with the session.
   const viewerId = session?.userId ?? CURRENT_USER_ID;
   const viewerName = session?.displayName ?? MOCK_MEMBER.displayName;
+  // The account whose calendar is on screen. While the stored session is still
+  // being read, or after signing out, there is none — and nothing is read or
+  // written, so one account's calendar can never be saved over another's.
+  const viewerKey = session?.userId ?? null;
 
   const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
   const [notices, setNotices] = useState<ShiftNotice[]>([]);
-  // The store is read once per launch, and nothing is written until that read
-  // finishes — otherwise the seeded lists would overwrite what was saved.
-  const [storeLoaded, setStoreLoaded] = useState(false);
-  // Whether this device already has something to restore, which is what
-  // decides if the demo sign-ups are seeded at all.
-  const [hadStoredState, setHadStoredState] = useState(false);
-  const seededViewer = useRef(false);
+  // Whose calendar is in `opportunities`. Nothing is written until this names
+  // the account on screen, so a store is never opened for the wrong person and
+  // the seeded lists never overwrite what was saved.
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
@@ -253,59 +262,55 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [session?.userId, session?.displayName, session?.role]);
 
   // Sign-ups, the shifts this device made and the ones it cancelled all have
-  // to outlive the app process. The store is read once, and its record is laid
-  // over the seeded calendar.
+  // to outlive the app process, and they belong to the account that made them:
+  // a phone passed to a colleague must not show the last person's calendar.
   useEffect(() => {
     let stopped = false;
 
+    // Every account starts from the seeded calendar, so one account's sign-ups
+    // can never stand in for another's while its own store is being read.
+    setLoadedFor(null);
+    setOpportunities(OPPORTUNITIES);
+    setNotices([]);
+
+    if (!viewerKey) {
+      // Signed out, or the stored session has not been read yet: there is no
+      // account store to open.
+      return () => {
+        stopped = true;
+      };
+    }
+
     signUpRepository
-      .load()
+      .load(viewerKey)
       .catch(() => null)
       .then((stored) => {
         if (stopped) {
           return;
         }
 
-        if (stored) {
-          setOpportunities(
-            withStoredSignUps(
-              mergeCalendar(OPPORTUNITIES, stored.events, stored.cancelledIds),
-              stored.signUps
-            )
-          );
-          setNotices(stored.notices);
-          setHadStoredState(true);
-        }
-
-        setStoreLoaded(true);
+        // A store is the whole calendar this account saved; without one it is
+        // this account's first launch, so it gets the demo sign-ups.
+        setOpportunities(
+          stored
+            ? withStoredSignUps(
+                mergeCalendar(OPPORTUNITIES, stored.events, stored.cancelledIds),
+                stored.signUps
+              )
+            : withSeededViewer(OPPORTUNITIES, viewerKey)
+        );
+        setNotices(stored?.notices ?? []);
+        setLoadedFor(viewerKey);
       });
 
     return () => {
       stopped = true;
     };
-  }, []);
-
-  // First launch on this device: the demo calendar gives the viewer one shift
-  // ahead and one already served, so there is a sign-up to see and a past event
-  // to log hours from. It goes into the events' own lists, once.
-  useEffect(() => {
-    if (!storeLoaded || hadStoredState || seededViewer.current || !session?.userId) {
-      return;
-    }
-
-    seededViewer.current = true;
-    setOpportunities((current) =>
-      current.map((event) =>
-        SEEDED_VIEWER_SIGN_UPS.includes(event.id) && !event.signedUpIds.includes(viewerId)
-          ? { ...event, signedUpIds: [viewerId, ...event.signedUpIds] }
-          : event
-      )
-    );
-  }, [hadStoredState, session?.userId, storeLoaded, viewerId]);
+  }, [viewerKey]);
 
   // Every change to who is in what is written straight back, notices included.
   useEffect(() => {
-    if (!storeLoaded) {
+    if (!viewerKey || loadedFor !== viewerKey) {
       return;
     }
 
@@ -315,7 +320,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const live = keptRecords(opportunities);
 
     void signUpRepository
-      .save({
+      .save(viewerKey, {
         ...calendarToStore(OPPORTUNITIES, opportunities),
         signUps: Object.fromEntries(
           live.map((event) => [String(event.id), event.signedUpIds])
@@ -324,13 +329,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         notices: notices.slice(0, 50),
       })
       .catch(() => undefined);
-  }, [notices, opportunities, storeLoaded]);
+  }, [loadedFor, notices, opportunities, viewerKey]);
 
   // A change to a shift is only worth recording for the people on it; whoever
   // made the change does not need telling about their own edit.
   const writeNotices = useCallback(
-    (event: Opportunity, message: string) => {
-      const recipients = event.signedUpIds.filter((id) => id !== viewerId);
+    (event: Opportunity, message: string, audience: string[] = event.signedUpIds) => {
+      const recipients = audience.filter((id) => id !== viewerId);
 
       if (recipients.length === 0) {
         return;
@@ -645,13 +650,66 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const updateProject = useCallback((projectId: number, input: Partial<ProjectInput>) => {
-    setProjects((current) =>
-      current.map((project) =>
-        project.id === projectId ? { ...project, ...input } : project
-      )
-    );
-  }, []);
+  const updateProject = useCallback(
+    (projectId: number, input: Partial<ProjectInput>) => {
+      const wasOpen =
+        projects.find((project) => project.id === projectId)?.access === "open";
+
+      setProjects((current) =>
+        current.map((project) =>
+          project.id === projectId ? { ...project, ...input } : project
+        )
+      );
+
+      // A project that stops being open keeps only the sign-ups it can honour:
+      // an admin can sign up anywhere, a restricted project needs an approved
+      // membership, and everybody else took their spot under the open rules and
+      // cannot take it now. Open projects are left alone.
+      if (!wasOpen || input.access === undefined || input.access === "open") {
+        return;
+      }
+
+      const admins = new Set(
+        members.filter((member) => member.role === "admin").map((member) => member.id)
+      );
+      const approved = new Set(
+        allProjectMemberships
+          .filter((entry) => entry.projectId === projectId && entry.status === "approved")
+          .map((entry) => entry.userId)
+      );
+      const canStillSignUp = (userId: string) => admins.has(userId) || approved.has(userId);
+
+      // Those who lose their spot are told before the list changes, since the
+      // message is addressed to the people the event no longer holds.
+      opportunities
+        .filter((event) => event.projectId === projectId)
+        .forEach((event) => {
+          const dropped = event.signedUpIds.filter((id) => !canStillSignUp(id));
+
+          if (dropped.length > 0) {
+            writeNotices(
+              event,
+              `“${event.title}” is no longer open to everyone, so your sign-up was removed.`,
+              dropped
+            );
+          }
+        });
+
+      setOpportunities((current) =>
+        current.map((event) => {
+          if (event.projectId !== projectId) {
+            return event;
+          }
+
+          const kept = event.signedUpIds.filter(canStillSignUp);
+          return kept.length === event.signedUpIds.length
+            ? event
+            : { ...event, signedUpIds: kept };
+        })
+      );
+    },
+    [allProjectMemberships, members, opportunities, projects, writeNotices]
+  );
 
   const createOpportunity = useCallback((input: OpportunityInput) => {
     setOpportunities((current) => {

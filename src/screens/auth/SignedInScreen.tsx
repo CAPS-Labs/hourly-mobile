@@ -10,7 +10,7 @@ import { authStyles as styles } from "./authStyles";
  * it (C2.2).
  */
 export default function SignedInScreen() {
-  const { session, dismissEnrollmentConfirmation, signOut } = useAuth();
+  const { session, dismissActivation, signOut } = useAuth();
 
   if (!session) {
     return null;
@@ -32,7 +32,7 @@ export default function SignedInScreen() {
         </Text>
 
         <Pressable
-          onPress={dismissEnrollmentConfirmation}
+          onPress={dismissActivation}
           accessibilityRole="button"
           accessibilityLabel="Continue into the app"
           style={({ pressed }) => [

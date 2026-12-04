@@ -14,9 +14,6 @@ const DEVICE_LABEL =
   Platform.select({ ios: "iPhone", android: "Android phone", default: "This device" }) ??
   "This device";
 
-const SIGN_IN_CODE_MESSAGE =
-  "That code signs a device in. Ask an administrator for a new code.";
-
 /** A code that belongs to a server this phone is not connected to yet. */
 type ConnectConfirm =
   | { kind: "enroll"; host: string; code: string }
@@ -50,11 +47,6 @@ export default function EntryScreen({ navigation }: Props) {
       return;
     }
 
-    if (resolved.kind === "signIn") {
-      setError(SIGN_IN_CODE_MESSAGE);
-      return;
-    }
-
     if (resolved.kind === "join") {
       if (resolved.ticket.host && resolved.ticket.host !== host) {
         setConfirm({ kind: "join", host: resolved.ticket.host, ticket: resolved.ticket });
@@ -66,6 +58,9 @@ export default function EntryScreen({ navigation }: Props) {
       return;
     }
 
+    // An enrollment code and a sign-in code are the same door: both name the
+    // account this phone becomes, first time or after signing out. A code from
+    // another server is confirmed before the app connects to it.
     setCodeInput("");
     setConfirm({ kind: "enroll", host: resolved.host ?? host ?? "", code: resolved.code });
   };
@@ -132,7 +127,7 @@ export default function EntryScreen({ navigation }: Props) {
             </Text>
             <Text style={styles.NoticeBody}>
               {confirm.kind === "enroll"
-                ? "Only continue if your organization gave you this address. The code is single use."
+                ? "Only continue if your organization gave you this code. It signs this phone in."
                 : "Only continue if this ticket is from your organization. The code is single use."}
             </Text>
 
@@ -215,8 +210,8 @@ export default function EntryScreen({ navigation }: Props) {
             </Pressable>
 
             <Text style={styles.HintText}>
-              If you are the only administrator of this organization, whoever installed this
-              server can issue you a code.
+              Your code signs you in, and signs you back in after you sign out. Ask an
+              administrator of this organization if you need a new one.
             </Text>
           </>
         )}

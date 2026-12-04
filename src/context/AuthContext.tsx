@@ -2,6 +2,7 @@ import React, {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -16,6 +17,7 @@ import {
   newMemberId,
 } from "../data/mockAuth";
 import { CURRENT_ORGANIZATION, CURRENT_USER_ID, MEMBERS } from "../data/mockData";
+import { sessionRepository } from "../data/sessionRepository";
 import { normalizeCode, normalizeHostInput, parseCodePayload } from "../domain/codes";
 import type { Organization, OrganizationRole } from "../types/models";
 
@@ -77,18 +79,20 @@ export const NAME_IN_USE_MESSAGE =
 
 type AuthState = {
   status: AuthStatus;
+  /** True until the phone's stored session has been read, so nothing flashes. */
+  restoring: boolean;
   host: string | null;
   session: AuthSession | null;
   pending: PendingWait | null;
-  /** True right after an account is created, until the person continues. */
-  justEnrolled: boolean;
+  /** True right after a code opens an account, until the person continues. */
+  justActivated: boolean;
   connect: (input: string) => string | null;
   resolveCode: (raw: string) => CodeResolution;
   enroll: (code: string, deviceLabel: string, atHost?: string) => void;
   beginRegistration: (input: RegistrationInput) => string | null;
   pollPending: () => PollResult;
   abandonPending: () => void;
-  dismissEnrollmentConfirmation: () => void;
+  dismissActivation: () => void;
   signOut: () => void;
 };
 
@@ -118,7 +122,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [host, setHost] = useState<string | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [pending, setPending] = useState<PendingWait | null>(null);
-  const [justEnrolled, setJustEnrolled] = useState(false);
+  const [justActivated, setJustActivated] = useState(false);
+  // Nothing is decided until the phone's stored session has been read: the
+  // gate holds a blank screen rather than flashing the signed-out entry.
+  const [restoring, setRestoring] = useState(true);
 
   // Poll counting lives in refs: the poll decides synchronously and must not
   // depend on a render having happened in between.
@@ -127,6 +134,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Names already on the organization's roll, so two people cannot register as
   // the same person.
   const takenNames = useRef(new Set(MEMBERS.map((member) => nameKey(member.name))));
+
+  // A session outlives the app process until the person signs out, which is
+  // exactly what signing out ends: the stored record is dropped, so the next
+  // launch asks for a code instead of resuming. The server address stays,
+  // because that is where the next code is sent.
+  useEffect(() => {
+    let stopped = false;
+
+    sessionRepository
+      .load()
+      .catch(() => null)
+      .then((stored) => {
+        if (stopped) {
+          return;
+        }
+
+        if (stored) {
+          setHost(stored.host);
+          setSession(stored.session);
+        }
+
+        setRestoring(false);
+      });
+
+    return () => {
+      stopped = true;
+    };
+  }, []);
+
+  // Every change to who is signed in, or to the server the phone is pointed
+  // at, is written straight back. The repository chains its writes, so ending
+  // a session cannot be overtaken by the sign-in that follows it.
+  useEffect(() => {
+    if (restoring) {
+      return;
+    }
+
+    void sessionRepository.save({ host, session }).catch(() => undefined);
+  }, [host, restoring, session]);
 
   const setPendingWait = useCallback((next: PendingWait | null) => {
     pendingRef.current = next;
@@ -186,6 +232,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [host]
   );
 
+  /**
+   * The code names the account this phone becomes. It is the same door the
+   * first time and every time after, which is what makes signing back in after
+   * signing out work: the code is the credential while the account's
+   * password-or-code choice is still open (reference design §3.1).
+   */
   const enroll = useCallback(
     (code: string, deviceLabel: string, atHost?: string) => {
       // One code belongs to the seeded coordinator instead of the administrator,
@@ -193,7 +245,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // the server's account either way: nothing here lets a person pick a role.
       const coordinator = normalizeCode(code) === normalizeCode(MOCK_COORDINATOR.code);
 
-      setJustEnrolled(true);
+      setJustActivated(true);
       activate({
         userId: coordinator ? MOCK_COORDINATOR.userId : CURRENT_USER_ID,
         displayName: coordinator ? MOCK_COORDINATOR.displayName : MOCK_MEMBER.displayName,
@@ -259,7 +311,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     // A registration lands in the app the same way an enrollment code does: the
     // first screen names the account the phone became (C2.2).
-    setJustEnrolled(true);
+    setJustActivated(true);
 
     return "active";
   }, [activate]);
@@ -270,8 +322,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setPending(null);
   }, []);
 
-  const dismissEnrollmentConfirmation = useCallback(() => {
-    setJustEnrolled(false);
+  const dismissActivation = useCallback(() => {
+    setJustActivated(false);
   }, []);
 
   const signOut = useCallback(() => {
@@ -279,38 +331,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     pollsRef.current = 0;
     setPending(null);
     setSession(null);
-    setJustEnrolled(false);
+    setJustActivated(false);
   }, []);
 
   const value: AuthState = useMemo(
     () => ({
       status,
+      restoring,
       host,
       session,
       pending,
-      justEnrolled,
+      justActivated,
       connect,
       resolveCode,
       enroll,
       beginRegistration,
       pollPending,
       abandonPending,
-      dismissEnrollmentConfirmation,
+      dismissActivation,
       signOut,
     }),
     [
       status,
+      restoring,
       host,
       session,
       pending,
-      justEnrolled,
+      justActivated,
       connect,
       resolveCode,
       enroll,
       beginRegistration,
       pollPending,
       abandonPending,
-      dismissEnrollmentConfirmation,
+      dismissActivation,
       signOut,
     ]
   );
