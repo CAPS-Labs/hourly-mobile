@@ -6,27 +6,30 @@ import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
   accessLabel,
+  canManageProject,
   isAdmin,
   joinedProjects,
   joinableProjects,
 } from "../domain/access";
+import { hasEnded } from "../domain/events";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectsHome">;
 
 /**
  * Home of the Projects tab: the projects the viewer serves in, admin controls
- * for editing and membership, and a link to the join screen when other
- * projects accept requests.
+ * for editing and membership, and a link to the join screen when other projects
+ * accept requests. Who is signed up belongs to each opportunity, so it is shown
+ * once the project is opened rather than summarized here.
  */
 export default function ProjectsScreen({ navigation }: Props) {
   const {
     organization,
     projects,
     opportunitiesInProject,
-    isSignedUp,
     projectMemberships,
     viewerRole,
+    viewerId,
     membershipsFor,
   } = useAppState();
 
@@ -70,9 +73,16 @@ export default function ProjectsScreen({ navigation }: Props) {
         )}
 
         {listed.map((project) => {
-          const opportunities = opportunitiesInProject(project.id);
-          const signedUpCount = opportunities.filter((opportunity) => isSignedUp(opportunity.id)).length;
-          const pendingCount = admin
+          // Finished shifts live in the project's archive, so the card counts
+          // and marks only what can still be joined.
+          const upcoming = opportunitiesInProject(project.id).filter(
+            (opportunity) => !hasEnded(opportunity)
+          );
+          const inProject = upcoming.some((opportunity) =>
+            opportunity.signedUpIds.includes(viewerId)
+          );
+          const canManage = canManageProject(project.id, projectMemberships, viewerRole);
+          const pendingCount = canManage
             ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
             : 0;
 
@@ -88,19 +98,19 @@ export default function ProjectsScreen({ navigation }: Props) {
                   <Text style={styles.ProjectName}>{project.name}</Text>
                   <Text style={styles.ProjectDescription}>{project.description}</Text>
                   <Text style={styles.ProjectMeta}>
-                    {opportunities.length === 0
-                      ? "No opportunities yet"
-                      : `${opportunities.length} ${
-                          opportunities.length === 1 ? "opportunity" : "opportunities"
+                    {upcoming.length === 0
+                      ? "No upcoming shifts"
+                      : `${upcoming.length} upcoming ${
+                          upcoming.length === 1 ? "shift" : "shifts"
                         }`}
-                    {signedUpCount > 0 ? ` · ${signedUpCount} signed up` : ""}
+                    {inProject && <Text style={styles.YouAreIn}> · You're in</Text>}
                   </Text>
                 </View>
 
                 <Text style={styles.Chevron}>›</Text>
               </Pressable>
 
-              {admin && (
+              {canManage && (
                 <View style={styles.AccessRow}>
                   <View style={styles.LockChip}>
                     <Text style={styles.LockChipText}>{accessLabel(project.access)}</Text>
@@ -244,6 +254,10 @@ const styles = StyleSheet.create({
     color: "#4A90E2",
     fontSize: 12,
     marginTop: 8,
+  },
+  YouAreIn: {
+    color: "#8FD08A",
+    fontWeight: "600",
   },
   Chevron: {
     color: Colors.secondaryText,

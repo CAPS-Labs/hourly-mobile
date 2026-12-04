@@ -1,0 +1,255 @@
+import React, { useState } from "react";
+import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+
+import CodeScanner from "../../components/CodeScanner";
+import type { JoinTicket } from "../../context/AuthContext";
+import type { AuthStackParamList } from "../../navigation/AuthStack";
+import { useAuth } from "../../context/AuthContext";
+import { authStyles as styles } from "./authStyles";
+
+type Props = NativeStackScreenProps<AuthStackParamList, "Entry">;
+
+const DEVICE_LABEL =
+  Platform.select({ ios: "iPhone", android: "Android phone", default: "This device" }) ??
+  "This device";
+
+/** A code that belongs to a server this phone is not connected to yet. */
+type ConnectConfirm =
+  | { kind: "enroll"; host: string; code: string }
+  | { kind: "join"; host: string; ticket: JoinTicket };
+
+/**
+ * The signed-out home: scan a code with the camera, or type one. A scanned
+ * payload is routed by its prefix, never by probing the address (C9.2), and a
+ * code from another server is confirmed before the app connects to it.
+ */
+export default function EntryScreen({ navigation }: Props) {
+  const { host, connect, resolveCode, enroll } = useAuth();
+
+  const [codeInput, setCodeInput] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const [scanVisible, setScanVisible] = useState(false);
+
+  const [confirm, setConfirm] = useState<ConnectConfirm | null>(null);
+  // Redeeming writes to the phone's store, so a second tap must not land while
+  // the first one is still being spent.
+  const [busy, setBusy] = useState(false);
+
+  const route = (raw: string, fromScan: boolean) => {
+    setError(null);
+    const resolved = resolveCode(raw);
+
+    if (resolved.kind === "invalid") {
+      setError(
+        fromScan
+          ? "That code isn't an Hourly code. Try the one your coordinator gave you."
+          : resolved.message
+      );
+      return;
+    }
+
+    if (resolved.kind === "join") {
+      if (resolved.ticket.host && resolved.ticket.host !== host) {
+        setConfirm({ kind: "join", host: resolved.ticket.host, ticket: resolved.ticket });
+        return;
+      }
+
+      setCodeInput("");
+      navigation.navigate("Join", { ticket: resolved.ticket });
+      return;
+    }
+
+    // Both kinds of payload redeem a grant: the code names the account this
+    // phone becomes, whether that is a first phone or another one. A code from
+    // another server is confirmed before the app connects to it.
+    setCodeInput("");
+    setConfirm({ kind: "enroll", host: resolved.host ?? host ?? "", code: resolved.code });
+  };
+
+  const confirmConnect = async () => {
+    if (!confirm || busy) {
+      return;
+    }
+
+    if (confirm.host && confirm.host !== host) {
+      const message = connect(confirm.host);
+
+      if (message) {
+        setError(message);
+        return;
+      }
+    }
+
+    if (confirm.kind === "enroll") {
+      setBusy(true);
+
+      let message: string | null;
+
+      try {
+        message = await enroll(confirm.code, DEVICE_LABEL, confirm.host || undefined);
+      } catch {
+        // A failed write must not leave the button stuck on "Signing in".
+        message = "Could not finish signing in. Try again.";
+      }
+
+      if (message) {
+        setBusy(false);
+        setError(message);
+        setConfirm(null);
+        return;
+      }
+    } else {
+      navigation.navigate("Join", { ticket: confirm.ticket });
+    }
+
+    setConfirm(null);
+  };
+
+  return (
+    <View style={styles.Screen}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.Content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.TopRow}>
+          <Text style={styles.HostText}>{host ?? "No server connected"}</Text>
+
+          <Pressable
+            onPress={() => navigation.navigate("Connect")}
+            accessibilityRole="button"
+            accessibilityLabel="Change server"
+            hitSlop={8}
+          >
+            <Text style={styles.LinkText}>Change</Text>
+          </Pressable>
+        </View>
+
+        <Text style={styles.Title}>Hourly</Text>
+        <Text style={styles.Subtitle}>
+          Track the hours your community actually shows up for.
+        </Text>
+
+        {!!error && (
+          <View style={styles.ErrorBox}>
+            <Text style={styles.ErrorText}>{error}</Text>
+          </View>
+        )}
+
+        {confirm ? (
+          <View style={styles.NoticeCard}>
+            <Text style={styles.NoticeTitle}>
+              {confirm.host ? `Connect to ${confirm.host}` : "Use this code"}
+            </Text>
+            <Text style={styles.NoticeBody}>
+              {confirm.kind === "enroll"
+                ? "Only continue if your organization gave you this code. It signs this phone in."
+                : "Only continue if this ticket is from your organization. The code is single use."}
+            </Text>
+
+            <Pressable
+              disabled={busy}
+              onPress={confirmConnect}
+              accessibilityRole="button"
+              accessibilityLabel={
+                confirm.host ? `Connect to ${confirm.host} and continue` : "Continue"
+              }
+              style={({ pressed }) => [
+                styles.Button,
+                styles.ButtonPrimary,
+                styles.NoticeButton,
+                busy && styles.ButtonDisabled,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ButtonText}>
+                {busy
+                  ? "Signing in…"
+                  : confirm.kind === "enroll"
+                    ? "Connect and sign in"
+                    : "Connect and join"}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setConfirm(null)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              style={({ pressed }) => [
+                styles.Button,
+                styles.GhostButton,
+                styles.NoticeButton,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Text style={styles.GhostButtonText}>Cancel</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Pressable
+              onPress={() => setScanVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Scan a code"
+              style={({ pressed }) => [styles.ScanButton, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.ScanButtonText}>Scan a code</Text>
+            </Pressable>
+
+            <View style={styles.DividerRow}>
+              <View style={styles.DividerLine} />
+              <Text style={styles.DividerText}>or</Text>
+              <View style={styles.DividerLine} />
+            </View>
+
+            <Text style={styles.FieldLabel}>Code</Text>
+            <TextInput
+              value={codeInput}
+              onChangeText={setCodeInput}
+              placeholder="ABCD-EFGH-IJKL"
+              placeholderTextColor="#777"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="go"
+              onSubmitEditing={() => route(codeInput, false)}
+              accessibilityLabel="Twelve-character code"
+              style={styles.FieldInput}
+            />
+
+            <Pressable
+              disabled={!codeInput.trim()}
+              onPress={() => route(codeInput, false)}
+              accessibilityRole="button"
+              accessibilityLabel="Continue with code"
+              style={({ pressed }) => [
+                styles.Button,
+                styles.ButtonPrimary,
+                !codeInput.trim() && styles.ButtonDisabled,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ButtonText}>Continue</Text>
+            </Pressable>
+
+            <Text style={styles.HintText}>
+              Your code signs this phone in. A code is issued for one phone, so after signing
+              out, ask an administrator of this organization for a new one.
+            </Text>
+          </>
+        )}
+      </ScrollView>
+
+      <CodeScanner
+        visible={scanVisible}
+        onClose={() => setScanVisible(false)}
+        onScanned={(data) => {
+          setScanVisible(false);
+          route(data, true);
+        }}
+      />
+    </View>
+  );
+}

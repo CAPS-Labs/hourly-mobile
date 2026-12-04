@@ -1,16 +1,53 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
+import HomeCalendar from "../components/HomeCalendar";
+import ShiftNotices from "../components/ShiftNotices";
 import SubmitHoursModal from "../components/SubmitHoursModal";
+import AccountMenu from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
+import { isAdmin } from "../domain/access";
+import { loggedAtLabel } from "../domain/dates";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { AppTabsParamList } from "../navigation/AppTabs";
+import type { HomeStackParamList } from "../navigation/HomeStack";
+import type { HourEntry } from "../types/models";
 
 /**
- * Landing tab: organization identity, the hours totals, and a shortcut to log
- * new hours.
+ * Landing tab. A member sees the hours totals and the way to log new hours; an
+ * admin sees the organization at a glance — where the hours come from, what is
+ * waiting, and what was logged lately.
  */
 export default function HomeScreen() {
-  const { organization, organizationTotalHours, personalHours } = useAppState();
+  const { viewerRole } = useAppState();
+
+  return isAdmin(viewerRole) ? <AdminDashboard /> : <MemberHome />;
+}
+
+/**
+ * The name, slogan and account control. The avatar is in the flow rather than
+ * fixed over the page: a floating one would sit on the calendar's last column
+ * while scrolling and take the taps meant for those days.
+ */
+function HomeHeader({ name, slogan }: { name: string; slogan: string }) {
+  return (
+    <View style={styles.HeaderRow}>
+      <View style={styles.HeaderText}>
+        <Text style={styles.OrganizationName}>{name}</Text>
+        <Text style={styles.OrganizationSlogan}>{slogan}</Text>
+      </View>
+
+      <AccountMenu inline />
+    </View>
+  );
+}
+
+function MemberHome() {
+  const { organization, organizationTotalHours, personalHours, myCalendarEvents } =
+    useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
 
   return (
@@ -20,8 +57,7 @@ export default function HomeScreen() {
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.OrganizationName}>{organization.name}</Text>
-        <Text style={styles.OrganizationSlogan}>{organization.slogan}</Text>
+        <HomeHeader name={organization.name} slogan={organization.slogan} />
 
         <View style={styles.StatsRow}>
           <View style={styles.StatTile}>
@@ -37,16 +73,153 @@ export default function HomeScreen() {
 
         <Pressable
           onPress={() => setSubmitVisible(true)}
-          style={({ pressed }) => [
-            styles.SubmitButton,
-            pressed && styles.ButtonPressed,
-          ]}
+          style={({ pressed }) => [styles.SubmitButton, pressed && styles.ButtonPressed]}
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
         </Pressable>
+
+        <ShiftNotices />
+
+        <HomeCalendar events={myCalendarEvents} scope="member" />
       </ScrollView>
 
       <SubmitHoursModal visible={submitVisible} onClose={() => setSubmitVisible(false)} />
+    </View>
+  );
+}
+
+function AdminDashboard() {
+  const {
+    organization,
+    organizationTotalHours,
+    hoursThisWeek,
+    volunteerCount,
+    organizationHoursByProject,
+    recentHours,
+    members,
+    projects,
+    opportunities,
+    pendingRequestCount,
+  } = useAppState();
+  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
+  // The Home stack owns its own editor screen, so posting returns to the
+  // calendar instead of dropping the admin off in the Projects tab.
+  const postEvent = () => navigation.navigate("OpportunityEditor", {});
+
+  const memberName = (userId: string) =>
+    members.find((member) => member.id === userId)?.name ?? "A volunteer";
+
+  const projectLabel = (entry: HourEntry) =>
+    entry.projectName ||
+    projects.find((project) => project.id === entry.projectId)?.name ||
+    "Unposted project";
+
+  const topProjects = organizationHoursByProject.slice(0, 4);
+
+  return (
+    <View style={styles.Screen}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.Content}
+        showsVerticalScrollIndicator={false}
+      >
+        <HomeHeader name={organization.name} slogan={organization.slogan} />
+
+        <View style={styles.TripleRow}>
+          <View style={styles.StatTile}>
+            <Text style={styles.StatValue}>{organizationTotalHours.toLocaleString()}</Text>
+            <Text style={styles.StatLabel}>Total Hours</Text>
+          </View>
+
+          <View style={styles.StatTile}>
+            <Text style={styles.StatValue}>{volunteerCount}</Text>
+            <Text style={styles.StatLabel}>Volunteers</Text>
+          </View>
+
+          <View style={styles.StatTile}>
+            <Text style={styles.StatValue}>{hoursThisWeek}</Text>
+            <Text style={styles.StatLabel}>Hours This Week</Text>
+          </View>
+        </View>
+
+        <View style={styles.AttentionCard}>
+          <Text style={styles.AttentionTitle}>
+            {pendingRequestCount > 0
+              ? `${pendingRequestCount} ${pendingRequestCount === 1 ? "request is" : "requests are"} waiting`
+              : "Nothing waiting on you"}
+          </Text>
+          <Text style={styles.AttentionBody}>
+            {pendingRequestCount > 0
+              ? "Volunteers have asked to join a project. Approve or deny them so they can sign up for shifts."
+              : "Every request has been answered. New ones will appear here."}
+          </Text>
+
+          {pendingRequestCount > 0 && (
+            <Pressable
+              onPress={() => tabs?.navigate("Projects", { screen: "Requests" })}
+              accessibilityRole="button"
+              accessibilityLabel="Review requests"
+              style={({ pressed }) => [styles.AttentionButton, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.AttentionButtonText}>Review requests</Text>
+            </Pressable>
+          )}
+        </View>
+
+        <ShiftNotices />
+
+        <HomeCalendar events={opportunities} scope="admin" onCreateEvent={postEvent} />
+
+        <Text style={styles.SectionTitle}>Where hours happen</Text>
+
+        {topProjects.length === 0 ? (
+          <Text style={styles.Empty}>No hours logged yet.</Text>
+        ) : (
+          <View style={styles.BreakdownCard}>
+            {topProjects.map((row) => (
+              <View key={row.project.id} style={styles.ProjectRow}>
+                <View style={styles.ProjectHeader}>
+                  <Text style={styles.ProjectName}>{row.project.name}</Text>
+                  <Text style={styles.ProjectHours}>{row.hours} hrs</Text>
+                </View>
+
+                {/* The bar is the project's share of every hour the organization
+                    has logged, so its length and the hours beside it read as the
+                    same fact. */}
+                <View style={styles.BarTrack}>
+                  <View
+                    style={[
+                      styles.BarFill,
+                      { width: `${Math.round((row.hours / organizationTotalHours) * 100)}%` },
+                    ]}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        <Text style={styles.SectionTitle}>Recent activity</Text>
+
+        {recentHours.length === 0 ? (
+          <Text style={styles.Empty}>Nothing submitted yet.</Text>
+        ) : (
+          recentHours.map((entry) => (
+            <View key={entry.id} style={styles.ActivityCard}>
+              <View style={styles.ActivityMain}>
+                <Text style={styles.ActivityName}>{memberName(entry.userId)}</Text>
+                <Text style={styles.ActivityProject}>{projectLabel(entry)}</Text>
+              </View>
+
+              <View style={styles.ActivityMeta}>
+                <Text style={styles.ActivityHours}>{entry.hours} hrs</Text>
+                <Text style={styles.ActivityWhen}>{loggedAtLabel(entry.createdAt)}</Text>
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -58,8 +231,16 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
+    paddingTop: 76,
     paddingBottom: 40,
+  },
+  HeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  HeaderText: {
+    flex: 1,
   },
   OrganizationName: {
     color: Colors.text,
@@ -78,17 +259,22 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 26,
   },
+  TripleRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 26,
+  },
   StatTile: {
     flex: 1,
     backgroundColor: Colors.card,
     borderRadius: 16,
     paddingVertical: 18,
-    paddingHorizontal: 14,
+    paddingHorizontal: 10,
     alignItems: "center",
   },
   StatValue: {
     color: Colors.text,
-    fontSize: 26,
+    fontSize: 24,
     fontWeight: "700",
   },
   StatLabel: {
@@ -119,5 +305,121 @@ const styles = StyleSheet.create({
   ButtonPressed: {
     opacity: 0.8,
     transform: [{ scale: 0.97 }],
+  },
+  AttentionCard: {
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 20,
+  },
+  AttentionTitle: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  AttentionBody: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  AttentionButton: {
+    alignSelf: "flex-start",
+    backgroundColor: Colors.primary,
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    marginTop: 14,
+  },
+  AttentionButtonText: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  SectionTitle: {
+    color: Colors.text,
+    fontSize: 18,
+    fontWeight: "600",
+    marginTop: 30,
+    marginBottom: 12,
+  },
+  Empty: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  BreakdownCard: {
+    backgroundColor: Colors.card,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  ProjectRow: {
+    marginBottom: 14,
+  },
+  ProjectHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  ProjectName: {
+    color: Colors.text,
+    fontSize: 14,
+    flexShrink: 1,
+    paddingRight: 12,
+  },
+  ProjectHours: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  BarTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.07)",
+    marginTop: 8,
+    overflow: "hidden",
+  },
+  BarFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
+  },
+  ActivityCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: Colors.card,
+    borderRadius: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+  ActivityMain: {
+    flexShrink: 1,
+    paddingRight: 12,
+  },
+  ActivityName: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  ActivityProject: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  ActivityMeta: {
+    alignItems: "flex-end",
+  },
+  ActivityHours: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  ActivityWhen: {
+    color: Colors.secondaryText,
+    fontSize: 11,
+    marginTop: 4,
   },
 });
