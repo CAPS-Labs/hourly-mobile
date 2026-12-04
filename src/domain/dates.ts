@@ -108,6 +108,16 @@ export function dayHeading(key: string): string {
   return `${WEEKDAY_SHORT[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
 }
 
+/** "SAT" — the weekday an event starts, for the calendar's date chip. */
+export function weekdayShortLabel(iso: string): string {
+  return WEEKDAY_SHORT[new Date(iso).getDay()].toUpperCase();
+}
+
+/** "7" — the day of the month an event starts, for the date chip. */
+export function dayOfMonthLabel(iso: string): string {
+  return `${new Date(iso).getDate()}`;
+}
+
 /** "2026-12-04" plus an hour and minute, as the ISO timestamp the store keeps. */
 export function combineDateAndTime(key: string, hour: number, minute: number): string {
   const [year, month, day] = key.split("-").map(Number);

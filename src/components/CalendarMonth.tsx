@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 15,
     fontWeight: "600",
-    paddingLeft: 4,
+    textAlign: "center",
   },
   Arrow: {
     width: 28,
@@ -223,7 +223,9 @@ const styles = StyleSheet.create({
   },
   Day: {
     marginHorizontal: 2,
-    paddingVertical: 6,
+    // Tall enough that a day is a comfortable target on a phone, not just a
+    // label: 18 for the number, dots, and padding either side.
+    paddingVertical: 8,
     borderRadius: 12,
     alignItems: "center",
   },
@@ -246,20 +248,20 @@ const styles = StyleSheet.create({
   Dots: {
     flexDirection: "row",
     gap: 3,
-    height: 5,
+    height: 6,
     marginTop: 4,
   },
   Dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   DotSignup: {
     backgroundColor: "#8FD08A",
   },
   DotOrg: {
-    borderWidth: 1,
-    borderColor: Colors.secondaryText,
+    borderWidth: 1.5,
+    borderColor: "#E4E4E4",
   },
   DotOrgSelected: {
     borderColor: Colors.text,

@@ -10,8 +10,11 @@ import OpportunityEditorScreen from "../screens/OpportunityEditorScreen";
 export type HomeStackParamList = {
   Home: undefined;
   EventDetail: { eventId: number };
-  /** Post from the calendar; `projectId` omitted means the whole organization. */
-  OpportunityEditor: { projectId?: number };
+  /**
+   * Post from the calendar (`projectId` omitted means the whole organization)
+   * or edit an event already posted (`eventId`).
+   */
+  OpportunityEditor: { projectId?: number; eventId?: number };
 };
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();

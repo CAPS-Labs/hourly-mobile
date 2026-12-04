@@ -10,7 +10,9 @@ import {
   clockLabel,
   dateKeyOf,
   dayHeading,
+  dayOfMonthLabel,
   startOfMonth,
+  weekdayShortLabel,
 } from "../domain/dates";
 import { byStart, filledSpots } from "../domain/events";
 import type { HomeStackParamList } from "../navigation/HomeStack";
@@ -75,17 +77,24 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
         key={event.id}
         onPress={() => navigation.navigate("EventDetail", { eventId: event.id })}
         accessibilityRole="button"
-        accessibilityLabel={`${event.title}, ${clockLabel(event.startsAt)}`}
+        accessibilityLabel={`${event.title}, ${dayHeading(
+          dateKeyOf(event.startsAt)
+        )}, ${clockLabel(event.startsAt)}`}
         style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
       >
-        <Text style={styles.RowTime}>{clockLabel(event.startsAt)}</Text>
+        {/* The day leads the row rather than the time, so a list that runs past
+            today still reads as a calendar instead of a clock. */}
+        <View style={styles.RowDay}>
+          <Text style={styles.RowDayWeekday}>{weekdayShortLabel(event.startsAt)}</Text>
+          <Text style={styles.RowDayNumber}>{dayOfMonthLabel(event.startsAt)}</Text>
+        </View>
 
         <View style={styles.RowMain}>
           <Text style={styles.RowTitle} numberOfLines={1}>
             {event.title}
           </Text>
           <Text style={styles.RowMeta} numberOfLines={1}>
-            {projectName ?? "Organization-wide"}
+            {clockLabel(event.startsAt)} · {projectName ?? "Organization-wide"}
             {signedUp ? " · You're in" : ""}
           </Text>
         </View>
@@ -226,14 +235,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginBottom: 8,
   },
-  RowTime: {
+  RowDay: {
+    width: 42,
+    alignItems: "center",
+    paddingRight: 4,
+  },
+  RowDayWeekday: {
     color: Colors.secondaryText,
-    fontSize: 12,
+    fontSize: 10,
     fontWeight: "600",
-    width: 66,
+    letterSpacing: 0.6,
+  },
+  RowDayNumber: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: "700",
+    marginTop: 1,
   },
   RowMain: {
     flex: 1,
+    paddingLeft: 8,
     paddingRight: 8,
   },
   RowTitle: {

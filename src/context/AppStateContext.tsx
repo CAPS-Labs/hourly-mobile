@@ -78,6 +78,10 @@ type AppState = {
   opportunitiesInProject: (projectId: number) => Opportunity[];
   /** Admin or coordinator action: add an opportunity to a project. */
   createOpportunity: (input: OpportunityInput) => void;
+  /** Change an event that is already on the calendar. */
+  updateOpportunity: (opportunityId: number, input: OpportunityInput) => void;
+  /** Take an event off the calendar; sign-ups for it go with it. */
+  cancelOpportunity: (opportunityId: number) => void;
   signedUpOpportunityIds: number[];
   isSignedUp: (opportunityId: number) => boolean;
   toggleOpportunitySignUp: (opportunityId: number) => void;
@@ -448,6 +452,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const updateOpportunity = useCallback(
+    (opportunityId: number, input: OpportunityInput) => {
+      setOpportunities((current) =>
+        current.map((event) =>
+          event.id === opportunityId
+            ? // The event keeps its id and its sign-up count; only what the form
+              // asks about changes.
+              { ...event, ...input }
+            : event
+        )
+      );
+    },
+    []
+  );
+
+  const cancelOpportunity = useCallback((opportunityId: number) => {
+    setOpportunities((current) => current.filter((event) => event.id !== opportunityId));
+    // A sign-up for an event nobody can attend any more is dead weight.
+    setSignedUpOpportunityIds((current) => current.filter((id) => id !== opportunityId));
+  }, []);
+
   const myCalendarEvents = useMemo(
     () =>
       opportunities.filter(
@@ -538,6 +563,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       myCalendarEvents,
       opportunitiesInProject,
       createOpportunity,
+      updateOpportunity,
+      cancelOpportunity,
       signedUpOpportunityIds,
       isSignedUp,
       toggleOpportunitySignUp,
@@ -574,6 +601,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       myCalendarEvents,
       opportunitiesInProject,
       createOpportunity,
+      updateOpportunity,
+      cancelOpportunity,
       signedUpOpportunityIds,
       isSignedUp,
       toggleOpportunitySignUp,

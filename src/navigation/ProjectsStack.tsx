@@ -20,8 +20,11 @@ export type ProjectsStackParamList = {
   ProjectMembers: { projectId: number };
   /** Every pending request across all projects. */
   Requests: undefined;
-  /** Add a shift to a project, or an event for everyone when `projectId` is omitted. */
-  OpportunityEditor: { projectId?: number };
+  /**
+   * Add a shift to a project (or an event for everyone when `projectId` is
+   * omitted), or open an existing event with `eventId`.
+   */
+  OpportunityEditor: { projectId?: number; eventId?: number };
   /** Projects a member can ask to join. */
   JoinProjects: undefined;
 };

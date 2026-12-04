@@ -8,16 +8,25 @@ import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import {
+  clockLabel,
   combineDateAndTime,
   dateKeyOf,
   parseTimeInput,
   startOfMonth,
 } from "../domain/dates";
+import type { Opportunity } from "../types/models";
+
 /**
  * The form is reachable from the Projects tab and from the Home calendar, so it
- * reads its one parameter by hook rather than being tied to a single stack.
+ * reads its parameters by hook rather than being tied to a single stack. With
+ * an `eventId` it edits that event; without one it posts a new one.
  */
-type EditorRoute = RouteProp<{ OpportunityEditor: { projectId?: number } }, "OpportunityEditor">;
+type EditorRoute = RouteProp<
+  { OpportunityEditor: { projectId?: number; eventId?: number } },
+  "OpportunityEditor"
+>;
+
+const TOMORROW = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
 
 /**
  * Form for putting something on the calendar. An admin can post an
@@ -25,28 +34,46 @@ type EditorRoute = RouteProp<{ OpportunityEditor: { projectId?: number } }, "Opp
  * project; a coordinator can only add shifts to the project they run.
  */
 export default function OpportunityEditorScreen() {
-  const { projects, createOpportunity, viewerRole, projectMemberships } = useAppState();
+  const {
+    projects,
+    opportunities,
+    createOpportunity,
+    updateOpportunity,
+    viewerRole,
+    projectMemberships,
+  } = useAppState();
   const navigation = useNavigation();
   const route = useRoute<EditorRoute>();
 
-  const initialProjectId = route.params?.projectId ?? null;
-  const [projectId, setProjectId] = useState<number | null>(initialProjectId);
+  const editing: Opportunity | null =
+    opportunities.find((entry) => entry.id === route.params?.eventId) ?? null;
+
+  const [projectId, setProjectId] = useState<number | null>(
+    editing?.projectId ?? route.params?.projectId ?? null
+  );
 
   const project = projects.find((entry) => entry.id === projectId) ?? null;
   const organizationWide = projectId === null;
-  const canChooseProject = isAdmin(viewerRole) && route.params?.projectId === undefined;
+  // An existing event stays where it was posted; only a brand-new one offers
+  // the full set of places it could go.
+  const canChooseProject =
+    !editing && isAdmin(viewerRole) && route.params?.projectId === undefined;
 
-  const [title, setTitle] = useState("");
-  const [where, setWhere] = useState("");
-  const [spotsInput, setSpotsInput] = useState("");
+  const [title, setTitle] = useState(editing?.title ?? "");
+  const [where, setWhere] = useState(editing?.where ?? "");
+  const [spotsInput, setSpotsInput] = useState(
+    editing && editing.spots > 0 ? String(editing.spots) : ""
+  );
   const [dayKey, setDayKey] = useState(() =>
-    dateKeyOf(new Date(Date.now() + 24 * 60 * 60 * 1000))
+    dateKeyOf(editing ? editing.startsAt : TOMORROW())
   );
   const [month, setMonth] = useState(() =>
-    startOfMonth(new Date(Date.now() + 24 * 60 * 60 * 1000))
+    startOfMonth(editing ? new Date(editing.startsAt) : TOMORROW())
   );
-  const [startInput, setStartInput] = useState("9:00 AM");
-  const [endInput, setEndInput] = useState("11:00 AM");
+  const [startInput, setStartInput] = useState(
+    editing ? clockLabel(editing.startsAt) : "9:00 AM"
+  );
+  const [endInput, setEndInput] = useState(editing ? clockLabel(editing.endsAt) : "11:00 AM");
 
   const back = (
     <Pressable
@@ -80,6 +107,18 @@ export default function OpportunityEditorScreen() {
     );
   }
 
+  if (route.params?.eventId !== undefined && !editing) {
+    return (
+      <View style={styles.Screen}>
+        <View style={styles.Content}>
+          {back}
+          <Text style={styles.Title}>Event unavailable</Text>
+          <Text style={styles.Subtitle}>This event is no longer on the calendar.</Text>
+        </View>
+      </View>
+    );
+  }
+
   if (!organizationWide && !project) {
     return (
       <View style={styles.Screen}>
@@ -101,21 +140,27 @@ export default function OpportunityEditorScreen() {
   const spots = Number(spotsInput);
   const spotsValid = organizationWide || (Number.isInteger(spots) && spots > 0);
   const trimmedTitle = title.trim();
-  const canCreate = trimmedTitle.length > 0 && timesValid && spotsValid;
+  const canSave = trimmedTitle.length > 0 && timesValid && spotsValid;
 
-  const create = () => {
-    if (!canCreate || !startsAt || !endsAt) {
+  const save = () => {
+    if (!canSave || !startsAt || !endsAt) {
       return;
     }
 
-    createOpportunity({
+    const input = {
       projectId,
       title: trimmedTitle,
       startsAt,
       endsAt,
       where: where.trim(),
       spots: organizationWide ? 0 : spots,
-    });
+    };
+
+    if (editing) {
+      updateOpportunity(editing.id, input);
+    } else {
+      createOpportunity(input);
+    }
 
     navigation.goBack();
   };
@@ -130,9 +175,13 @@ export default function OpportunityEditorScreen() {
       >
         {back}
 
-        <Text style={styles.Title}>{organizationWide ? "New event" : "New opportunity"}</Text>
+        <Text style={styles.Title}>
+          {editing ? "Edit event" : organizationWide ? "New event" : "New opportunity"}
+        </Text>
         <Text style={styles.Subtitle}>
-          {organizationWide
+          {editing
+            ? "Changes show on every member's calendar as soon as you save."
+            : organizationWide
             ? "Every member of the organization sees this on their calendar."
             : `Members of ${project?.name} will see this shift and can sign up for it.`}
         </Text>
@@ -253,22 +302,22 @@ export default function OpportunityEditorScreen() {
         )}
 
         <Pressable
-          disabled={!canCreate}
-          onPress={create}
+          disabled={!canSave}
+          onPress={save}
           accessibilityRole="button"
-          accessibilityLabel={organizationWide ? "Post event" : "Create opportunity"}
+          accessibilityLabel={editing ? "Save changes" : "Post event"}
           style={({ pressed }) => [
             styles.SaveButton,
-            !canCreate && styles.SaveButtonDisabled,
+            !canSave && styles.SaveButtonDisabled,
             pressed && { opacity: 0.85 },
           ]}
         >
           <Text style={styles.SaveButtonText}>
-            {organizationWide ? "Post event" : "Create opportunity"}
+            {editing ? "Save changes" : organizationWide ? "Post event" : "Create opportunity"}
           </Text>
         </Pressable>
 
-        {!canCreate && (
+        {!canSave && (
           <Text style={styles.Hint}>
             {organizationWide
               ? "A title, a date and an end time after the start are required. Times read like 7:00 PM or 19:00."

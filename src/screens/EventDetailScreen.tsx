@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
-import { canSignUpInProject } from "../domain/access";
+import { canManageProject, canSignUpInProject, isAdmin } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
 import {
   eventHours,
@@ -47,13 +47,34 @@ export default function EventDetailScreen({ navigation, route }: Props) {
     );
   }
 
-  return <EventDetailBody event={event} onBack={() => navigation.goBack()} />;
+  return (
+    <EventDetailBody
+      event={event}
+      onBack={() => navigation.goBack()}
+      onEdit={() => navigation.navigate("OpportunityEditor", { eventId: event.id })}
+    />
+  );
 }
 
-function EventDetailBody({ event, onBack }: { event: Opportunity; onBack: () => void }) {
-  const { projects, projectMemberships, viewerRole, isSignedUp, toggleOpportunitySignUp } =
-    useAppState();
+function EventDetailBody({
+  event,
+  onBack,
+  onEdit,
+}: {
+  event: Opportunity;
+  onBack: () => void;
+  onEdit: () => void;
+}) {
+  const {
+    projects,
+    projectMemberships,
+    viewerRole,
+    isSignedUp,
+    toggleOpportunitySignUp,
+    cancelOpportunity,
+  } = useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
+  const [cancelVisible, setCancelVisible] = useState(false);
 
   const project =
     event.projectId === null
@@ -64,6 +85,11 @@ function EventDetailBody({ event, onBack }: { event: Opportunity; onBack: () => 
   const canSignUp = project
     ? canSignUpInProject(project, projectMemberships, viewerRole)
     : false;
+  // Whoever could have posted it can change or take it back down: an admin, or
+  // the coordinator of the project the shift belongs to.
+  const canManage = project
+    ? canManageProject(project.id, projectMemberships, viewerRole)
+    : isAdmin(viewerRole);
   const filled = filledSpots(event, signedUp);
   const left = spotsLeft(event, signedUp);
 
@@ -150,7 +176,76 @@ function EventDetailBody({ event, onBack }: { event: Opportunity; onBack: () => 
             <Text style={styles.PrimaryText}>Log hours for this</Text>
           </Pressable>
         )}
+
+        {canManage && (
+          <View style={styles.ManageRow}>
+            <Pressable
+              onPress={onEdit}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${event.title}`}
+              style={({ pressed }) => [styles.ManageButton, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={styles.ManageButtonText}>Edit event</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setCancelVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Cancel ${event.title}`}
+              style={({ pressed }) => [styles.CancelButton, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={styles.CancelButtonText}>Cancel event</Text>
+            </Pressable>
+          </View>
+        )}
       </ScrollView>
+
+      <Modal
+        visible={cancelVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCancelVisible(false)}
+      >
+        <View style={styles.ModalBackdrop}>
+          <View style={styles.ModalCard}>
+            <Text style={styles.ModalTitle}>Cancel this event?</Text>
+            <Text style={styles.ModalBody}>
+              “{event.title}” comes off every member's calendar, along with any sign-ups for
+              it. This cannot be undone.
+            </Text>
+
+            <Pressable
+              onPress={() => {
+                cancelOpportunity(event.id);
+                setCancelVisible(false);
+                onBack();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Confirm cancel event"
+              style={({ pressed }) => [
+                styles.ModalButton,
+                styles.ModalDanger,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ModalButtonText}>Cancel event</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setCancelVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Keep event"
+              style={({ pressed }) => [
+                styles.ModalButton,
+                styles.ModalKeep,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ModalKeepText}>Keep event</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <SubmitHoursModal
         visible={submitVisible}
@@ -246,5 +341,82 @@ const styles = StyleSheet.create({
   },
   PrimaryTextActive: {
     color: Colors.secondaryText,
+  },
+  ManageRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 18,
+  },
+  ManageButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderRadius: 999,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  ManageButtonText: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  CancelButton: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "rgba(240, 180, 180, 0.35)",
+    borderRadius: 999,
+    paddingVertical: 13,
+    alignItems: "center",
+  },
+  CancelButtonText: {
+    color: "#F0B4B4",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  ModalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    padding: 24,
+    justifyContent: "center",
+  },
+  ModalCard: {
+    backgroundColor: "#1F1F1F",
+    borderRadius: 20,
+    padding: 20,
+  },
+  ModalTitle: {
+    color: Colors.text,
+    fontSize: 18,
+    fontWeight: "700",
+  },
+  ModalBody: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 8,
+    marginBottom: 18,
+  },
+  ModalButton: {
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: "center",
+  },
+  ModalDanger: {
+    backgroundColor: "#7A2F2F",
+  },
+  ModalButtonText: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  ModalKeep: {
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+  },
+  ModalKeepText: {
+    color: Colors.secondaryText,
+    fontSize: 15,
+    fontWeight: "600",
   },
 });
