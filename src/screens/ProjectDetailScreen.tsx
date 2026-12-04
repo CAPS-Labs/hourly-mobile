@@ -29,6 +29,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
     toggleOpportunitySignUp,
     projectMemberships,
     viewerRole,
+    viewerId,
   } = useAppState();
 
   const project = projects.find((entry) => entry.id === route.params.projectId);
@@ -133,7 +134,10 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
         ) : (
           opportunities.map((opportunity) => {
             const signedUp = isSignedUp(opportunity.id);
-            const remaining = Math.max(0, opportunity.spots - filledSpots(opportunity, signedUp));
+            const remaining = Math.max(
+              0,
+              opportunity.spots - filledSpots(opportunity, viewerId, signedUp)
+            );
 
             return (
               <View key={opportunity.id} style={styles.OpportunityCard}>

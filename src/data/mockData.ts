@@ -63,7 +63,9 @@ const onDay = (daysFromNow: number, hour: number, minute = 0) => {
 /**
  * Everything on the calendar. Shifts belong to a project and are signed up for;
  * the organization-wide event (`projectId: null`) is posted for everyone and
- * has no spots. `signUpCount` counts the other members, not the viewer.
+ * has no spots. `signedUpIds` names the members already signed up; the viewer's
+ * own place travels separately, so a name list can add it without counting it
+ * twice.
  */
 export const OPPORTUNITIES: Opportunity[] = [
   {
@@ -74,7 +76,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(2, 21),
     where: "Home Stadium · Concession A",
     spots: 4,
-    signUpCount: 2,
+    signedUpIds: ["0002", "0004"],
   },
   {
     id: 2,
@@ -84,7 +86,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(3, 10),
     where: "Community Center Lobby",
     spots: 2,
-    signUpCount: 1,
+    signedUpIds: ["0003"],
   },
   {
     id: 3,
@@ -94,7 +96,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(4, 12),
     where: "Riverside Park · North Entrance",
     spots: 8,
-    signUpCount: 5,
+    signedUpIds: ["0002", "0003", "0004"],
   },
   {
     id: 4,
@@ -104,7 +106,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(6, 19, 30),
     where: "Gymnasium",
     spots: 3,
-    signUpCount: 0,
+    signedUpIds: [],
   },
   {
     id: 5,
@@ -114,7 +116,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(7, 18),
     where: "Media Room",
     spots: 1,
-    signUpCount: 0,
+    signedUpIds: [],
   },
   {
     id: 6,
@@ -124,7 +126,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(9, 10),
     where: "Community Center Lobby",
     spots: 3,
-    signUpCount: 2,
+    signedUpIds: ["0002", "0003"],
   },
   {
     id: 7,
@@ -134,7 +136,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(12, 20, 30),
     where: "Main Gym · East Doors",
     spots: 5,
-    signUpCount: 3,
+    signedUpIds: ["0002", "0003", "0004"],
   },
   {
     id: 8,
@@ -144,7 +146,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(5, 19, 30),
     where: "Community Center · Main Hall",
     spots: 0,
-    signUpCount: 0,
+    signedUpIds: [],
   },
   {
     id: 9,
@@ -154,7 +156,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     endsAt: onDay(-3, 13),
     where: "Community Center Lobby",
     spots: 6,
-    signUpCount: 4,
+    signedUpIds: ["0002", "0003"],
   },
 ];
 

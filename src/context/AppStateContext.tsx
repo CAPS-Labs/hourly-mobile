@@ -223,12 +223,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [session?.userId, session?.displayName, session?.role]);
 
   const toggleOpportunitySignUp = useCallback((opportunityId: number) => {
+    const event = opportunities.find((entry) => entry.id === opportunityId);
+    const listed =
+      signedUpOpportunityIds.includes(opportunityId) ||
+      (event?.signedUpIds.includes(viewerId) ?? false);
+
+    // Withdrawing has to clear the name from the event as well: otherwise the
+    // project card would keep listing someone who just backed out.
+    if (event?.signedUpIds.includes(viewerId)) {
+      setOpportunities((current) =>
+        current.map((entry) =>
+          entry.id === opportunityId
+            ? { ...entry, signedUpIds: entry.signedUpIds.filter((id) => id !== viewerId) }
+            : entry
+        )
+      );
+    }
+
     setSignedUpOpportunityIds((current) =>
-      current.includes(opportunityId)
-        ? current.filter((id) => id !== opportunityId)
-        : [...current, opportunityId]
+      listed ? current.filter((id) => id !== opportunityId) : [...current, opportunityId]
     );
-  }, []);
+  }, [opportunities, signedUpOpportunityIds, viewerId]);
 
   const submitHours = useCallback(
     async (input: NewHourEntry) => {
@@ -245,8 +260,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const isSignedUp = useCallback(
-    (opportunityId: number) => signedUpOpportunityIds.includes(opportunityId),
-    [signedUpOpportunityIds]
+    (opportunityId: number) => {
+      if (signedUpOpportunityIds.includes(opportunityId)) {
+        return true;
+      }
+
+      // An event can already list the viewer among its sign-ups — the seeded
+      // ones do — so the shift's button agrees with the name on the card.
+      const event = opportunities.find((entry) => entry.id === opportunityId);
+      return event ? event.signedUpIds.includes(viewerId) : false;
+    },
+    [opportunities, signedUpOpportunityIds, viewerId]
   );
 
   // A project request only ever moves the viewer from "no membership" (or a
@@ -448,7 +472,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const createOpportunity = useCallback((input: OpportunityInput) => {
     setOpportunities((current) => {
       const nextId = current.reduce((max, opportunity) => Math.max(max, opportunity.id), 0) + 1;
-      return [...current, { id: nextId, ...input, signUpCount: 0 }];
+      return [...current, { id: nextId, ...input, signedUpIds: [] }];
     });
   }, []);
 
@@ -476,9 +500,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const myCalendarEvents = useMemo(
     () =>
       opportunities.filter(
-        (event) => event.projectId === null || signedUpOpportunityIds.includes(event.id)
+        (event) => event.projectId === null || isSignedUp(event.id)
       ),
-    [opportunities, signedUpOpportunityIds]
+    [opportunities, isSignedUp]
   );
 
   const opportunitiesInProject = useCallback(

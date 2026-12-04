@@ -77,8 +77,11 @@ export type Opportunity = {
   where: string;
   /** How many people are needed. Zero for an informational organization event. */
   spots: number;
-  /** Other members already signed up; the viewer's own place is tracked apart. */
-  signUpCount: number;
+  /**
+   * Members already signed up for it, by id, so the app can name them. The
+   * viewer's own place still travels apart, and is deduped when both apply.
+   */
+  signedUpIds: string[];
 };
 
 export type HourEntry = {

@@ -1,13 +1,47 @@
-import type { Opportunity } from "../types/models";
+import type { Member, Opportunity } from "../types/models";
+
+/**
+ * Everyone signed up for an event, the viewer included when they are in it.
+ * Ids are deduped: a seeded sign-up that happens to be the signed-in member is
+ * still one person, not two.
+ */
+export function attendeeIds(
+  event: Opportunity,
+  viewerId: string,
+  viewerSignedUp: boolean
+): string[] {
+  const ids = viewerSignedUp ? [...event.signedUpIds, viewerId] : event.signedUpIds;
+  return Array.from(new Set(ids));
+}
 
 /** Everyone in the event: other members plus the viewer when they signed up. */
-export function filledSpots(event: Opportunity, viewerSignedUp: boolean): number {
-  return event.signUpCount + (viewerSignedUp ? 1 : 0);
+export function filledSpots(
+  event: Opportunity,
+  viewerId: string,
+  viewerSignedUp: boolean
+): number {
+  return attendeeIds(event, viewerId, viewerSignedUp).length;
 }
 
 /** Places still open. Never negative, however the numbers were seeded. */
-export function spotsLeft(event: Opportunity, viewerSignedUp: boolean): number {
-  return Math.max(0, event.spots - filledSpots(event, viewerSignedUp));
+export function spotsLeft(
+  event: Opportunity,
+  viewerId: string,
+  viewerSignedUp: boolean
+): number {
+  return Math.max(0, event.spots - filledSpots(event, viewerId, viewerSignedUp));
+}
+
+/** Who is signed up, by name, in the order the event stores them. */
+export function attendees(
+  event: Opportunity,
+  members: Member[],
+  viewerId: string,
+  viewerSignedUp: boolean
+): Member[] {
+  return attendeeIds(event, viewerId, viewerSignedUp)
+    .map((id) => members.find((member) => member.id === id))
+    .filter((member): member is Member => Boolean(member));
 }
 
 export function hasEnded(event: Opportunity, now: number = Date.now()): boolean {

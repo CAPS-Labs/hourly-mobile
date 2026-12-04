@@ -33,7 +33,7 @@ type Props = {
  * admin's is every event in the organization.
  */
 export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
-  const { projects, isSignedUp } = useAppState();
+  const { projects, isSignedUp, viewerId } = useAppState();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
 
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
@@ -101,7 +101,7 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
 
         {scope === "admin" && event.spots > 0 && (
           <Text style={styles.RowSpots}>
-            {filledSpots(event, signedUp)}/{event.spots}
+            {filledSpots(event, viewerId, signedUp)}/{event.spots}
           </Text>
         )}
       </Pressable>

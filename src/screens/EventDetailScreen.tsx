@@ -69,6 +69,7 @@ function EventDetailBody({
     projects,
     projectMemberships,
     viewerRole,
+    viewerId,
     isSignedUp,
     toggleOpportunitySignUp,
     cancelOpportunity,
@@ -90,8 +91,8 @@ function EventDetailBody({
   const canManage = project
     ? canManageProject(project.id, projectMemberships, viewerRole)
     : isAdmin(viewerRole);
-  const filled = filledSpots(event, signedUp);
-  const left = spotsLeft(event, signedUp);
+  const filled = filledSpots(event, viewerId, signedUp);
+  const left = spotsLeft(event, viewerId, signedUp);
 
   // A past event is the natural starting point for logging hours, so the form
   // opens with the project and the shift's length already filled in.
