@@ -226,6 +226,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const activate = useCallback((next: AuthSession) => {
+    // A sign-in the person just made is this phone's record now, so it is
+    // written even if the stored record could not be read at launch.
+    setRestored(true);
     pendingRef.current = null;
     pollsRef.current = 0;
     setPending(null);
@@ -356,6 +359,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return NAME_IN_USE_MESSAGE;
       }
 
+      // Registering is a fresh record too: it is kept even when the launch read
+      // failed, so approval can still arrive after a relaunch.
+      setRestored(true);
       setPendingWait({
         organization: CURRENT_ORGANIZATION,
         host: host ?? "",

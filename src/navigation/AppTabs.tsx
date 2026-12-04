@@ -39,92 +39,107 @@ export default function AppTabs() {
 
   return (
     <View style={{ flex: 1 }}>
+      {/* Without the phone's calendar nothing on it can be edited, so the tabs
+          wait behind this instead of accepting changes that would be lost. */}
       {calendarFailed && (
-        <View style={styles.Banner}>
-          <Text style={styles.BannerText}>
-            This phone's calendar couldn't be read, so changes won't be saved.
+        <View style={styles.Gate}>
+          <Text style={styles.GateTitle}>Calendar unavailable</Text>
+          <Text style={styles.GateText}>
+            This phone's calendar couldn't be read, so nothing on it can be changed until it
+            loads.
           </Text>
           <Pressable
             onPress={retryCalendar}
             accessibilityRole="button"
             accessibilityLabel="Read the calendar again"
-            hitSlop={8}
+            style={({ pressed }) => [styles.GateButton, pressed && { opacity: 0.85 }]}
           >
-            <Text style={styles.BannerAction}>Try again</Text>
+            <Text style={styles.GateButtonText}>Try again</Text>
           </Pressable>
         </View>
       )}
 
-      <Tab.Navigator
-        key={admin ? "admin" : "member"}
-        screenOptions={{
-          // Bottom Tab Bar
-          tabBarStyle: {
-            backgroundColor: "#161616",
-            borderTopWidth: 0,
-          },
-          tabBarActiveTintColor: "#ffffff",
-          tabBarInactiveTintColor: "#686868",
-          // No icons on purpose: the labels carry the bar. Without an icon the
-          // navigator would draw a placeholder glyph above every label and push
-          // the label against the bottom edge, so the label sits beside (in
-          // practice: centred on) the empty icon slot instead.
-          tabBarIcon: () => null,
-          tabBarLabelPosition: "beside-icon",
-
-          // Header
-          headerShown: false,
-        }}
-      >
-        <Tab.Screen
-          name="MyService"
-          options={{ tabBarLabel: admin ? "Roster" : "My Service" }}
-          listeners={{ focus: () => setFocusedTab("MyService") }}
+      {!calendarFailed && (
+        <Tab.Navigator
+          key={admin ? "admin" : "member"}
+          screenOptions={{
+            // Bottom Tab Bar
+            tabBarStyle: {
+              backgroundColor: "#161616",
+              borderTopWidth: 0,
+            },
+            tabBarActiveTintColor: "#ffffff",
+            tabBarInactiveTintColor: "#686868",
+            // No icons on purpose: the labels carry the bar. Without an icon the
+            // navigator would draw a placeholder glyph above every label and push
+            // the label against the bottom edge, so the label sits beside (in
+            // practice: centred on) the empty icon slot instead.
+            tabBarIcon: () => null,
+            tabBarLabelPosition: "beside-icon",
+  
+            // Header
+            headerShown: false,
+          }}
         >
-          {() => (admin ? <RosterStack /> : <MyServiceScreen />)}
-        </Tab.Screen>
+          <Tab.Screen
+            name="MyService"
+            options={{ tabBarLabel: admin ? "Roster" : "My Service" }}
+            listeners={{ focus: () => setFocusedTab("MyService") }}
+          >
+            {() => (admin ? <RosterStack /> : <MyServiceScreen />)}
+          </Tab.Screen>
+  
+          <Tab.Screen
+            name="Home"
+            component={HomeStack}
+            listeners={{ focus: () => setFocusedTab("Home") }}
+          />
+  
+          <Tab.Screen
+            name="Projects"
+            component={ProjectsStack}
+            listeners={{ focus: () => setFocusedTab("Projects") }}
+          />
+        </Tab.Navigator>
+      )}
 
-        <Tab.Screen
-          name="Home"
-          component={HomeStack}
-          listeners={{ focus: () => setFocusedTab("Home") }}
-        />
-
-        <Tab.Screen
-          name="Projects"
-          component={ProjectsStack}
-          listeners={{ focus: () => setFocusedTab("Projects") }}
-        />
-      </Tab.Navigator>
-
-      {/* The banner owns the corner it would sit in; Home keeps its own. */}
-      <AccountMenu hidden={focusedTab === "Home" || calendarFailed} />
+      <AccountMenu hidden={focusedTab === "Home" && !calendarFailed} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  Banner: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#2A1F1F",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(214, 92, 92, 0.4)",
-    paddingHorizontal: 16,
-    // Clears the status bar: the banner is the one thing above the tabs.
-    paddingTop: 48,
-    paddingBottom: 10,
-  },
-  BannerText: {
+  Gate: {
     flex: 1,
-    color: Colors.secondaryText,
-    fontSize: 12,
-    lineHeight: 16,
+    backgroundColor: Colors.background,
+    paddingHorizontal: 20,
+    // Clears the status bar, like the screens the tabs hold.
+    paddingTop: 64,
   },
-  BannerAction: {
-    color: "#F0B4B4",
-    fontSize: 13,
+  GateTitle: {
+    color: Colors.text,
+    fontSize: 28,
     fontWeight: "700",
-    marginLeft: 12,
+    letterSpacing: -0.5,
+  },
+  GateText: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  GateButton: {
+    alignSelf: "flex-start",
+    marginTop: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 22,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.16)",
+  },
+  GateButtonText: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
 });
