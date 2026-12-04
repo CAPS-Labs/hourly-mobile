@@ -58,8 +58,8 @@ export default function EntryScreen({ navigation }: Props) {
       return;
     }
 
-    // An enrollment code and a sign-in code are the same door: both name the
-    // account this phone becomes, first time or after signing out. A code from
+    // Both kinds of payload redeem a grant: the code names the account this
+    // phone becomes, whether that is a first phone or another one. A code from
     // another server is confirmed before the app connects to it.
     setCodeInput("");
     setConfirm({ kind: "enroll", host: resolved.host ?? host ?? "", code: resolved.code });
@@ -210,8 +210,8 @@ export default function EntryScreen({ navigation }: Props) {
             </Pressable>
 
             <Text style={styles.HintText}>
-              Your code signs you in, and signs you back in after you sign out. Ask an
-              administrator of this organization if you need a new one.
+              Your code signs this phone in. A code is issued for one phone, so after signing
+              out, ask an administrator of this organization for a new one.
             </Text>
           </>
         )}

@@ -233,10 +233,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   /**
-   * The code names the account this phone becomes. It is the same door the
-   * first time and every time after, which is what makes signing back in after
-   * signing out work: the code is the credential while the account's
-   * password-or-code choice is still open (reference design §3.1).
+   * Redeeming a code adds this phone to the account it names: the same door for
+   * a first phone and for an additional one (reference design §16.47 rule 8).
+   * A code is issued by a phone that is already signed in, or by an
+   * administrator, so a spent one is not the way back in after signing out.
    */
   const enroll = useCallback(
     (code: string, deviceLabel: string, atHost?: string) => {
