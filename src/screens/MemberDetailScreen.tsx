@@ -4,7 +4,10 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
+import { useAuth } from "../context/AuthContext";
+import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
+import { formatCode } from "../domain/codes";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
@@ -29,8 +32,13 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
     viewerId,
   } = useAppState();
 
+  const { issueEnrollmentGrant } = useAuth();
+
   const [removeOpen, setRemoveOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [grant, setGrant] = useState<EnrollmentGrant | null>(null);
+  const [grantError, setGrantError] = useState<string | null>(null);
+  const [creatingGrant, setCreatingGrant] = useState(false);
 
   const closeRemove = () => {
     setRemoveOpen(false);
@@ -100,6 +108,25 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   const isSelf = member.id === viewerId;
   const canRemove = confirmText.trim().toLowerCase() === "confirm";
+
+  const createGrant = async () => {
+    setCreatingGrant(true);
+    setGrantError(null);
+
+    try {
+      const issued = await issueEnrollmentGrant({
+        userId: member.id,
+        displayName: member.name,
+        role: member.role,
+      });
+
+      setGrant(issued);
+    } catch {
+      setGrantError("The code couldn't be made. Try again.");
+    } finally {
+      setCreatingGrant(false);
+    }
+  };
 
   return (
     <View style={styles.Screen}>
@@ -191,6 +218,48 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             </View>
           );
         })}
+
+        <Text style={styles.SectionLabel}>Sign-in code</Text>
+
+        <Text style={styles.SectionHint}>
+          {isSelf
+            ? "If you are signed out, make a code and keep it somewhere safe. It signs in only your account, works once, and expires an hour after it is made."
+            : `If ${member.name} is signed out, make a code and read it to them. It signs in only their account, works once, and expires an hour after it is made.`}
+        </Text>
+
+        {!!grantError && <Text style={styles.CodeError}>{grantError}</Text>}
+
+        {!!grant && (
+          <View style={styles.Card}>
+            <Text style={styles.CodeValue}>{formatCode(grant.code)}</Text>
+            <Text style={styles.CodeMeta}>One use only · expires an hour after it was made</Text>
+            <Text style={styles.CodeHint}>
+              {isSelf
+                ? "Type it on the phone you are signing in. Making another code replaces this one."
+                : `Read it aloud to ${member.name}. Making another code replaces this one.`}
+            </Text>
+          </View>
+        )}
+
+        <Pressable
+          disabled={creatingGrant}
+          onPress={createGrant}
+          accessibilityRole="button"
+          accessibilityLabel={
+            grant
+              ? `Create a new sign-in code for ${member.name}`
+              : `Create a sign-in code for ${member.name}`
+          }
+          style={({ pressed }) => [
+            styles.CreateCodeButton,
+            creatingGrant && styles.CreateCodeButtonDisabled,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          <Text style={styles.CreateCodeText}>
+            {creatingGrant ? "Making a code…" : grant ? "Create a new code" : "Create sign-in code"}
+          </Text>
+        </Pressable>
 
         {!isSelf && (
           <>
@@ -428,6 +497,47 @@ const styles = StyleSheet.create({
   },
   ToggleTextOn: {
     color: "#8FD08A",
+  },
+  CodeValue: {
+    color: Colors.text,
+    fontSize: 26,
+    fontWeight: "700",
+    letterSpacing: 2,
+    paddingVertical: 4,
+  },
+  CodeMeta: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    marginTop: 6,
+  },
+  CodeHint: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 8,
+  },
+  CodeError: {
+    color: "#F0B4B4",
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 10,
+  },
+  CreateCodeButton: {
+    borderRadius: 14,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    paddingVertical: 14,
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  CreateCodeButtonDisabled: {
+    opacity: 0.5,
+  },
+  CreateCodeText: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
   },
   ModalBackdrop: {
     flex: 1,

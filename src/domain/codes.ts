@@ -80,6 +80,11 @@ export function normalizeCode(raw: string): string {
     .replace(/U/g, "V");
 }
 
+/** Groups a normalized code for reading aloud, four characters at a time. */
+export function formatCode(raw: string): string {
+  return normalizeCode(raw).replace(/(.{4})(?=.)/g, "$1-");
+}
+
 export type HostCheck = { host: string } | { error: string };
 
 /**

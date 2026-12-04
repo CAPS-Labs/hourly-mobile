@@ -33,6 +33,9 @@ export default function EntryScreen({ navigation }: Props) {
   const [scanVisible, setScanVisible] = useState(false);
 
   const [confirm, setConfirm] = useState<ConnectConfirm | null>(null);
+  // Redeeming writes to the phone's store, so a second tap must not land while
+  // the first one is still being spent.
+  const [busy, setBusy] = useState(false);
 
   const route = (raw: string, fromScan: boolean) => {
     setError(null);
@@ -65,8 +68,8 @@ export default function EntryScreen({ navigation }: Props) {
     setConfirm({ kind: "enroll", host: resolved.host ?? host ?? "", code: resolved.code });
   };
 
-  const confirmConnect = () => {
-    if (!confirm) {
+  const confirmConnect = async () => {
+    if (!confirm || busy) {
       return;
     }
 
@@ -80,7 +83,15 @@ export default function EntryScreen({ navigation }: Props) {
     }
 
     if (confirm.kind === "enroll") {
-      enroll(confirm.code, DEVICE_LABEL, confirm.host || undefined);
+      setBusy(true);
+      const message = await enroll(confirm.code, DEVICE_LABEL, confirm.host || undefined);
+
+      if (message) {
+        setBusy(false);
+        setError(message);
+        setConfirm(null);
+        return;
+      }
     } else {
       navigation.navigate("Join", { ticket: confirm.ticket });
     }
@@ -132,6 +143,7 @@ export default function EntryScreen({ navigation }: Props) {
             </Text>
 
             <Pressable
+              disabled={busy}
               onPress={confirmConnect}
               accessibilityRole="button"
               accessibilityLabel={
@@ -141,11 +153,16 @@ export default function EntryScreen({ navigation }: Props) {
                 styles.Button,
                 styles.ButtonPrimary,
                 styles.NoticeButton,
+                busy && styles.ButtonDisabled,
                 pressed && { opacity: 0.85 },
               ]}
             >
               <Text style={styles.ButtonText}>
-                {confirm.kind === "enroll" ? "Connect and sign in" : "Connect and join"}
+                {busy
+                  ? "Signing in…"
+                  : confirm.kind === "enroll"
+                    ? "Connect and sign in"
+                    : "Connect and join"}
               </Text>
             </Pressable>
 

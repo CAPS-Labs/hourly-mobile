@@ -30,6 +30,13 @@ export const MOCK_JOIN_TICKET: MockJoinTicket = {
  * one, not something the app or the person registering can choose.
  */
 export const MOCK_MEMBER = {
+  /**
+   * The administrator's own phone, enrolled before this build: the code stands
+   * in for that device so a fresh install can reach the admin views. A code an
+   * administrator issues for somebody else is single use and short lived; this
+   * one is neither, the way an already signed-in phone is not re-enrolled.
+   */
+  code: "GARDEN-TEAM-27",
   displayName: "Peter Schmidt",
   role: "admin" as const,
 };

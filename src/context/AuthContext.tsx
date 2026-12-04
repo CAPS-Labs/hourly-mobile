@@ -16,6 +16,8 @@ import {
   MOCK_POLLS_BEFORE_DECISION,
   newMemberId,
 } from "../data/mockAuth";
+import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
+import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { CURRENT_ORGANIZATION, CURRENT_USER_ID, MEMBERS } from "../data/mockData";
 import { sessionRepository } from "../data/sessionRepository";
 import { normalizeCode, normalizeHostInput, parseCodePayload } from "../domain/codes";
@@ -88,7 +90,14 @@ type AuthState = {
   justActivated: boolean;
   connect: (input: string) => string | null;
   resolveCode: (raw: string) => CodeResolution;
-  enroll: (code: string, deviceLabel: string, atHost?: string) => void;
+  /** Redeems a code; resolves to the message to show when it is not good. */
+  enroll: (code: string, deviceLabel: string, atHost?: string) => Promise<string | null>;
+  /** A single-use code for one member, made by an administrator. */
+  issueEnrollmentGrant: (member: {
+    userId: string;
+    displayName: string;
+    role: OrganizationRole;
+  }) => Promise<EnrollmentGrant>;
   beginRegistration: (input: RegistrationInput) => string | null;
   pollPending: () => PollResult;
   abandonPending: () => void;
@@ -235,27 +244,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   /**
    * Redeeming a code adds this phone to the account it names: the same door for
    * a first phone and for an additional one (reference design §16.47 rule 8).
-   * A code is issued by a phone that is already signed in, or by an
-   * administrator, so a spent one is not the way back in after signing out.
+   * Only an issued code works — a member's single-use one, or a seeded phone's.
+   * A spent or expired code is refused, so signing out means asking an
+   * administrator for a new one.
    */
   const enroll = useCallback(
-    (code: string, deviceLabel: string, atHost?: string) => {
-      // One code belongs to the seeded coordinator instead of the administrator,
-      // so the coordinator-only views can be reached during development. It is
-      // the server's account either way: nothing here lets a person pick a role.
-      const coordinator = normalizeCode(code) === normalizeCode(MOCK_COORDINATOR.code);
+    async (code: string, deviceLabel: string, atHost?: string): Promise<string | null> => {
+      const targetHost = atHost ?? host ?? "";
+      const normalized = normalizeCode(code);
+
+      // The administrator's and coordinator's own phones, enrolled before this
+      // build, so development can reach both sets of views. Nothing here lets a
+      // person pick a role: the account's stored one comes back with the code.
+      const seeded: { userId: string; displayName: string; role: OrganizationRole } | null =
+        normalized === normalizeCode(MOCK_MEMBER.code)
+          ? {
+              userId: CURRENT_USER_ID,
+              displayName: MOCK_MEMBER.displayName,
+              role: MOCK_MEMBER.role,
+            }
+          : normalized === normalizeCode(MOCK_COORDINATOR.code)
+            ? {
+                userId: MOCK_COORDINATOR.userId,
+                displayName: MOCK_COORDINATOR.displayName,
+                role: MOCK_COORDINATOR.role,
+              }
+            : null;
+
+      const account =
+        seeded ?? (await enrollmentGrantRepository.redeem(normalized, targetHost));
+
+      if (!account) {
+        return "That code has already been used or has expired. Ask an administrator for a new one.";
+      }
 
       setJustActivated(true);
       activate({
-        userId: coordinator ? MOCK_COORDINATOR.userId : CURRENT_USER_ID,
-        displayName: coordinator ? MOCK_COORDINATOR.displayName : MOCK_MEMBER.displayName,
-        role: coordinator ? MOCK_COORDINATOR.role : MOCK_MEMBER.role,
-        host: atHost ?? host ?? "",
+        userId: account.userId,
+        displayName: account.displayName,
+        role: account.role,
+        host: targetHost,
         organization: CURRENT_ORGANIZATION,
         deviceLabel,
       });
+
+      return null;
     },
     [activate, host]
+  );
+
+  const issueEnrollmentGrant = useCallback(
+    (member: { userId: string; displayName: string; role: OrganizationRole }) =>
+      enrollmentGrantRepository.issue({
+        ...member,
+        host: session?.host ?? host ?? "",
+      }),
+    [host, session]
   );
 
   const beginRegistration = useCallback(
@@ -345,6 +389,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       connect,
       resolveCode,
       enroll,
+      issueEnrollmentGrant,
       beginRegistration,
       pollPending,
       abandonPending,
@@ -361,6 +406,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       connect,
       resolveCode,
       enroll,
+      issueEnrollmentGrant,
       beginRegistration,
       pollPending,
       abandonPending,
