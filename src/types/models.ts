@@ -86,6 +86,16 @@ export type Opportunity = {
 };
 
 /**
+ * Shifts kept together because they share an audience: one project's shifts,
+ * or the organization's. `cancelledIds` names the seeded shifts that audience
+ * has taken off its calendar, which is enough to hide a seeded one.
+ */
+export type ShiftSlice = {
+  events: Opportunity[];
+  cancelledIds: number[];
+};
+
+/**
  * A change to a shift the member is signed up for, written when an admin moves
  * or cancels it. The app has no mail or push server yet, so these are delivered
  * in the app itself and kept with the sign-ups until dismissed.

@@ -20,8 +20,14 @@ import { hourRepository, NewHourEntry } from "../data/hourRepository";
 import { signUpRepository } from "../data/signUpRepository";
 import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
+import { canManageProject, isAdmin } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
-import { calendarToStore, keptRecords, mergeCalendar } from "../domain/events";
+import {
+  calendarToStore,
+  keptRecords,
+  mergeCalendar,
+  splitCalendarByAudience,
+} from "../domain/events";
 import { useAuth } from "./AuthContext";
 import {
   AccessStatus,
@@ -266,9 +272,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   }, [session?.userId, session?.displayName, session?.role]);
 
-  // Sign-ups, the shifts this device made and the ones it cancelled all have
-  // to outlive the app process, and they belong to the account that made them:
-  // a phone passed to a colleague must not show the last person's calendar.
+  // Shifts, who is on them and the projects made here all have to outlive the
+  // app process, and each is kept with the people it belongs to: a project's
+  // shifts with the project, organization-wide ones with the organization.
+  // Only the account's notices are its own.
   useEffect(() => {
     let stopped = false;
 
@@ -290,17 +297,43 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       signUpRepository.load(viewerKey),
       signUpRepository.loadAttendance(),
       signUpRepository.loadProjects(),
+      signUpRepository.loadOrgShifts(),
     ])
-      .then(([stored, attendance, savedProjects]) => {
+      .then(async ([stored, attendance, savedProjects, orgShifts]) => {
         if (stopped) {
           return;
         }
 
-        // The calendar stays with the account that made it: without a store
-        // this is the account's first launch, so it gets the seeded shifts.
-        const calendar = stored
-          ? mergeCalendar(OPPORTUNITIES, stored.events, stored.cancelledIds)
-          : OPPORTUNITIES;
+        // Every project on this phone is read, the seeded ones included: a
+        // shift belongs to its project, not to whoever posted it.
+        const projectIds = Array.from(
+          new Set([...PROJECTS, ...savedProjects].map((project) => project.id))
+        );
+        const projectShifts = await Promise.all(
+          projectIds.map((projectId) => signUpRepository.loadProjectShifts(projectId))
+        );
+
+        if (stopped) {
+          return;
+        }
+
+        // Without a store this is the account's first launch, so it gets the
+        // seeded shifts; the rest of the calendar is what the slices hold.
+        const calendar = mergeCalendar(
+          OPPORTUNITIES,
+          [
+            // Whatever an older version left in this account's snapshot comes
+            // first, so a slice written since is the copy that wins.
+            ...(stored?.events ?? []),
+            ...orgShifts.events,
+            ...projectShifts.flatMap((slice) => slice.events),
+          ],
+          [
+            ...(stored?.cancelledIds ?? []),
+            ...orgShifts.cancelledIds,
+            ...projectShifts.flatMap((slice) => slice.cancelledIds),
+          ]
+        );
         // Who is on a shift is shared by the accounts on this phone; a member
         // who took the last spot cannot have it taken again by the next one. A
         // brand-new account still gets the demo sign-ups, now counted on the
@@ -348,11 +381,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       (project) => !PROJECTS.some((seeded) => seeded.id === project.id)
     );
 
+    // Each shift goes to the slice its audience reads. Only a manager writes a
+    // slice: everybody else holds a copy, and writing that copy back could
+    // erase a shift somebody else added in the meantime.
+    const { organization, projects: projectSlices } = splitCalendarByAudience(
+      OPPORTUNITIES,
+      calendarToStore(OPPORTUNITIES, opportunities)
+    );
+
+    if (isAdmin(viewerRole)) {
+      void signUpRepository.saveOrgShifts(organization).catch(() => undefined);
+    }
+
+    // The viewer's own memberships decide which slices they author: the memo
+    // for them is declared further down, after this effect is registered.
+    const myMemberships = allProjectMemberships.filter((entry) => entry.userId === viewerId);
+
+    projectSlices.forEach((slice, projectId) => {
+      if (!canManageProject(projectId, myMemberships, viewerRole)) {
+        return;
+      }
+
+      void signUpRepository.saveProjectShifts(projectId, slice).catch(() => undefined);
+    });
+
     void signUpRepository
       .save(viewerKey, {
-        // The calendar is this account's own: a shift it made opens for it, not
-        // for whoever signs in next on the same phone.
-        ...calendarToStore(OPPORTUNITIES, opportunities),
         // Enough to explain the last few changes, not an archive.
         notices: notices.slice(0, 50),
       })
@@ -362,7 +416,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // the same spots and can open the same saved shifts.
     void signUpRepository.saveAttendance(attendance).catch(() => undefined);
     void signUpRepository.saveProjects(localProjects).catch(() => undefined);
-  }, [loadedFor, notices, opportunities, projects, viewerKey]);
+  }, [
+    allProjectMemberships,
+    loadedFor,
+    notices,
+    opportunities,
+    projects,
+    viewerId,
+    viewerKey,
+    viewerRole,
+  ]);
 
   // A change to a shift is only worth recording for the people on it; whoever
   // made the change does not need telling about their own edit.

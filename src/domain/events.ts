@@ -1,4 +1,4 @@
-import type { Member, Opportunity } from "../types/models";
+import type { Member, Opportunity, ShiftSlice } from "../types/models";
 
 /**
  * Everyone signed up for an event, the viewer included when they are in it.
@@ -175,6 +175,52 @@ export function calendarToStore(
  * their archive keep-by date are dropped as they load; the seeded calendar is
  * not this device's to delete, and its dates are rebuilt on every launch.
  */
+/**
+ * Sorts the shifts the app saves into the slices their audiences read: a
+ * project's shifts go with the project, organization-wide ones with the
+ * organization. A cancelled seeded shift follows the project its seed names.
+ */
+export function splitCalendarByAudience(
+  seeded: Opportunity[],
+  saved: { events: Opportunity[]; cancelledIds: number[] }
+): { organization: ShiftSlice; projects: Map<number, ShiftSlice> } {
+  const organization: ShiftSlice = { events: [], cancelledIds: [] };
+  const projects = new Map<number, ShiftSlice>();
+  const sliceFor = (projectId: number) => {
+    const existing = projects.get(projectId);
+
+    if (existing) {
+      return existing;
+    }
+
+    const created: ShiftSlice = { events: [], cancelledIds: [] };
+    projects.set(projectId, created);
+    return created;
+  };
+
+  saved.events.forEach((event) => {
+    if (event.projectId === null) {
+      organization.events.push(event);
+      return;
+    }
+
+    sliceFor(event.projectId).events.push(event);
+  });
+
+  saved.cancelledIds.forEach((id) => {
+    const projectId = seeded.find((event) => event.id === id)?.projectId ?? null;
+
+    if (projectId === null) {
+      organization.cancelledIds.push(id);
+      return;
+    }
+
+    sliceFor(projectId).cancelledIds.push(id);
+  });
+
+  return { organization, projects };
+}
+
 export function mergeCalendar(
   seeded: Opportunity[],
   saved: Opportunity[],

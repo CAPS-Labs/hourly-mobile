@@ -1,25 +1,22 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import type { Opportunity, Project, ShiftNotice } from "../types/models";
+import type { Opportunity, Project, ShiftNotice, ShiftSlice } from "../types/models";
 
 /**
- * What one account keeps for itself: the calendar it built on this phone and
- * the notices written when a shift changed under it. Who is on each shift and
- * the projects made here are the organization's records, kept in shared
- * stores; the calendar stays with the account that made it, so a phone handed
- * to a colleague starts with their own.
+ * What one account keeps for itself: the notices written when a shift changed
+ * under it. Shifts belong to the audience they are offered to — a project's
+ * shifts to the project, organization-wide shifts to the organization — so they
+ * are kept in slices every account on this phone reads.
  */
 export type SignUpSnapshot = {
-  /**
-   * Shifts created or edited by this account, whole. Without them a shift made
-   * in a session would vanish on the next launch and leave its sign-ups
-   * orphaned.
-   */
-  events: Opportunity[];
-  /** Ids of seeded shifts this account took off its calendar. An id is enough. */
-  cancelledIds: number[];
   /** Notices for this member, newest first. */
   notices: ShiftNotice[];
+  /**
+   * Shifts an older version of the app kept in this snapshot. Read once so they
+   * can be moved into the slice they belong to; never written back.
+   */
+  events?: Opportunity[];
+  cancelledIds?: number[];
 };
 
 /**
@@ -46,6 +43,18 @@ export type SignUpRepository = {
   loadProjects: () => Promise<Project[]>;
   saveProjects: (projects: Project[]) => Promise<void>;
   /**
+   * Shifts made here that belong to no project. They are addressed to every
+   * member, so every account reads them; only an admin writes them.
+   */
+  loadOrgShifts: () => Promise<ShiftSlice>;
+  saveOrgShifts: (slice: ShiftSlice) => Promise<void>;
+  /**
+   * One project's shifts: its own calendar, read by every account that can open
+   * the project and written by whoever runs it.
+   */
+  loadProjectShifts: (projectId: number) => Promise<ShiftSlice>;
+  saveProjectShifts: (projectId: number, slice: ShiftSlice) => Promise<void>;
+  /**
    * Puts a notice in the inbox of the member it is addressed to. The writer is
    * usually somebody else — an admin cancelling a shift — so it cannot go into
    * the writer's own snapshot.
@@ -70,6 +79,13 @@ const MIGRATION_OWNER_KEY = "hourly.signUps.migrationOwner.v1";
 const ATTENDANCE_KEY = "hourly.attendance.v1";
 /** Projects made here are shared, because a project is. */
 const PROJECTS_KEY = "hourly.projects.v1";
+/** Organization-wide shifts, addressed to every member. */
+const ORG_SHIFTS_KEY = "hourly.orgShifts.v1";
+
+/** One project's shifts, kept with the project they belong to. */
+function projectShiftsKey(projectId: number) {
+  return `hourly.projectShifts.v1.${projectId}`;
+}
 
 /** Enough notices to explain the last few changes, not an archive. */
 const NOTICE_LIMIT = 50;
@@ -112,7 +128,18 @@ function parse(raw: string): StoredValue | null {
 }
 
 function emptySnapshot(): SignUpSnapshot {
-  return { events: [], cancelledIds: [], notices: [] };
+  return { notices: [] };
+}
+
+function emptySlice(): ShiftSlice {
+  return { events: [], cancelledIds: [] };
+}
+
+/** A slice keeps whatever of its shape is readable; a bad one is simply empty. */
+function parseSlice(raw: string | null): ShiftSlice {
+  const parsed = raw ? parse(raw) : null;
+
+  return parsed ? { events: parsed.events, cancelledIds: parsed.cancelledIds } : emptySlice();
 }
 
 /** A value that will not parse is kept aside before the app starts fresh. */
@@ -236,7 +263,9 @@ export const signUpRepository: SignUpRepository = {
     };
   },
   save: async (userId, snapshot) => {
-    await AsyncStorage.setItem(storageKey(userId), JSON.stringify(snapshot));
+    // Only the inbox is this account's; anything older in the snapshot has
+    // already been moved into its slice by the time this runs.
+    await AsyncStorage.setItem(storageKey(userId), JSON.stringify({ notices: snapshot.notices }));
   },
   loadAttendance: async () => parseAttendance(await AsyncStorage.getItem(ATTENDANCE_KEY)),
   saveAttendance: async (attendance) => {
@@ -245,6 +274,15 @@ export const signUpRepository: SignUpRepository = {
   loadProjects: async () => parseProjects(await AsyncStorage.getItem(PROJECTS_KEY)),
   saveProjects: async (projects) => {
     await AsyncStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+  },
+  loadOrgShifts: async () => parseSlice(await AsyncStorage.getItem(ORG_SHIFTS_KEY)),
+  saveOrgShifts: async (slice) => {
+    await AsyncStorage.setItem(ORG_SHIFTS_KEY, JSON.stringify(slice));
+  },
+  loadProjectShifts: async (projectId) =>
+    parseSlice(await AsyncStorage.getItem(projectShiftsKey(projectId))),
+  saveProjectShifts: async (projectId, slice) => {
+    await AsyncStorage.setItem(projectShiftsKey(projectId), JSON.stringify(slice));
   },
   addNotices: async (userId, notices) => {
     if (notices.length === 0) {
@@ -261,6 +299,6 @@ export const signUpRepository: SignUpRepository = {
       ...snapshot.notices.filter((notice) => !ids.has(notice.id)),
     ].slice(0, NOTICE_LIMIT);
 
-    await AsyncStorage.setItem(key, JSON.stringify({ ...snapshot, notices: next }));
+    await AsyncStorage.setItem(key, JSON.stringify({ notices: next }));
   },
 };
