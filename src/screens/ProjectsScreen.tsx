@@ -11,42 +11,23 @@ import {
   joinedProjects,
   joinableProjects,
 } from "../domain/access";
-import { attendees, hasEnded } from "../domain/events";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
-import type { Member } from "../types/models";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectsHome">;
 
-/** "Cade Palmer" becomes "CP"; a single word gives its first two letters. */
-function initialsFor(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-
-  if (parts.length === 0) {
-    return "?";
-  }
-
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
 /**
- * Home of the Projects tab: the projects the viewer serves in, who is signed up
- * for each by name, admin controls for editing and membership, and a link to
- * the join screen when other projects accept requests.
+ * Home of the Projects tab: the projects the viewer serves in, admin controls
+ * for editing and membership, and a link to the join screen when other projects
+ * accept requests. Who is signed up belongs to each opportunity, so it is shown
+ * once the project is opened rather than summarized here.
  */
 export default function ProjectsScreen({ navigation }: Props) {
   const {
     organization,
     projects,
     opportunitiesInProject,
-    isSignedUp,
     projectMemberships,
     viewerRole,
-    members,
-    viewerId,
     membershipsFor,
   } = useAppState();
 
@@ -96,26 +77,6 @@ export default function ProjectsScreen({ navigation }: Props) {
             ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
             : 0;
 
-          // Who is signed up for the shifts still to come, each person once, so
-          // the card answers "who is coming" without opening the project.
-          const signedUpPeople = opportunities
-            .filter((opportunity) => !hasEnded(opportunity))
-            .reduce<Member[]>((people, opportunity) => {
-              attendees(
-                opportunity,
-                members,
-                viewerId,
-                isSignedUp(opportunity.id)
-              ).forEach((person) => {
-                if (!people.some((known) => known.id === person.id)) {
-                  people.push(person);
-                }
-              });
-
-              return people;
-            }, [])
-            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
-
           return (
             <View key={project.id} style={styles.ProjectCard}>
               <Pressable
@@ -134,29 +95,6 @@ export default function ProjectsScreen({ navigation }: Props) {
                           opportunities.length === 1 ? "opportunity" : "opportunities"
                         }`}
                   </Text>
-
-                  {opportunities.length > 0 && (
-                    <View style={styles.SignUps}>
-                      <Text style={styles.SignUpsLabel}>
-                        {signedUpPeople.length === 0 ? "No one signed up yet" : "Signed up"}
-                      </Text>
-
-                      {signedUpPeople.length > 0 && (
-                        <View style={styles.People}>
-                          {signedUpPeople.map((person) => (
-                            <View key={person.id} style={styles.Person}>
-                              <View style={styles.PersonInitials}>
-                                <Text style={styles.PersonInitialsText}>
-                                  {initialsFor(person.name)}
-                                </Text>
-                              </View>
-                              <Text style={styles.PersonName}>{person.name}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  )}
                 </View>
 
                 <Text style={styles.Chevron}>›</Text>
@@ -306,50 +244,6 @@ const styles = StyleSheet.create({
     color: "#4A90E2",
     fontSize: 12,
     marginTop: 8,
-  },
-  SignUps: {
-    marginTop: 12,
-  },
-  SignUpsLabel: {
-    color: Colors.secondaryText,
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-  },
-  People: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 8,
-  },
-  Person: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
-    borderRadius: 999,
-    paddingVertical: 3,
-    paddingLeft: 3,
-    paddingRight: 9,
-  },
-  PersonInitials: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: "rgba(143, 208, 138, 0.18)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  PersonInitialsText: {
-    color: "#8FD08A",
-    fontSize: 9,
-    fontWeight: "700",
-  },
-  PersonName: {
-    color: Colors.text,
-    fontSize: 12,
-    fontWeight: "500",
   },
   Chevron: {
     color: Colors.secondaryText,
