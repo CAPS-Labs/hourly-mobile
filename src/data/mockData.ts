@@ -63,9 +63,8 @@ const onDay = (daysFromNow: number, hour: number, minute = 0) => {
 /**
  * Everything on the calendar. Shifts belong to a project and are signed up for;
  * the organization-wide event (`projectId: null`) is posted for everyone and
- * has no spots. `signedUpIds` names the members already signed up; the viewer's
- * own place travels separately, so a name list can add it without counting it
- * twice.
+ * has no spots. `signedUpIds` is the whole record of who is signed up, the
+ * viewer included, so counts and names cannot disagree.
  */
 export const OPPORTUNITIES: Opportunity[] = [
   {

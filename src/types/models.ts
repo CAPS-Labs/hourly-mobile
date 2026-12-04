@@ -78,8 +78,9 @@ export type Opportunity = {
   /** How many people are needed. Zero for an informational organization event. */
   spots: number;
   /**
-   * Members already signed up for it, by id, so the app can name them. The
-   * viewer's own place still travels apart, and is deduped when both apply.
+   * Everyone signed up for it, by member id: the only record of who is in. The
+   * viewer is added and removed here too, so a name list and a spot count can
+   * never tell different stories.
    */
   signedUpIds: string[];
 };

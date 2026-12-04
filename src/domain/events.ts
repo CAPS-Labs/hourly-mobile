@@ -44,6 +44,18 @@ export function attendees(
     .filter((member): member is Member => Boolean(member));
 }
 
+/** Everyone signed up for an event, by name, alphabetical. */
+export function attendeeNames(
+  event: Opportunity,
+  members: Member[],
+  viewerId: string,
+  viewerSignedUp: boolean
+): string[] {
+  return attendees(event, members, viewerId, viewerSignedUp)
+    .map((member) => member.name)
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+
 export function hasEnded(event: Opportunity, now: number = Date.now()): boolean {
   return Date.parse(event.endsAt) < now;
 }

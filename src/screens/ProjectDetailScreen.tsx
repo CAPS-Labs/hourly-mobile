@@ -11,7 +11,7 @@ import {
   statusInProject,
 } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
-import { filledSpots } from "../domain/events";
+import { attendeeNames, filledSpots } from "../domain/events";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectDetail">;
@@ -30,6 +30,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
     projectMemberships,
     viewerRole,
     viewerId,
+    members,
   } = useAppState();
 
   const project = projects.find((entry) => entry.id === route.params.projectId);
@@ -138,6 +139,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
               0,
               opportunity.spots - filledSpots(opportunity, viewerId, signedUp)
             );
+            const names = attendeeNames(opportunity, members, viewerId, signedUp);
 
             return (
               <View key={opportunity.id} style={styles.OpportunityCard}>
@@ -151,6 +153,9 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                     {remaining === 0
                       ? "Full"
                       : `${remaining} ${remaining === 1 ? "spot" : "spots"} left`}
+                  </Text>
+                  <Text style={styles.OpportunityAttendees}>
+                    {names.length > 0 ? `Signed up · ${names.join(", ")}` : "No one signed up yet"}
                   </Text>
                 </View>
 
@@ -306,6 +311,12 @@ const styles = StyleSheet.create({
     color: "#4A90E2",
     fontSize: 12,
     marginTop: 6,
+  },
+  OpportunityAttendees: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
   },
   SignUpButton: {
     backgroundColor: Colors.primary,

@@ -82,7 +82,6 @@ type AppState = {
   updateOpportunity: (opportunityId: number, input: OpportunityInput) => void;
   /** Take an event off the calendar; sign-ups for it go with it. */
   cancelOpportunity: (opportunityId: number) => void;
-  signedUpOpportunityIds: number[];
   isSignedUp: (opportunityId: number) => boolean;
   toggleOpportunitySignUp: (opportunityId: number) => void;
   /** The current member's memberships, for the access rules in domain/access. */
@@ -128,6 +127,9 @@ const AppStateContext = createContext<AppState | null>(null);
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** The two seeded Coffee Bar shifts every account starts out signed up for. */
+const SEEDED_VIEWER_SIGN_UPS = [6, 9];
+
 function sumHours(rows: HourEntry[]) {
   return rows.reduce((sum, entry) => sum + entry.hours, 0);
 }
@@ -161,10 +163,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
-  // Seeded with one shift ahead and one already served, so the member calendar
-  // has a sign-up to show and a past event that can prefill an hours entry.
-  // Both are open projects, so this holds for whoever signs in.
-  const [signedUpOpportunityIds, setSignedUpOpportunityIds] = useState<number[]>([6, 9]);
   const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
@@ -222,28 +220,42 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   }, [session?.userId, session?.displayName, session?.role]);
 
-  const toggleOpportunitySignUp = useCallback((opportunityId: number) => {
-    const event = opportunities.find((entry) => entry.id === opportunityId);
-    const listed =
-      signedUpOpportunityIds.includes(opportunityId) ||
-      (event?.signedUpIds.includes(viewerId) ?? false);
-
-    // Withdrawing has to clear the name from the event as well: otherwise the
-    // project card would keep listing someone who just backed out.
-    if (event?.signedUpIds.includes(viewerId)) {
-      setOpportunities((current) =>
-        current.map((entry) =>
-          entry.id === opportunityId
-            ? { ...entry, signedUpIds: entry.signedUpIds.filter((id) => id !== viewerId) }
-            : entry
-        )
-      );
-    }
-
-    setSignedUpOpportunityIds((current) =>
-      listed ? current.filter((id) => id !== opportunityId) : [...current, opportunityId]
+  // The demo calendar comes with one shift ahead and one already served, so the
+  // viewer has a sign-up to see and a past event to log hours from. Sign-ups
+  // are recorded on the event itself, so the seed is written there — once per
+  // account, and nowhere else.
+  useEffect(() => {
+    setOpportunities((current) =>
+      current.map((event) =>
+        SEEDED_VIEWER_SIGN_UPS.includes(event.id) && !event.signedUpIds.includes(viewerId)
+          ? { ...event, signedUpIds: [viewerId, ...event.signedUpIds] }
+          : event
+      )
     );
-  }, [opportunities, signedUpOpportunityIds, viewerId]);
+  }, [viewerId]);
+
+  // The event's own list is the only record of who is in, so signing up and
+  // backing out are the same edit to it. Every count and name renders from
+  // here, which is why a withdrawn name can never linger on a card.
+  const toggleOpportunitySignUp = useCallback(
+    (opportunityId: number) => {
+      setOpportunities((current) =>
+        current.map((event) => {
+          if (event.id !== opportunityId) {
+            return event;
+          }
+
+          return {
+            ...event,
+            signedUpIds: event.signedUpIds.includes(viewerId)
+              ? event.signedUpIds.filter((id) => id !== viewerId)
+              : [...event.signedUpIds, viewerId],
+          };
+        })
+      );
+    },
+    [viewerId]
+  );
 
   const submitHours = useCallback(
     async (input: NewHourEntry) => {
@@ -261,16 +273,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const isSignedUp = useCallback(
     (opportunityId: number) => {
-      if (signedUpOpportunityIds.includes(opportunityId)) {
-        return true;
-      }
-
-      // An event can already list the viewer among its sign-ups — the seeded
-      // ones do — so the shift's button agrees with the name on the card.
       const event = opportunities.find((entry) => entry.id === opportunityId);
       return event ? event.signedUpIds.includes(viewerId) : false;
     },
-    [opportunities, signedUpOpportunityIds, viewerId]
+    [opportunities, viewerId]
   );
 
   // A project request only ever moves the viewer from "no membership" (or a
@@ -492,17 +498,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const cancelOpportunity = useCallback((opportunityId: number) => {
+    // Taking the event away takes its sign-ups with it — they live on it.
     setOpportunities((current) => current.filter((event) => event.id !== opportunityId));
-    // A sign-up for an event nobody can attend any more is dead weight.
-    setSignedUpOpportunityIds((current) => current.filter((id) => id !== opportunityId));
   }, []);
 
   const myCalendarEvents = useMemo(
     () =>
       opportunities.filter(
-        (event) => event.projectId === null || isSignedUp(event.id)
+        (event) => event.projectId === null || event.signedUpIds.includes(viewerId)
       ),
-    [opportunities, isSignedUp]
+    [opportunities, viewerId]
   );
 
   const opportunitiesInProject = useCallback(
@@ -589,7 +594,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       createOpportunity,
       updateOpportunity,
       cancelOpportunity,
-      signedUpOpportunityIds,
       isSignedUp,
       toggleOpportunitySignUp,
       projectMemberships,
@@ -627,7 +631,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       createOpportunity,
       updateOpportunity,
       cancelOpportunity,
-      signedUpOpportunityIds,
       isSignedUp,
       toggleOpportunitySignUp,
       projectMemberships,
