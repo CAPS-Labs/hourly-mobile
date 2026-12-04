@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import SignUpConflictModal from "../components/SignUpConflictModal";
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import {
   canManageProject,
@@ -69,15 +70,11 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
   // longer visible to this member.
   if (!project || !canViewProject(project, projectMemberships, viewerRole)) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Project unavailable</Text>
-          <Text style={styles.Subtitle}>
-            This project is either no longer available or limited to members an admin has added.
-          </Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Project unavailable"
+        message="This project is either no longer available or limited to members an admin has added."
+        back={back}
+      />
     );
   }
 

@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
@@ -61,25 +62,21 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   if (!isAdmin(viewerRole)) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Admins only</Text>
-          <Text style={styles.Subtitle}>Only organization admins can manage volunteers.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Admins only"
+        message="Only organization admins can manage volunteers."
+        back={back}
+      />
     );
   }
 
   if (!member) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Volunteer unavailable</Text>
-          <Text style={styles.Subtitle}>This person is no longer on the roster.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Volunteer unavailable"
+        message="This person is no longer on the roster."
+        back={back}
+      />
     );
   }
 

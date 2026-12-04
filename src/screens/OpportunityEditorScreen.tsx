@@ -5,6 +5,7 @@ import type { RouteProp } from "@react-navigation/native";
 
 import CalendarMonth from "../components/CalendarMonth";
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import {
@@ -94,40 +95,31 @@ export default function OpportunityEditorScreen() {
 
   if (!allowed) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Admins only</Text>
-          <Text style={styles.Subtitle}>
-            Only organization admins, or this project's coordinator, can add events to the
-            calendar.
-          </Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Admins only"
+        message="Only organization admins, or this project's coordinator, can add events to the calendar."
+        back={back}
+      />
     );
   }
 
   if (route.params?.eventId !== undefined && !editing) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Event unavailable</Text>
-          <Text style={styles.Subtitle}>This event is no longer on the calendar.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Event unavailable"
+        message="This event is no longer on the calendar."
+        back={back}
+      />
     );
   }
 
   if (!organizationWide && !project) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Project unavailable</Text>
-          <Text style={styles.Subtitle}>This project no longer exists.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Project unavailable"
+        message="This project no longer exists."
+        back={back}
+      />
     );
   }
 

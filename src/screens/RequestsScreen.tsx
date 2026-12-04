@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
@@ -42,15 +43,11 @@ export default function RequestsScreen({ navigation }: Props) {
 
   if (!isAdmin(viewerRole) && managed.length === 0) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Admins only</Text>
-          <Text style={styles.Subtitle}>
-            Only organization admins and a project's coordinator can approve requests to join it.
-          </Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Admins only"
+        message="Only organization admins and a project's coordinator can approve requests to join it."
+        back={back}
+      />
     );
   }
 

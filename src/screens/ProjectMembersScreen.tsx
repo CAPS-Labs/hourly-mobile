@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { accessLabel, canManageProject } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
@@ -40,27 +41,21 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
 
   if (!canManageProject(route.params.projectId, projectMemberships, viewerRole)) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Admins only</Text>
-          <Text style={styles.Subtitle}>
-            Only organization admins, or this project's coordinator, can manage who is in a project.
-          </Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Admins only"
+        message="Only organization admins, or this project's coordinator, can manage who is in a project."
+        back={back}
+      />
     );
   }
 
   if (!project) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Project unavailable</Text>
-          <Text style={styles.Subtitle}>This project no longer exists.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Project unavailable"
+        message="This project no longer exists."
+        back={back}
+      />
     );
   }
 

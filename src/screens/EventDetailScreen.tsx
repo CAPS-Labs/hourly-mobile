@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import SignUpConflictModal from "../components/SignUpConflictModal";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, canSignUpInProject, isAdmin, memberProjects } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
@@ -40,13 +41,11 @@ export default function EventDetailScreen({ navigation, route }: Props) {
 
   if (!event) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Event unavailable</Text>
-          <Text style={styles.Subtitle}>This event is no longer on the calendar.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Event unavailable"
+        message="This event is no longer on the calendar."
+        back={back}
+      />
     );
   }
 

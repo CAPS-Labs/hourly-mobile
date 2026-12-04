@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
@@ -26,14 +27,10 @@ export default function RosterScreen({ navigation }: Props) {
 
   if (!isAdmin(viewerRole)) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          <Text style={styles.Title}>Admins only</Text>
-          <Text style={styles.Subtitle}>
-            Only organization admins can see the roster and manage volunteers.
-          </Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Admins only"
+        message="Only organization admins can see the roster and manage volunteers."
+      />
     );
   }
 

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
@@ -69,29 +70,25 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
   if (!canEdit) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Admins only</Text>
-          <Text style={styles.Subtitle}>
-            {projectId === undefined
-              ? "Only organization admins can create projects."
-              : "Only organization admins, or the coordinator of this project, can change it."}
-          </Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Admins only"
+        message={
+          projectId === undefined
+            ? "Only organization admins can create projects."
+            : "Only organization admins, or the coordinator of this project, can change it."
+        }
+        back={back}
+      />
     );
   }
 
   if (projectId !== undefined && !project) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Project unavailable</Text>
-          <Text style={styles.Subtitle}>This project no longer exists.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Project unavailable"
+        message="This project no longer exists."
+        back={back}
+      />
     );
   }
 
