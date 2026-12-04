@@ -337,12 +337,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     marginTop: 8,
   },
-  Subtitle: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 8,
-  },
   DetailCard: {
     backgroundColor: Colors.card,
     borderRadius: 16,
