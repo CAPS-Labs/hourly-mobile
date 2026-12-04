@@ -14,7 +14,7 @@ import {
   startOfMonth,
   weekdayShortLabel,
 } from "../domain/dates";
-import { byStart, filledSpots } from "../domain/events";
+import { byStart, filledSpots, hasEnded } from "../domain/events";
 import type { HomeStackParamList } from "../navigation/HomeStack";
 import type { Opportunity } from "../types/models";
 
@@ -54,9 +54,7 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
   }, [ordered]);
 
   const dayEvents = ordered.filter((event) => dateKeyOf(event.startsAt) === selectedKey);
-  const upcoming = ordered
-    .filter((event) => Date.parse(event.endsAt) >= Date.now())
-    .slice(0, 3);
+  const upcoming = ordered.filter((event) => !hasEnded(event)).slice(0, 3);
 
   const changeMonth = (next: Date) => {
     setMonth(next);

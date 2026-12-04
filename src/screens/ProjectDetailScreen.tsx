@@ -205,7 +205,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                         navigation.navigate("OpportunityEditor", { eventId: opportunity.id })
                       }
                       accessibilityRole="button"
-                      accessibilityLabel={`Edit ${opportunity.title}`}
+                      accessibilityLabel={`Edit shift ${opportunity.title}`}
                       hitSlop={8}
                       style={({ pressed }) => [styles.EditLink, pressed && { opacity: 0.7 }]}
                     >

@@ -393,6 +393,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [viewerId]
   );
 
+  // Somebody who loses access gives up the shifts they took in that project:
+  // otherwise a removed or denied member keeps a spot nobody else can fill, and
+  // the count on the shift and in the archive credits a person who cannot serve
+  // it. `null` means the whole organization, which is what removing a member is.
+  const dropSignUps = useCallback((projectId: number | null, userId: string) => {
+    setOpportunities((current) =>
+      current.map((event) =>
+        (projectId === null || event.projectId === projectId) &&
+        event.signedUpIds.includes(userId)
+          ? { ...event, signedUpIds: event.signedUpIds.filter((id) => id !== userId) }
+          : event
+      )
+    );
+  }, []);
+
   const submitHours = useCallback(
     async (input: NewHourEntry) => {
       try {
@@ -501,12 +516,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           { projectId, userId, status, coordinator: existing?.coordinator },
         ];
       });
+
+      // A project open to everyone needs no membership to sign up in, so only a
+      // restricted one takes the shifts back when access is denied or removed.
+      const project = projects.find((entry) => entry.id === projectId);
+
+      if (status !== "approved" && project && project.access !== "open") {
+        dropSignUps(projectId, userId);
+      }
     },
-    []
+    [dropSignUps, projects]
   );
 
   const setCoordinator = useCallback(
     (projectId: number, userId: string, coordinator: boolean) => {
+      const membership = allProjectMemberships.find(
+        (entry) => entry.projectId === projectId && entry.userId === userId
+      );
+      // Stepping down from an appointment that came with the role takes the
+      // membership away again, so a restricted project's shifts go with it.
+      const losesAccess =
+        !coordinator &&
+        membership?.addedForCoordinator === true &&
+        projects.find((entry) => entry.id === projectId)?.access !== "open";
+
       setAllProjectMemberships((current) => {
         const existing = current.find(
           (entry) => entry.projectId === projectId && entry.userId === userId
@@ -562,8 +595,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           };
         });
       });
+
+      if (losesAccess) {
+        dropSignUps(projectId, userId);
+      }
     },
-    []
+    [allProjectMemberships, dropSignUps, projects]
   );
 
   const setMemberRole = useCallback(
@@ -585,16 +622,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [members]
   );
 
-  const removeMember = useCallback((userId: string) => {
-    setRosterMembers((current) => current.filter((member) => member.id !== userId));
-    setAllProjectMemberships((current) =>
-      current.filter((entry) => entry.userId !== userId)
-    );
-    // The store keeps the hours, so it has to forget them too: otherwise the
-    // next read of it brings a removed volunteer's hours back into the totals.
-    void hourRepository.removeForUser(userId).catch(() => undefined);
-    setEntries((current) => current.filter((entry) => entry.userId !== userId));
-  }, []);
+  const removeMember = useCallback(
+    (userId: string) => {
+      setRosterMembers((current) => current.filter((member) => member.id !== userId));
+      setAllProjectMemberships((current) =>
+        current.filter((entry) => entry.userId !== userId)
+      );
+      // Nobody who left the organization keeps a spot on a shift.
+      dropSignUps(null, userId);
+      // The store keeps the hours, so it has to forget them too: otherwise the
+      // next read of it brings a removed volunteer's hours back into the totals.
+      void hourRepository.removeForUser(userId).catch(() => undefined);
+      setEntries((current) => current.filter((entry) => entry.userId !== userId));
+    },
+    [dropSignUps]
+  );
 
   const createProject = useCallback((input: ProjectInput) => {
     setProjects((current) => {
@@ -628,13 +670,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const updateOpportunity = useCallback(
     (opportunityId: number, input: OpportunityInput) => {
       const previous = opportunities.find((entry) => entry.id === opportunityId);
+      // A project shift cannot be cut below the people already in it, however
+      // the caller built the input; an organization-wide event has no spots.
+      const next =
+        input.projectId === null || !previous
+          ? input
+          : { ...input, spots: Math.max(input.spots, previous.signedUpIds.length) };
 
       setOpportunities((current) =>
         current.map((event) =>
           event.id === opportunityId
             ? // The event keeps its id and its sign-ups; only what the form asks
               // about changes.
-              { ...event, ...input }
+              { ...event, ...next }
             : event
         )
       );
@@ -645,16 +693,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       const changes: string[] = [];
 
-      if (previous.title !== input.title) {
-        changes.push(`renamed to “${input.title}”`);
+      if (previous.title !== next.title) {
+        changes.push(`renamed to “${next.title}”`);
       }
 
-      if (previous.startsAt !== input.startsAt || previous.endsAt !== input.endsAt) {
-        changes.push(`moved to ${eventWhenLabel(input.startsAt, input.endsAt)}`);
+      if (previous.startsAt !== next.startsAt || previous.endsAt !== next.endsAt) {
+        changes.push(`moved to ${eventWhenLabel(next.startsAt, next.endsAt)}`);
       }
 
-      if (previous.where !== input.where) {
-        changes.push(input.where ? `now at ${input.where}` : "no longer has a location");
+      if (previous.where !== next.where) {
+        changes.push(next.where ? `now at ${next.where}` : "no longer has a location");
       }
 
       if (changes.length > 0) {
@@ -761,87 +809,49 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [entries, members]
   );
 
-  const value: AppState = useMemo(
-    () => ({
-      organization: CURRENT_ORGANIZATION,
-      organizationTotalHours,
-      hoursThisWeek,
-      volunteerCount,
-      personalHours,
-      viewerId,
-      viewerRole,
-      members,
-      roster,
-      projects,
-      opportunities,
-      myCalendarEvents,
-      opportunitiesInProject,
-      createOpportunity,
-      updateOpportunity,
-      cancelOpportunity,
-      isSignedUp,
-      toggleOpportunitySignUp,
-      shiftNotices,
-      dismissShiftNotices,
-      projectMemberships,
-      membershipsOf,
-      requestProjectAccess,
-      cancelProjectAccessRequest,
-      pendingRequestCount,
-      createProject,
-      updateProject,
-      membershipsFor,
-      setProjectMembership,
-      setCoordinator,
-      setMemberRole,
-      removeMember,
-      submissions,
-      hoursByProject,
-      organizationHoursByProject,
-      recentHours,
-      hoursFor,
-      submitHours,
-    }),
-    [
-      organizationTotalHours,
-      hoursThisWeek,
-      volunteerCount,
-      personalHours,
-      viewerId,
-      viewerRole,
-      members,
-      roster,
-      projects,
-      opportunities,
-      myCalendarEvents,
-      opportunitiesInProject,
-      createOpportunity,
-      updateOpportunity,
-      cancelOpportunity,
-      isSignedUp,
-      toggleOpportunitySignUp,
-      shiftNotices,
-      dismissShiftNotices,
-      projectMemberships,
-      membershipsOf,
-      requestProjectAccess,
-      cancelProjectAccessRequest,
-      pendingRequestCount,
-      createProject,
-      updateProject,
-      membershipsFor,
-      setProjectMembership,
-      setCoordinator,
-      setMemberRole,
-      removeMember,
-      submissions,
-      hoursByProject,
-      organizationHoursByProject,
-      recentHours,
-      hoursFor,
-      submitHours,
-    ]
-  );
+  // Assembled on every render rather than memoised: every field is state or a
+  // memo of it, so the value already changes exactly when the state does, and
+  // there is no second dependency list to keep in step with this object.
+  const value: AppState = {
+    organization: CURRENT_ORGANIZATION,
+    organizationTotalHours,
+    hoursThisWeek,
+    volunteerCount,
+    personalHours,
+    viewerId,
+    viewerRole,
+    members,
+    roster,
+    projects,
+    opportunities,
+    myCalendarEvents,
+    opportunitiesInProject,
+    createOpportunity,
+    updateOpportunity,
+    cancelOpportunity,
+    isSignedUp,
+    toggleOpportunitySignUp,
+    shiftNotices,
+    dismissShiftNotices,
+    projectMemberships,
+    membershipsOf,
+    requestProjectAccess,
+    cancelProjectAccessRequest,
+    pendingRequestCount,
+    createProject,
+    updateProject,
+    membershipsFor,
+    setProjectMembership,
+    setCoordinator,
+    setMemberRole,
+    removeMember,
+    submissions,
+    hoursByProject,
+    organizationHoursByProject,
+    recentHours,
+    hoursFor,
+    submitHours,
+  };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }
