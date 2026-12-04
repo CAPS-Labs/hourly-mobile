@@ -82,6 +82,13 @@ type AppState = {
   /** Everything on the calendar, soonest first is the caller's job. */
   opportunities: Opportunity[];
   /**
+   * True when the phone's calendar could not be read. Nothing is saved while it
+   * is, so the shell says so instead of accepting edits that would vanish.
+   */
+  calendarFailed: boolean;
+  /** Reads the calendar again, after a failed read. */
+  retryCalendar: () => void;
+  /**
    * The viewer's own calendar: the organization-wide events plus the shifts
    * they signed up for. An admin sees the whole organization instead, so this
    * is only for the member home.
@@ -124,8 +131,11 @@ type AppState = {
   /** Give or take away the running of one project. */
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
-  /** Remove someone and everything they were part of. */
-  removeMember: (userId: string) => void;
+  /**
+   * Remove someone and everything they were part of. Resolves to an error
+   * message when their hours could not be removed, and changes nothing then.
+   */
+  removeMember: (userId: string) => Promise<string | null>;
 
   submissions: HourEntry[];
   /** The viewer's hours per project, biggest first. */
@@ -146,13 +156,20 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** The two seeded Coffee Bar shifts every account starts out signed up for. */
 const SEEDED_VIEWER_SIGN_UPS = [6, 9];
 
-/** A new account's first calendar: one shift ahead and one already served. */
+/**
+ * A new account's first calendar: one shift ahead and one already served. The
+ * spots are shared, so a shift somebody else already filled is left alone.
+ */
 function withSeededViewer(events: Opportunity[], viewerId: string): Opportunity[] {
-  return events.map((event) =>
-    SEEDED_VIEWER_SIGN_UPS.includes(event.id) && !event.signedUpIds.includes(viewerId)
+  return events.map((event) => {
+    const wanted =
+      SEEDED_VIEWER_SIGN_UPS.includes(event.id) && !event.signedUpIds.includes(viewerId);
+    const hasRoom = event.spots === 0 || event.signedUpIds.length < event.spots;
+
+    return wanted && hasRoom
       ? { ...event, signedUpIds: [viewerId, ...event.signedUpIds] }
-      : event
-  );
+      : event;
+  });
 }
 
 /** The shared attendance record wins over any account's copy of the same list. */
@@ -166,10 +183,16 @@ function withAttendance(
   });
 }
 
-/** Projects saved with the calendar are added to the seeded ones. */
+/**
+ * The saved copy of a project wins over the seeded one, so a renamed or
+ * restricted seeded project stays that way after a relaunch.
+ */
 function withStoredProjects(current: Project[], stored: Project[]): Project[] {
-  const known = new Set(current.map((project) => project.id));
-  return [...current, ...stored.filter((project) => !known.has(project.id))];
+  const saved = new Map(stored.map((project) => [project.id, project]));
+  const merged = current.map((project) => saved.get(project.id) ?? project);
+  const known = new Set(merged.map((project) => project.id));
+
+  return [...merged, ...stored.filter((project) => !known.has(project.id))];
 }
 
 function sumHours(rows: HourEntry[]) {
@@ -215,12 +238,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // the account on screen, so a store is never opened for the wrong person and
   // the seeded lists never overwrite what was saved.
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  // A read that rejected is not an empty calendar: the screens say so, offer
+  // `retryCalendar`, and nothing is written back until a read succeeds.
+  const [calendarFailed, setCalendarFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
 
-  // Management powers follow the roster, so a grant made from the roster (or
-  // the developer stand-in) takes effect immediately.
+  // Management powers follow the roster, so a grant made there takes effect
+  // immediately.
   const viewerRole: OrganizationRole = useMemo(() => {
     const stored = rosterMembers.find((member) => member.id === viewerId);
     return stored ? stored.role : session?.role ?? "member";
@@ -276,6 +303,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // app process, and each is kept with the people it belongs to: a project's
   // shifts with the project, organization-wide ones with the organization.
   // Only the account's notices are its own.
+  const retryCalendar = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
+
   useEffect(() => {
     let stopped = false;
 
@@ -296,10 +325,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     Promise.all([
       signUpRepository.load(viewerKey),
       signUpRepository.loadAttendance(),
-      signUpRepository.loadProjects(),
       signUpRepository.loadOrgShifts(),
     ])
-      .then(async ([stored, attendance, savedProjects, orgShifts]) => {
+      .then(async ([stored, attendance, orgShifts]) => {
+        if (stopped) {
+          return;
+        }
+
+        // Read after `load`, which is what copies an older version's projects
+        // into the shared store: asked in the same batch, this can come back
+        // empty, and the save effect then writes that emptiness back.
+        const savedProjects = await signUpRepository.loadProjects();
+
         if (stopped) {
           return;
         }
@@ -348,18 +385,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
 
         setNotices(stored?.notices ?? []);
+        setCalendarFailed(false);
         setLoadedFor(viewerKey);
       })
       .catch(() => {
         // A failed or unreadable read is an unknown state, not an empty
         // calendar: `loadedFor` stays null, so nothing is written back over what
-        // may still be on the phone.
+        // may still be on the phone, and the shell offers a retry.
+        if (!stopped) {
+          setCalendarFailed(true);
+        }
       });
 
     return () => {
       stopped = true;
     };
-  }, [viewerKey]);
+  }, [loadAttempt, viewerKey]);
 
   // Every change to who is in what is written straight back, notices included.
   useEffect(() => {
@@ -373,12 +414,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const live = keptRecords(opportunities);
     const attendance = Object.fromEntries(
       live.map((event) => [String(event.id), event.signedUpIds])
-    );
-
-    // Projects made here are organization-wide, like the seeded ones: they go
-    // into the shared store rather than one account's calendar.
-    const localProjects = projects.filter(
-      (project) => !PROJECTS.some((seeded) => seeded.id === project.id)
     );
 
     // Each shift goes to the slice its audience reads. Only a manager writes a
@@ -397,12 +432,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // for them is declared further down, after this effect is registered.
     const myMemberships = allProjectMemberships.filter((entry) => entry.userId === viewerId);
 
-    projectSlices.forEach((slice, projectId) => {
+    // Every project on the phone, not only the ones holding a shift: a project
+    // whose last shift was deleted has to write an empty slice, or the stored
+    // one brings that shift back on the next launch.
+    const projectIds = Array.from(new Set([...PROJECTS, ...projects].map((project) => project.id)));
+
+    projectIds.forEach((projectId) => {
       if (!canManageProject(projectId, myMemberships, viewerRole)) {
         return;
       }
 
-      void signUpRepository.saveProjectShifts(projectId, slice).catch(() => undefined);
+      void signUpRepository
+        .saveProjectShifts(projectId, projectSlices.get(projectId) ?? { events: [], cancelledIds: [] })
+        .catch(() => undefined);
     });
 
     void signUpRepository
@@ -413,9 +455,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .catch(() => undefined);
 
     // Attendance and projects are shared, so every account on the phone sees
-    // the same spots and can open the same saved shifts.
+    // the same spots and can open the same saved shifts. Every project is
+    // written, the seeded ones included, so an edit to one survives a relaunch.
     void signUpRepository.saveAttendance(attendance).catch(() => undefined);
-    void signUpRepository.saveProjects(localProjects).catch(() => undefined);
+    void signUpRepository.saveProjects(projects).catch(() => undefined);
   }, [
     allProjectMemberships,
     loadedFor,
@@ -754,7 +797,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const removeMember = useCallback(
-    (userId: string) => {
+    async (userId: string): Promise<string | null> => {
+      // The hours go first: if the store refuses, nothing has changed yet and
+      // the admin can try again, instead of the roster losing someone whose
+      // hours are still on the phone.
+      try {
+        await hourRepository.removeForUser(userId);
+      } catch {
+        return "Their hours could not be removed. Try again.";
+      }
+
       // Somebody who left cannot come back with a code made before they left.
       void enrollmentGrantRepository.revokeForUser(userId).catch(() => undefined);
 
@@ -764,10 +816,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       );
       // Nobody who left the organization keeps a spot on a shift.
       dropSignUps(null, userId);
-      // The store keeps the hours, so it has to forget them too: otherwise the
-      // next read of it brings a removed volunteer's hours back into the totals.
-      void hourRepository.removeForUser(userId).catch(() => undefined);
       setEntries((current) => current.filter((entry) => entry.userId !== userId));
+
+      return null;
     },
     [dropSignUps]
   );
@@ -1063,6 +1114,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     roster,
     projects,
     opportunities,
+    calendarFailed,
+    retryCalendar,
     myCalendarEvents,
     opportunitiesInProject,
     createOpportunity,

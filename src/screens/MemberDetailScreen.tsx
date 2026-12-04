@@ -37,6 +37,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   const [removeOpen, setRemoveOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [grant, setGrant] = useState<EnrollmentGrant | null>(null);
   const [grantError, setGrantError] = useState<string | null>(null);
   const [creatingGrant, setCreatingGrant] = useState(false);
@@ -44,6 +45,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
   const closeRemove = () => {
     setRemoveOpen(false);
     setConfirmText("");
+    setRemoveError(null);
   };
 
   const member = members.find((entry) => entry.id === route.params.userId);
@@ -333,10 +335,21 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               style={styles.ModalInput}
             />
 
+            {removeError && <Text style={styles.ModalError}>{removeError}</Text>}
+
             <Pressable
               disabled={!canRemove}
-              onPress={() => {
-                removeMember(member.id);
+              onPress={async () => {
+                const error = await removeMember(member.id);
+
+                // Nothing was removed if the hours could not be: stay here so
+                // the admin can try again, rather than going back to a roster
+                // that still holds the member's hours.
+                if (error) {
+                  setRemoveError(error);
+                  return;
+                }
+
                 closeRemove();
                 navigation.goBack();
               }}
@@ -576,6 +589,12 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "rgba(255, 255, 255, 0.08)",
+  },
+  ModalError: {
+    color: "#F0B4B4",
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 12,
   },
   ModalButton: {
     paddingVertical: 14,

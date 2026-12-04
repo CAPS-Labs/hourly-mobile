@@ -81,7 +81,10 @@ function firstFreeNumber() {
  * second person to register cannot inherit the first person's calendar.
  */
 export async function newMemberId(): Promise<string> {
-  const raw = await AsyncStorage.getItem(MEMBER_COUNTER_KEY).catch(() => null);
+  // A failed read is not a missing key: falling back to the seed floor here
+  // would hand out a number that may already belong to the last account this
+  // phone made. The caller stops registration instead.
+  const raw = await AsyncStorage.getItem(MEMBER_COUNTER_KEY);
   const stored = raw ? Number(raw) : Number.NaN;
   const floor = firstFreeNumber();
   const next = Number.isFinite(stored) && stored >= floor ? stored : floor;

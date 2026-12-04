@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
 import AccountMenu from "../components/AccountMenu";
+import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
 import MyServiceScreen from "../screens/MyServiceScreen";
@@ -29,7 +30,7 @@ const Tab = createBottomTabNavigator<AppTabsParamList>();
  * tab set follows the role.
  */
 export default function AppTabs() {
-  const { viewerRole } = useAppState();
+  const { viewerRole, calendarFailed, retryCalendar } = useAppState();
   const admin = isAdmin(viewerRole);
   // Home carries its own account control in its header, because a fixed avatar
   // would cover the calendar's last column. The shell keeps the floating one
@@ -38,6 +39,22 @@ export default function AppTabs() {
 
   return (
     <View style={{ flex: 1 }}>
+      {calendarFailed && (
+        <View style={styles.Banner}>
+          <Text style={styles.BannerText}>
+            This phone's calendar couldn't be read, so changes won't be saved.
+          </Text>
+          <Pressable
+            onPress={retryCalendar}
+            accessibilityRole="button"
+            accessibilityLabel="Read the calendar again"
+            hitSlop={8}
+          >
+            <Text style={styles.BannerAction}>Try again</Text>
+          </Pressable>
+        </View>
+      )}
+
       <Tab.Navigator
         key={admin ? "admin" : "member"}
         screenOptions={{
@@ -80,7 +97,34 @@ export default function AppTabs() {
         />
       </Tab.Navigator>
 
-      <AccountMenu hidden={focusedTab === "Home"} />
+      {/* The banner owns the corner it would sit in; Home keeps its own. */}
+      <AccountMenu hidden={focusedTab === "Home" || calendarFailed} />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  Banner: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#2A1F1F",
+    borderBottomWidth: 1,
+    borderBottomColor: "rgba(214, 92, 92, 0.4)",
+    paddingHorizontal: 16,
+    // Clears the status bar: the banner is the one thing above the tabs.
+    paddingTop: 48,
+    paddingBottom: 10,
+  },
+  BannerText: {
+    flex: 1,
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  BannerAction: {
+    color: "#F0B4B4",
+    fontSize: 13,
+    fontWeight: "700",
+    marginLeft: 12,
+  },
+});

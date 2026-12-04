@@ -127,10 +127,6 @@ function parse(raw: string): StoredValue | null {
   }
 }
 
-function emptySnapshot(): SignUpSnapshot {
-  return { notices: [] };
-}
-
 function emptySlice(): ShiftSlice {
   return { events: [], cancelledIds: [] };
 }
@@ -144,7 +140,44 @@ function parseSlice(raw: string | null): ShiftSlice {
 
 /** A value that will not parse is kept aside before the app starts fresh. */
 async function keepUnreadable(key: string, raw: string) {
-  await AsyncStorage.setItem(`${key}.unreadable.${Date.now()}`, raw).catch(() => undefined);
+  // A copy that cannot be written must reach the caller: treating the value as
+  // absent is how the only surviving copy gets replaced by an empty one.
+  await AsyncStorage.setItem(`${key}.unreadable.${Date.now()}`, raw);
+}
+
+/**
+ * Reads one account's inbox and writes it back with whatever notices the
+ * handler returns. Any shifts an older version left in the same value are kept:
+ * only this account's own slices can carry them, so a volunteer's legacy shifts
+ * have nowhere else to go until a slice holds them.
+ */
+async function editInbox(
+  userId: string,
+  nextNotices: (current: StoredValue | null) => ShiftNotice[]
+) {
+  const key = storageKey(userId);
+  const raw = await AsyncStorage.getItem(key);
+  const current = raw ? parse(raw) : null;
+  const legacy = current
+    ? { events: current.events, cancelledIds: current.cancelledIds }
+    : {};
+
+  await AsyncStorage.setItem(
+    key,
+    JSON.stringify({ ...legacy, notices: nextNotices(current) })
+  );
+}
+
+/** One write to an inbox at a time, so a second notice cannot read a stale copy. */
+const inboxWrites = new Map<string, Promise<void>>();
+
+function queueInbox(userId: string, write: () => Promise<void>): Promise<void> {
+  const previous = inboxWrites.get(userId) ?? Promise.resolve();
+  const next = previous.then(write, write);
+
+  inboxWrites.set(userId, next.catch(() => undefined));
+
+  return next;
 }
 
 function parseAttendance(raw: string | null): Record<string, string[]> {
@@ -263,9 +296,7 @@ export const signUpRepository: SignUpRepository = {
     };
   },
   save: async (userId, snapshot) => {
-    // Only the inbox is this account's; anything older in the snapshot has
-    // already been moved into its slice by the time this runs.
-    await AsyncStorage.setItem(storageKey(userId), JSON.stringify({ notices: snapshot.notices }));
+    await editInbox(userId, () => snapshot.notices);
   },
   loadAttendance: async () => parseAttendance(await AsyncStorage.getItem(ATTENDANCE_KEY)),
   saveAttendance: async (attendance) => {
@@ -284,21 +315,23 @@ export const signUpRepository: SignUpRepository = {
   saveProjectShifts: async (projectId, slice) => {
     await AsyncStorage.setItem(projectShiftsKey(projectId), JSON.stringify(slice));
   },
-  addNotices: async (userId, notices) => {
+  addNotices: (userId, notices) => {
     if (notices.length === 0) {
-      return;
+      return Promise.resolve();
     }
 
-    const key = storageKey(userId);
-    const raw = await AsyncStorage.getItem(key);
-    const snapshot = (raw ? parse(raw) : null) ?? emptySnapshot();
-    // The same notice written twice stays one notice.
-    const ids = new Set(notices.map((notice) => notice.id));
-    const next = [
-      ...notices,
-      ...snapshot.notices.filter((notice) => !ids.has(notice.id)),
-    ].slice(0, NOTICE_LIMIT);
+    // Read, merge and write inside the inbox's own queue: two notices for the
+    // same person must not both read the inbox before either writes.
+    return queueInbox(userId, () =>
+      editInbox(userId, (current) => {
+        // The same notice written twice stays one notice.
+        const ids = new Set(notices.map((notice) => notice.id));
 
-    await AsyncStorage.setItem(key, JSON.stringify({ notices: next }));
+        return [
+          ...notices,
+          ...(current?.notices ?? []).filter((notice) => !ids.has(notice.id)),
+        ].slice(0, NOTICE_LIMIT);
+      })
+    );
   },
 };

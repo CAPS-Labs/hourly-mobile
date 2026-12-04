@@ -135,6 +135,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Nothing is decided until the phone's stored session has been read: the
   // gate holds a blank screen rather than flashing the signed-out entry.
   const [restoring, setRestoring] = useState(true);
+  // A rejected read is not an empty store, so writes wait for one that worked:
+  // saving the initial blank state would destroy the record being recovered.
+  const [restored, setRestored] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
 
   // Poll counting lives in refs: the poll decides synchronously and must not
   // depend on a render having happened in between.
@@ -150,10 +154,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // because that is where the next code is sent.
   useEffect(() => {
     let stopped = false;
+    let retry: ReturnType<typeof setTimeout> | null = null;
 
     sessionRepository
       .load()
-      .catch(() => null)
       .then((stored) => {
         if (stopped) {
           return;
@@ -172,24 +176,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
 
+        setRestored(true);
+        setRestoring(false);
+      })
+      .catch(() => {
+        if (stopped) {
+          return;
+        }
+
+        // A second read often succeeds on its own, and the gate keeps the
+        // blank screen while it tries. After that the entry screen shows, and
+        // writes stay off until a read works.
+        if (restoreAttempt < 2) {
+          retry = setTimeout(() => {
+            if (!stopped) {
+              setRestoreAttempt((attempt) => attempt + 1);
+            }
+          }, 800);
+          return;
+        }
+
         setRestoring(false);
       });
 
     return () => {
       stopped = true;
+
+      if (retry) {
+        clearTimeout(retry);
+      }
     };
-  }, []);
+  }, [restoreAttempt]);
 
   // Every change to who is signed in, or to the server the phone is pointed
   // at, is written straight back. The repository chains its writes, so ending
   // a session cannot be overtaken by the sign-in that follows it.
   useEffect(() => {
-    if (restoring) {
+    if (!restored) {
       return;
     }
 
     void sessionRepository.save({ host, session, pending }).catch(() => undefined);
-  }, [host, pending, restoring, session]);
+  }, [host, pending, restored, session]);
 
   const setPendingWait = useCallback((next: PendingWait | null) => {
     pendingRef.current = next;

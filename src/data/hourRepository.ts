@@ -95,44 +95,59 @@ async function read(): Promise<HourEntry[]> {
   return reading;
 }
 
-function persist(list: HourEntry[]) {
-  const value = JSON.stringify(list);
-  const write = () => AsyncStorage.setItem(STORAGE_KEY, value);
+/**
+ * Reads the latest list, applies one change and writes it, all inside the
+ * write chain: two calls made close together cannot both build an id from the
+ * same list, and the second one sees the first one's entry.
+ */
+async function commit(
+  change: (current: HourEntry[]) => HourEntry[] | null
+): Promise<HourEntry[]> {
+  const write = async () => {
+    const current = await read();
+    const next = change(current);
 
-  writes = writes.then(write, write);
+    if (!next) {
+      return current;
+    }
 
-  return writes;
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    entries = next;
+    return next;
+  };
+
+  const result = writes.then(write, write);
+  // A failed write is the caller's to hear about; the chain moves on.
+  writes = result.then(() => undefined, () => undefined);
+
+  return result;
 }
 
 export const hourRepository: HourRepository = {
   list: async (userId) => (await read()).filter((entry) => entry.userId === userId).sort(newestFirst),
   listAll: async () => [...(await read())].sort(newestFirst),
   submit: async (userId, input) => {
-    const current = await read();
-    const entry: HourEntry = {
-      id: current.reduce((max, row) => Math.max(max, row.id), 0) + 1,
-      userId,
-      ...input,
-      createdAt: new Date().toISOString(),
-    };
-    const next = [entry, ...current];
+    // The id comes from the list the write lands on, not from a read before
+    // it: two submissions cannot share an id, and the first one cannot vanish.
+    const next = await commit((current) => [
+      {
+        id: current.reduce((max, row) => Math.max(max, row.id), 0) + 1,
+        userId,
+        ...input,
+        createdAt: new Date().toISOString(),
+      },
+      ...current,
+    ]);
 
     // Success is only reported once the entry is on the phone: a cold restart
     // then shows the hours the member was told were saved.
-    await persist(next);
-    entries = next;
-
-    return entry;
+    return next[0];
   },
   removeForUser: async (userId) => {
-    const current = await read();
-    const next = current.filter((entry) => entry.userId !== userId);
-
-    if (next.length === current.length) {
-      return;
-    }
-
-    await persist(next);
-    entries = next;
+    await commit((current) =>
+      current.some((entry) => entry.userId === userId)
+        ? current.filter((entry) => entry.userId !== userId)
+        : null
+    );
   },
 };
