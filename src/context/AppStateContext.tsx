@@ -140,20 +140,6 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** The two seeded Coffee Bar shifts every account starts out signed up for. */
 const SEEDED_VIEWER_SIGN_UPS = [6, 9];
 
-/**
- * The stored sign-up list is the record of who is in; an event's own list only
- * stands in for a snapshot written before sign-ups were saved.
- */
-function withStoredSignUps(
-  events: Opportunity[],
-  signUps: Record<string, string[]>
-): Opportunity[] {
-  return events.map((event) => ({
-    ...event,
-    signedUpIds: signUps[String(event.id)] ?? event.signedUpIds,
-  }));
-}
-
 /** A new account's first calendar: one shift ahead and one already served. */
 function withSeededViewer(events: Opportunity[], viewerId: string): Opportunity[] {
   return events.map((event) =>
@@ -300,30 +286,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    Promise.all([signUpRepository.load(viewerKey), signUpRepository.loadAttendance()])
-      .then(([stored, attendance]) => {
+    Promise.all([
+      signUpRepository.load(viewerKey),
+      signUpRepository.loadCalendar(),
+      signUpRepository.loadAttendance(),
+      signUpRepository.loadProjects(),
+    ])
+      .then(([stored, saved, attendance, savedProjects]) => {
         if (stopped) {
           return;
         }
 
-        // A store is the whole calendar this account saved; without one it is
-        // this account's first launch, so it gets the demo sign-ups.
-        const calendar = stored
-          ? mergeCalendar(OPPORTUNITIES, stored.events, stored.cancelledIds)
-          : OPPORTUNITIES;
-        const account = stored
-          ? withStoredSignUps(calendar, stored.signUps)
-          : withSeededViewer(calendar, viewerKey);
-
+        // The calendar is the organization's, not one account's: a shift saved
+        // here opens the same way whoever is signed in.
+        const calendar = mergeCalendar(OPPORTUNITIES, saved.events, saved.cancelledIds);
         // Who is on a shift is shared by the accounts on this phone; a member
         // who took the last spot cannot have it taken again by the next one. A
         // brand-new account still gets the demo sign-ups, now counted on the
         // shared list like any other.
-        const shared = withAttendance(account, attendance);
-        setOpportunities(stored ? shared : withSeededViewer(shared, viewerKey));
+        const shared = withAttendance(calendar, attendance);
+        // Only the first account on a fresh phone is seeded into the demo
+        // shifts; a second account sees the organization's real calendar.
+        const firstOnPhone = !stored && Object.keys(attendance).length === 0;
+        setOpportunities(firstOnPhone ? withSeededViewer(shared, viewerKey) : shared);
 
-        if (stored?.projects?.length) {
-          setProjects((current) => withStoredProjects(current, stored.projects ?? []));
+        // Projects made on this phone are shared too, so a saved shift opens
+        // under its real name whichever account is signed in.
+        if (savedProjects.length > 0) {
+          setProjects((current) => withStoredProjects(current, savedProjects));
         }
 
         setNotices(stored?.notices ?? []);
@@ -354,22 +344,29 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       live.map((event) => [String(event.id), event.signedUpIds])
     );
 
+    // Projects made here are organization-wide, like the seeded ones: they go
+    // into the shared store rather than one account's calendar.
+    const localProjects = projects.filter(
+      (project) => !PROJECTS.some((seeded) => seeded.id === project.id)
+    );
+
     void signUpRepository
       .save(viewerKey, {
-        ...calendarToStore(OPPORTUNITIES, opportunities),
-        // Projects made here travel with the shifts that name them, or a shift
-        // would come back pointing at nothing.
-        projects: projects.filter(
-          (project) => !PROJECTS.some((seeded) => seeded.id === project.id)
-        ),
-        signUps: attendance,
         // Enough to explain the last few changes, not an archive.
         notices: notices.slice(0, 50),
       })
       .catch(() => undefined);
 
-    // Attendance is shared, so every account on the phone sees the same spots.
+    // The calendar is shared too: a shift an admin makes is on every account's
+    // calendar, not only the one that made it.
+    void signUpRepository
+      .saveCalendar(calendarToStore(OPPORTUNITIES, opportunities))
+      .catch(() => undefined);
+
+    // Attendance and projects are shared, so every account on the phone sees
+    // the same spots and can open the same saved shifts.
     void signUpRepository.saveAttendance(attendance).catch(() => undefined);
+    void signUpRepository.saveProjects(localProjects).catch(() => undefined);
   }, [loadedFor, notices, opportunities, projects, viewerKey]);
 
   // A change to a shift is only worth recording for the people on it; whoever

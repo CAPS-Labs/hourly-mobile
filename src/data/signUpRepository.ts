@@ -3,18 +3,19 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Opportunity, Project, ShiftNotice } from "../types/models";
 
 /**
- * What the device remembers between launches: who is signed up for which
- * event, the notices written when a shift changed under somebody, the shifts
- * that only exist because this device made or changed them, the ids of seeded
- * ones it cancelled, and the projects those shifts name. Everything else still
- * comes from the mock calendar, so a stored record is matched to a seeded event
- * by its id when the app starts.
+ * What one account remembers between launches: the notices written when a
+ * shift changed under it. Nothing else is private — the calendar, its
+ * cancellations, who is on each shift and the projects made here are the
+ * organization's records, kept in shared stores so two accounts on the same
+ * phone cannot disagree about them.
  */
 export type SignUpSnapshot = {
-  /** Opportunity id -> the member ids signed up, the whole record of who is in. */
-  signUps: Record<string, string[]>;
-  /** Notices for members, newest first. */
+  /** Notices for this member, newest first. */
   notices: ShiftNotice[];
+};
+
+/** The organization's calendar: shifts made or edited here, and cancellations. */
+export type CalendarSnapshot = {
   /**
    * Shifts created or edited here, whole. Without them a shift made in a
    * session would vanish on the next launch and leave its sign-ups orphaned.
@@ -22,23 +23,20 @@ export type SignUpSnapshot = {
   events: Opportunity[];
   /** Ids of seeded shifts taken off the calendar here. An id is enough. */
   cancelledIds: number[];
-  /**
-   * Projects created here that the saved shifts belong to. Without them a
-   * saved shift keeps a `projectId` that resolves to nothing — or, worse, to a
-   * later project that reuses the number.
-   */
-  projects?: Project[];
 };
 
 /**
- * Where the device's copy of the calendar lives. The app only talks to this
+ * Where the phone's copy of the organization lives. The app only talks to this
  * interface, so pointing it at the server later means replacing this file with
  * an adapter that has the same methods.
  */
 export type SignUpRepository = {
-  /** Null the first time this account is on the phone, or when nothing was saved. */
+  /** Null the first time this account is on the phone, or nothing was saved. */
   load: (userId: string) => Promise<SignUpSnapshot | null>;
   save: (userId: string, snapshot: SignUpSnapshot) => Promise<void>;
+  /** Shifts made, edited or cancelled on this phone, shared by every account. */
+  loadCalendar: () => Promise<CalendarSnapshot>;
+  saveCalendar: (snapshot: CalendarSnapshot) => Promise<void>;
   /**
    * Who is on which shift, shared by every account on this phone. Attendance is
    * the event's own record, not part of anybody's private calendar: two people
@@ -47,6 +45,13 @@ export type SignUpRepository = {
   loadAttendance: () => Promise<Record<string, string[]>>;
   saveAttendance: (attendance: Record<string, string[]>) => Promise<void>;
   /**
+   * Projects made on this phone. A project is organization-wide, so it is kept
+   * where every account can find it: otherwise a shift saved here would open
+   * under a project name only its author's account has.
+   */
+  loadProjects: () => Promise<Project[]>;
+  saveProjects: (projects: Project[]) => Promise<void>;
+  /**
    * Puts a notice in the inbox of the member it is addressed to. The writer is
    * usually somebody else — an admin cancelling a shift — so it cannot go into
    * the writer's own snapshot.
@@ -54,24 +59,35 @@ export type SignUpRepository = {
   addNotices: (userId: string, notices: ShiftNotice[]) => Promise<void>;
 };
 
-/** One calendar per account: a phone handed to a colleague starts clean. */
+/** One inbox per account: a phone handed to a colleague starts clean. */
 function storageKey(userId: string) {
   return `hourly.signUps.v1.${userId}`;
 }
 
 /**
- * Before the calendar was kept per account it was one device-wide value. The
- * first account to sign in after that change adopts it, so the shifts and
- * sign-ups already on the phone are not lost.
+ * Before the inbox was kept per account it was one device-wide value. The
+ * first account to sign in after that change adopts it, so the shifts already
+ * on the phone are not lost.
  */
 const LEGACY_KEY = "hourly.signUps.v1";
-/** Which account adopted the device-wide snapshot, so a second one cannot. */
+/** Which account adopted the device-wide value, so a second one cannot. */
 const MIGRATION_OWNER_KEY = "hourly.signUps.migrationOwner.v1";
+/** The organization's calendar, shared because a shift is. */
+const CALENDAR_KEY = "hourly.calendar.v1";
 /** Attendance is shared, because a shift is. */
 const ATTENDANCE_KEY = "hourly.attendance.v1";
+/** Projects made here are shared, because a project is. */
+const PROJECTS_KEY = "hourly.projects.v1";
 
 /** Enough notices to explain the last few changes, not an archive. */
 const NOTICE_LIMIT = 50;
+
+type StoredValue = {
+  notices: ShiftNotice[];
+  events: Opportunity[];
+  cancelledIds: number[];
+  projects: Project[];
+};
 
 function isProject(value: unknown): value is Project {
   const project = value as Partial<Project> | null;
@@ -85,12 +101,12 @@ function isProject(value: unknown): value is Project {
   );
 }
 
-function parse(raw: string): SignUpSnapshot | null {
+/** Reads any shape this key has had: an inbox, or an older whole calendar. */
+function parse(raw: string): StoredValue | null {
   try {
-    const parsed = JSON.parse(raw) as Partial<SignUpSnapshot>;
+    const parsed = JSON.parse(raw) as Partial<StoredValue>;
 
     return {
-      signUps: parsed.signUps ?? {},
       notices: parsed.notices ?? [],
       // Older snapshots were written before events were kept with them.
       events: parsed.events ?? [],
@@ -98,14 +114,17 @@ function parse(raw: string): SignUpSnapshot | null {
       projects: (parsed.projects ?? []).filter(isProject),
     };
   } catch {
-    // A half-written or hand-edited value is worth less than a clean start:
-    // the calendar still shows the seeded sign-ups rather than crashing.
+    // A half-written or hand-edited value is worth less than a clean start.
     return null;
   }
 }
 
 function emptySnapshot(): SignUpSnapshot {
-  return { signUps: {}, notices: [], events: [], cancelledIds: [], projects: [] };
+  return { notices: [] };
+}
+
+function emptyCalendar(): CalendarSnapshot {
+  return { events: [], cancelledIds: [] };
 }
 
 /** A value that will not parse is kept aside before the app starts fresh. */
@@ -140,6 +159,35 @@ function parseAttendance(raw: string | null): Record<string, string[]> {
   }
 }
 
+function parseProjects(raw: string | null): Project[] {
+  if (!raw) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+
+    return Array.isArray(parsed) ? parsed.filter(isProject) : [];
+  } catch {
+    // Unreadable projects leave the seeded list as the whole list.
+    return [];
+  }
+}
+
+/** Writes what an old whole-calendar value held into the stores that now own it. */
+async function adopt(value: StoredValue, userId: string) {
+  await AsyncStorage.setItem(
+    CALENDAR_KEY,
+    JSON.stringify({ events: value.events, cancelledIds: value.cancelledIds })
+  );
+
+  if (value.projects.length > 0) {
+    await AsyncStorage.setItem(PROJECTS_KEY, JSON.stringify(value.projects));
+  }
+
+  await AsyncStorage.setItem(storageKey(userId), JSON.stringify({ notices: value.notices }));
+}
+
 export const signUpRepository: SignUpRepository = {
   load: async (userId) => {
     const key = storageKey(userId);
@@ -149,19 +197,19 @@ export const signUpRepository: SignUpRepository = {
       const parsed = parse(own);
 
       if (parsed) {
-        return parsed;
+        return { notices: parsed.notices };
       }
 
-      // A corrupt value is not an empty calendar: keep a copy of what was there
+      // A corrupt inbox is not an empty one: keep a copy of what was there
       // before the account's next save replaces it, and say "nothing usable".
       await keepUnreadable(key, own);
       return null;
     }
 
-    // The device-wide snapshot belongs to whichever account adopts it first. A
-    // record of that account is written before the legacy value goes away, so
-    // an exit or a failed write cannot lose it — and a failed removal cannot
-    // hand the same calendar to somebody else.
+    // The device-wide value belongs to whichever account adopts it first. The
+    // shared stores are written before the legacy value goes away, so an exit
+    // or a failed write cannot lose it — and a failed removal cannot hand the
+    // same calendar to somebody else.
     const owner = await AsyncStorage.getItem(MIGRATION_OWNER_KEY);
 
     if (owner && owner !== userId) {
@@ -181,18 +229,36 @@ export const signUpRepository: SignUpRepository = {
       return null;
     }
 
-    await AsyncStorage.setItem(key, JSON.stringify(parsed));
+    await adopt(parsed, userId);
     await AsyncStorage.setItem(MIGRATION_OWNER_KEY, userId);
     await AsyncStorage.removeItem(LEGACY_KEY).catch(() => undefined);
 
-    return parsed;
+    return { notices: parsed.notices };
   },
   save: async (userId, snapshot) => {
     await AsyncStorage.setItem(storageKey(userId), JSON.stringify(snapshot));
   },
+  loadCalendar: async () => {
+    const raw = await AsyncStorage.getItem(CALENDAR_KEY);
+
+    if (!raw) {
+      return emptyCalendar();
+    }
+
+    const parsed = parse(raw);
+
+    return parsed ? { events: parsed.events, cancelledIds: parsed.cancelledIds } : emptyCalendar();
+  },
+  saveCalendar: async (snapshot) => {
+    await AsyncStorage.setItem(CALENDAR_KEY, JSON.stringify(snapshot));
+  },
   loadAttendance: async () => parseAttendance(await AsyncStorage.getItem(ATTENDANCE_KEY)),
   saveAttendance: async (attendance) => {
     await AsyncStorage.setItem(ATTENDANCE_KEY, JSON.stringify(attendance));
+  },
+  loadProjects: async () => parseProjects(await AsyncStorage.getItem(PROJECTS_KEY)),
+  saveProjects: async (projects) => {
+    await AsyncStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
   },
   addNotices: async (userId, notices) => {
     if (notices.length === 0) {
