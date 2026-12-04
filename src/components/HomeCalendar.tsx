@@ -95,7 +95,7 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
           </Text>
           <Text style={styles.RowMeta} numberOfLines={1}>
             {clockLabel(event.startsAt)} · {projectName ?? "Organization-wide"}
-            {signedUp ? " · You're in" : ""}
+            {signedUp && <Text style={styles.YouAreIn}> · You're in</Text>}
           </Text>
         </View>
 
@@ -266,6 +266,10 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 12,
     marginTop: 3,
+  },
+  YouAreIn: {
+    color: "#8FD08A",
+    fontWeight: "600",
   },
   RowSpots: {
     color: "#8FD08A",

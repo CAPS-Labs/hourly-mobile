@@ -138,7 +138,11 @@ export default function OpportunityEditorScreen() {
   const timesValid = !!startsAt && !!endsAt && Date.parse(endsAt) > Date.parse(startsAt);
 
   const spots = Number(spotsInput);
-  const spotsValid = organizationWide || (Number.isInteger(spots) && spots > 0);
+  // Someone already on the shift cannot be cut out of it by dropping the number
+  // of spots below the people signed up.
+  const signedUpCount = editing?.signedUpIds.length ?? 0;
+  const spotsValid =
+    organizationWide || (Number.isInteger(spots) && spots > 0 && spots >= signedUpCount);
   const trimmedTitle = title.trim();
   const canSave = trimmedTitle.length > 0 && timesValid && spotsValid;
 
@@ -319,7 +323,11 @@ export default function OpportunityEditorScreen() {
 
         {!canSave && (
           <Text style={styles.Hint}>
-            {organizationWide
+            {!organizationWide && signedUpCount > 0 && Number.isInteger(spots) && spots < signedUpCount
+              ? `${signedUpCount} ${
+                  signedUpCount === 1 ? "member is" : "members are"
+                } already signed up, so the spots cannot go below that.`
+              : organizationWide
               ? "A title, a date and an end time after the start are required. Times read like 7:00 PM or 19:00."
               : "A title, a date, an end time after the start and a whole number of spots are required. Times read like 7:00 PM or 19:00."}
           </Text>

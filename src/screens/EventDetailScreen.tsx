@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import SignUpConflictModal from "../components/SignUpConflictModal";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
@@ -12,6 +13,7 @@ import {
   eventHours,
   filledSpots,
   hasEnded,
+  overlappingSignUps,
   spotsLeft,
 } from "../domain/events";
 import type { HomeStackParamList } from "../navigation/HomeStack";
@@ -75,9 +77,11 @@ function EventDetailBody({
     toggleOpportunitySignUp,
     cancelOpportunity,
     members,
+    opportunities,
   } = useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
+  const [conflicts, setConflicts] = useState<Opportunity[] | null>(null);
 
   const project =
     event.projectId === null
@@ -96,6 +100,19 @@ function EventDetailBody({
   const filled = filledSpots(event, viewerId, signedUp);
   const left = spotsLeft(event, viewerId, signedUp);
   const names = attendeeNames(event, members, viewerId, signedUp);
+
+  // Joining is one tap unless another shift is in the way, in which case the
+  // member is asked once and then gets what they chose.
+  const startSignUp = () => {
+    const clashes = overlappingSignUps(event, opportunities, viewerId);
+
+    if (clashes.length > 0) {
+      setConflicts(clashes);
+      return;
+    }
+
+    toggleOpportunitySignUp(event.id);
+  };
 
   // A past event is the natural starting point for logging hours, so the form
   // opens with the project and the shift's length already filled in.
@@ -160,20 +177,26 @@ function EventDetailBody({
         {ended && <Text style={styles.EndedNote}>This event has already happened.</Text>}
 
         {project && canSignUp && !ended && (
-          <Pressable
-            onPress={() => toggleOpportunitySignUp(event.id)}
-            accessibilityRole="button"
-            accessibilityLabel={signedUp ? `Withdraw from ${event.title}` : `Sign up for ${event.title}`}
-            style={({ pressed }) => [
-              styles.PrimaryButton,
-              signedUp && styles.PrimaryButtonActive,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            <Text style={[styles.PrimaryText, signedUp && styles.PrimaryTextActive]}>
-              {signedUp ? "Signed Up ✓" : "Sign Up"}
-            </Text>
-          </Pressable>
+          left === 0 && !signedUp ? (
+            <View style={styles.FullButton}>
+              <Text style={styles.FullButtonText}>Full · 0 spots left</Text>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => (signedUp ? toggleOpportunitySignUp(event.id) : startSignUp())}
+              accessibilityRole="button"
+              accessibilityLabel={signedUp ? `Withdraw from ${event.title}` : `Sign up for ${event.title}`}
+              style={({ pressed }) => [
+                styles.PrimaryButton,
+                signedUp && styles.PrimaryButtonActive,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={[styles.PrimaryText, signedUp && styles.PrimaryTextActive]}>
+                {signedUp ? "Signed Up ✓" : "Sign Up"}
+              </Text>
+            </Pressable>
+          )
         )}
 
         {ended && (!project || canSignUp) && (
@@ -256,6 +279,16 @@ function EventDetailBody({
           </View>
         </View>
       </Modal>
+
+      <SignUpConflictModal
+        conflicts={conflicts}
+        joining={event.title}
+        onCancel={() => setConflicts(null)}
+        onConfirm={() => {
+          toggleOpportunitySignUp(event.id);
+          setConflicts(null);
+        }}
+      />
 
       <SubmitHoursModal
         visible={submitVisible}
@@ -357,6 +390,20 @@ const styles = StyleSheet.create({
   },
   PrimaryTextActive: {
     color: Colors.secondaryText,
+  },
+  FullButton: {
+    borderRadius: 999,
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+  },
+  FullButtonText: {
+    color: Colors.secondaryText,
+    fontSize: 15,
+    fontWeight: "600",
   },
   ManageRow: {
     flexDirection: "row",

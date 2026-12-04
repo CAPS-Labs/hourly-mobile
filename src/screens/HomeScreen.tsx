@@ -5,6 +5,7 @@ import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
 import AccountMenu from "../components/AccountMenu";
 import HomeCalendar from "../components/HomeCalendar";
+import ShiftNotices from "../components/ShiftNotices";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
@@ -76,6 +77,8 @@ function MemberHome() {
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
         </Pressable>
+
+        <ShiftNotices />
 
         <HomeCalendar events={myCalendarEvents} scope="member" />
       </ScrollView>
@@ -163,6 +166,8 @@ function AdminDashboard() {
             </Pressable>
           )}
         </View>
+
+        <ShiftNotices />
 
         <HomeCalendar events={opportunities} scope="admin" onCreateEvent={postEvent} />
 

@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -16,7 +17,10 @@ import {
   OPPORTUNITIES,
 } from "../data/mockData";
 import { hourRepository, NewHourEntry } from "../data/hourRepository";
+import { signUpRepository } from "../data/signUpRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
+import { eventWhenLabel } from "../domain/dates";
+import { calendarToStore, keptRecords, mergeCalendar } from "../domain/events";
 import { useAuth } from "./AuthContext";
 import {
   AccessStatus,
@@ -28,6 +32,7 @@ import {
   Organization,
   OrganizationRole,
   Opportunity,
+  ShiftNotice,
 } from "../types/models";
 
 type ProjectInput = {
@@ -84,6 +89,10 @@ type AppState = {
   cancelOpportunity: (opportunityId: number) => void;
   isSignedUp: (opportunityId: number) => boolean;
   toggleOpportunitySignUp: (opportunityId: number) => void;
+  /** Changes to shifts the viewer is signed up for, newest first. */
+  shiftNotices: ShiftNotice[];
+  /** Clears the viewer's notices once they have been read. */
+  dismissShiftNotices: () => void;
   /** The current member's memberships, for the access rules in domain/access. */
   projectMemberships: ProjectMembership[];
   /** One person's memberships, for the roster's coordinator controls. */
@@ -130,6 +139,20 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** The two seeded Coffee Bar shifts every account starts out signed up for. */
 const SEEDED_VIEWER_SIGN_UPS = [6, 9];
 
+/**
+ * The stored sign-up list is the record of who is in; an event's own list only
+ * stands in for a snapshot written before sign-ups were saved.
+ */
+function withStoredSignUps(
+  events: Opportunity[],
+  signUps: Record<string, string[]>
+): Opportunity[] {
+  return events.map((event) => ({
+    ...event,
+    signedUpIds: signUps[String(event.id)] ?? event.signedUpIds,
+  }));
+}
+
 function sumHours(rows: HourEntry[]) {
   return rows.reduce((sum, entry) => sum + entry.hours, 0);
 }
@@ -150,7 +173,8 @@ function compareByLastName(a: Member, b: Member) {
 
 /**
  * Holds the organization's state: the roster with their roles, projects,
- * sign-ups and everyone's hours. Everything here is session-local mock data.
+ * sign-ups and everyone's hours. The calendar, the sign-ups and the notices
+ * about them are what survives a relaunch; the rest is seeded session data.
  */
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth();
@@ -163,6 +187,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
+  const [notices, setNotices] = useState<ShiftNotice[]>([]);
+  // The store is read once per launch, and nothing is written until that read
+  // finishes — otherwise the seeded lists would overwrite what was saved.
+  const [storeLoaded, setStoreLoaded] = useState(false);
+  // Whether this device already has something to restore, which is what
+  // decides if the demo sign-ups are seeded at all.
+  const [hadStoredState, setHadStoredState] = useState(false);
+  const seededViewer = useRef(false);
   const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
@@ -220,11 +252,48 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   }, [session?.userId, session?.displayName, session?.role]);
 
-  // The demo calendar comes with one shift ahead and one already served, so the
-  // viewer has a sign-up to see and a past event to log hours from. Sign-ups
-  // are recorded on the event itself, so the seed is written there — once per
-  // account, and nowhere else.
+  // Sign-ups, the shifts this device made and the ones it cancelled all have
+  // to outlive the app process. The store is read once, and its record is laid
+  // over the seeded calendar.
   useEffect(() => {
+    let stopped = false;
+
+    signUpRepository
+      .load()
+      .catch(() => null)
+      .then((stored) => {
+        if (stopped) {
+          return;
+        }
+
+        if (stored) {
+          setOpportunities(
+            withStoredSignUps(
+              mergeCalendar(OPPORTUNITIES, stored.events, stored.cancelledIds),
+              stored.signUps
+            )
+          );
+          setNotices(stored.notices);
+          setHadStoredState(true);
+        }
+
+        setStoreLoaded(true);
+      });
+
+    return () => {
+      stopped = true;
+    };
+  }, []);
+
+  // First launch on this device: the demo calendar gives the viewer one shift
+  // ahead and one already served, so there is a sign-up to see and a past event
+  // to log hours from. It goes into the events' own lists, once.
+  useEffect(() => {
+    if (!storeLoaded || hadStoredState || seededViewer.current || !session?.userId) {
+      return;
+    }
+
+    seededViewer.current = true;
     setOpportunities((current) =>
       current.map((event) =>
         SEEDED_VIEWER_SIGN_UPS.includes(event.id) && !event.signedUpIds.includes(viewerId)
@@ -232,27 +301,94 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : event
       )
     );
-  }, [viewerId]);
+  }, [hadStoredState, session?.userId, storeLoaded, viewerId]);
+
+  // Every change to who is in what is written straight back, notices included.
+  useEffect(() => {
+    if (!storeLoaded) {
+      return;
+    }
+
+    // A shift whose archive page is past its keep-by date is not written back:
+    // its record and the sign-ups hanging off it are what the cleanup frees.
+    // Logged hours live in their own store, so the admin's totals hold.
+    const live = keptRecords(opportunities);
+
+    void signUpRepository
+      .save({
+        ...calendarToStore(OPPORTUNITIES, opportunities),
+        signUps: Object.fromEntries(
+          live.map((event) => [String(event.id), event.signedUpIds])
+        ),
+        // Enough to explain the last few changes, not an archive.
+        notices: notices.slice(0, 50),
+      })
+      .catch(() => undefined);
+  }, [notices, opportunities, storeLoaded]);
+
+  // A change to a shift is only worth recording for the people on it; whoever
+  // made the change does not need telling about their own edit.
+  const writeNotices = useCallback(
+    (event: Opportunity, message: string) => {
+      const recipients = event.signedUpIds.filter((id) => id !== viewerId);
+
+      if (recipients.length === 0) {
+        return;
+      }
+
+      const createdAt = new Date().toISOString();
+      const stamp = Date.now();
+
+      setNotices((current) => [
+        ...recipients.map((userId, index) => ({
+          id: `${stamp}-${index}-${userId}`,
+          userId,
+          opportunityId: event.id,
+          title: event.title,
+          message,
+          createdAt,
+        })),
+        ...current,
+      ]);
+    },
+    [viewerId]
+  );
 
   // The event's own list is the only record of who is in, so signing up and
   // backing out are the same edit to it. Every count and name renders from
   // here, which is why a withdrawn name can never linger on a card.
   const toggleOpportunitySignUp = useCallback(
     (opportunityId: number) => {
-      setOpportunities((current) =>
-        current.map((event) => {
-          if (event.id !== opportunityId) {
-            return event;
-          }
+      setOpportunities((current) => {
+        const event = current.find((entry) => entry.id === opportunityId);
 
-          return {
-            ...event,
-            signedUpIds: event.signedUpIds.includes(viewerId)
-              ? event.signedUpIds.filter((id) => id !== viewerId)
-              : [...event.signedUpIds, viewerId],
-          };
-        })
-      );
+        if (!event) {
+          return current;
+        }
+
+        if (event.signedUpIds.includes(viewerId)) {
+          return current.map((entry) =>
+            entry.id === opportunityId
+              ? {
+                  ...entry,
+                  signedUpIds: entry.signedUpIds.filter((id) => id !== viewerId),
+                }
+              : entry
+          );
+        }
+
+        // A full shift stays full. Without a waitlist there is nowhere to put
+        // another person, so nothing changes and nothing is written back.
+        if (event.spots > 0 && event.signedUpIds.length >= event.spots) {
+          return current;
+        }
+
+        return current.map((entry) =>
+          entry.id === opportunityId
+            ? { ...entry, signedUpIds: [...entry.signedUpIds, viewerId] }
+            : entry
+        );
+      });
     },
     [viewerId]
   );
@@ -477,30 +613,79 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const createOpportunity = useCallback((input: OpportunityInput) => {
     setOpportunities((current) => {
-      const nextId = current.reduce((max, opportunity) => Math.max(max, opportunity.id), 0) + 1;
+      // Above every id on the calendar, seeded ones included, so a new shift
+      // can never take the id of a seeded shift that was cancelled.
+      const nextId =
+        [...current, ...OPPORTUNITIES].reduce(
+          (max, opportunity) => Math.max(max, opportunity.id),
+          0
+        ) + 1;
+
       return [...current, { id: nextId, ...input, signedUpIds: [] }];
     });
   }, []);
 
   const updateOpportunity = useCallback(
     (opportunityId: number, input: OpportunityInput) => {
+      const previous = opportunities.find((entry) => entry.id === opportunityId);
+
       setOpportunities((current) =>
         current.map((event) =>
           event.id === opportunityId
-            ? // The event keeps its id and its sign-up count; only what the form
-              // asks about changes.
+            ? // The event keeps its id and its sign-ups; only what the form asks
+              // about changes.
               { ...event, ...input }
             : event
         )
       );
+
+      if (!previous) {
+        return;
+      }
+
+      const changes: string[] = [];
+
+      if (previous.title !== input.title) {
+        changes.push(`renamed to “${input.title}”`);
+      }
+
+      if (previous.startsAt !== input.startsAt || previous.endsAt !== input.endsAt) {
+        changes.push(`moved to ${eventWhenLabel(input.startsAt, input.endsAt)}`);
+      }
+
+      if (previous.where !== input.where) {
+        changes.push(input.where ? `now at ${input.where}` : "no longer has a location");
+      }
+
+      if (changes.length > 0) {
+        writeNotices(previous, `“${previous.title}” ${changes.join(" · ")}.`);
+      }
     },
-    []
+    [opportunities, writeNotices]
   );
 
-  const cancelOpportunity = useCallback((opportunityId: number) => {
-    // Taking the event away takes its sign-ups with it — they live on it.
-    setOpportunities((current) => current.filter((event) => event.id !== opportunityId));
-  }, []);
+  const cancelOpportunity = useCallback(
+    (opportunityId: number) => {
+      const event = opportunities.find((entry) => entry.id === opportunityId);
+
+      // Taking the event away takes its sign-ups with it — they live on it.
+      setOpportunities((current) => current.filter((entry) => entry.id !== opportunityId));
+
+      if (event) {
+        writeNotices(event, `“${event.title}” was cancelled.`);
+      }
+    },
+    [opportunities, writeNotices]
+  );
+
+  const shiftNotices = useMemo(
+    () => notices.filter((notice) => notice.userId === viewerId),
+    [notices, viewerId]
+  );
+
+  const dismissShiftNotices = useCallback(() => {
+    setNotices((current) => current.filter((notice) => notice.userId !== viewerId));
+  }, [viewerId]);
 
   const myCalendarEvents = useMemo(
     () =>
@@ -596,6 +781,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       cancelOpportunity,
       isSignedUp,
       toggleOpportunitySignUp,
+      shiftNotices,
+      dismissShiftNotices,
       projectMemberships,
       membershipsOf,
       requestProjectAccess,
@@ -633,6 +820,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       cancelOpportunity,
       isSignedUp,
       toggleOpportunitySignUp,
+      shiftNotices,
+      dismissShiftNotices,
       projectMemberships,
       membershipsOf,
       requestProjectAccess,

@@ -85,6 +85,25 @@ export type Opportunity = {
   signedUpIds: string[];
 };
 
+/**
+ * A change to a shift the member is signed up for, written when an admin moves
+ * or cancels it. The app has no mail or push server yet, so these are delivered
+ * in the app itself and kept with the sign-ups until dismissed.
+ */
+export type ShiftNotice = {
+  id: string;
+  /** The member being told. */
+  userId: string;
+  /** The event it is about; the event itself may already be gone. */
+  opportunityId: number;
+  /** The shift's title at the moment it changed. */
+  title: string;
+  /** One sentence: what happened. */
+  message: string;
+  /** ISO timestamp of when the notice was written. */
+  createdAt: string;
+};
+
 export type HourEntry = {
   id: number;
   /** The member whose hours these are. */

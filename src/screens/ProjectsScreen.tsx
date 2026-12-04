@@ -11,6 +11,7 @@ import {
   joinedProjects,
   joinableProjects,
 } from "../domain/access";
+import { hasEnded } from "../domain/events";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectsHome">;
@@ -28,6 +29,7 @@ export default function ProjectsScreen({ navigation }: Props) {
     opportunitiesInProject,
     projectMemberships,
     viewerRole,
+    viewerId,
     membershipsFor,
   } = useAppState();
 
@@ -71,7 +73,14 @@ export default function ProjectsScreen({ navigation }: Props) {
         )}
 
         {listed.map((project) => {
-          const opportunities = opportunitiesInProject(project.id);
+          // Finished shifts live in the project's archive, so the card counts
+          // and marks only what can still be joined.
+          const upcoming = opportunitiesInProject(project.id).filter(
+            (opportunity) => !hasEnded(opportunity)
+          );
+          const inProject = upcoming.some((opportunity) =>
+            opportunity.signedUpIds.includes(viewerId)
+          );
           const canManage = canManageProject(project.id, projectMemberships, viewerRole);
           const pendingCount = canManage
             ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
@@ -89,11 +98,12 @@ export default function ProjectsScreen({ navigation }: Props) {
                   <Text style={styles.ProjectName}>{project.name}</Text>
                   <Text style={styles.ProjectDescription}>{project.description}</Text>
                   <Text style={styles.ProjectMeta}>
-                    {opportunities.length === 0
-                      ? "No opportunities yet"
-                      : `${opportunities.length} ${
-                          opportunities.length === 1 ? "opportunity" : "opportunities"
+                    {upcoming.length === 0
+                      ? "No upcoming shifts"
+                      : `${upcoming.length} upcoming ${
+                          upcoming.length === 1 ? "shift" : "shifts"
                         }`}
+                    {inProject && <Text style={styles.YouAreIn}> · You're in</Text>}
                   </Text>
                 </View>
 
@@ -244,6 +254,10 @@ const styles = StyleSheet.create({
     color: "#4A90E2",
     fontSize: 12,
     marginTop: 8,
+  },
+  YouAreIn: {
+    color: "#8FD08A",
+    fontWeight: "600",
   },
   Chevron: {
     color: Colors.secondaryText,
