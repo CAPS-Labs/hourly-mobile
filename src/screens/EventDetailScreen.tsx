@@ -8,6 +8,7 @@ import { useAppState } from "../context/AppStateContext";
 import { canManageProject, canSignUpInProject, isAdmin } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
 import {
+  attendeeNames,
   eventHours,
   filledSpots,
   hasEnded,
@@ -73,6 +74,7 @@ function EventDetailBody({
     isSignedUp,
     toggleOpportunitySignUp,
     cancelOpportunity,
+    members,
   } = useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
@@ -93,6 +95,7 @@ function EventDetailBody({
     : isAdmin(viewerRole);
   const filled = filledSpots(event, viewerId, signedUp);
   const left = spotsLeft(event, viewerId, signedUp);
+  const names = attendeeNames(event, members, viewerId, signedUp);
 
   // A past event is the natural starting point for logging hours, so the form
   // opens with the project and the shift's length already filled in.
@@ -146,6 +149,12 @@ function EventDetailBody({
                 }`
               : "Every member of the organization"}
           </Text>
+
+          {project && (
+            <Text style={styles.DetailAttendees}>
+              {names.length > 0 ? names.join(", ") : "No one signed up yet"}
+            </Text>
+          )}
         </View>
 
         {ended && <Text style={styles.EndedNote}>This event has already happened.</Text>}
@@ -314,6 +323,12 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 15,
     lineHeight: 21,
+    marginTop: 4,
+  },
+  DetailAttendees: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
     marginTop: 4,
   },
   EndedNote: {
