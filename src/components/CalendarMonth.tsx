@@ -120,9 +120,17 @@ export default function CalendarMonth({
               key={key}
               onPress={() => onSelectDay(key)}
               accessibilityRole="button"
-              accessibilityLabel={`${monthLabel(month)} ${day}, ${marks.length} ${
-                marks.length === 1 ? "event" : "events"
-              }`}
+              accessibilityLabel={`${new Date(
+                month.getFullYear(),
+                month.getMonth(),
+                day
+              ).toLocaleDateString(undefined, {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}, ${marks.length} ${marks.length === 1 ? "event" : "events"}${
+                today ? ", today" : ""
+              }${selected ? ", selected" : ""}`}
               accessibilityState={{ selected }}
               style={styles.Cell}
             >

@@ -1,3 +1,5 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 import { SEED_HOURS } from "./mockData";
 import type { HourEntry } from "../types/models";
 
@@ -14,7 +16,7 @@ export type NewHourEntry = {
 /**
  * Where the organization's hours live. The app only talks to this interface, so
  * pointing it at an HTTP server later means replacing this file with an adapter
- * that has the same methods and calls `session.host` instead of this array.
+ * that has the same methods and calls `session.host` instead of this store.
  */
 export type HourRepository = {
   /** One member's hours, newest first. */
@@ -27,34 +29,110 @@ export type HourRepository = {
   removeForUser: (userId: string) => Promise<void>;
 };
 
-/**
- * Session-local stand-in for the server. It starts with the seeded hours of the
- * roster and grows as people submit; nothing here outlives the app process.
- */
-const entries: HourEntry[] = [...SEED_HOURS];
-let nextId = SEED_HOURS.reduce((max, entry) => Math.max(max, entry.id), 0) + 1;
+const STORAGE_KEY = "hourly.hours.v1";
 
-const newestFirst = (a: HourEntry, b: HourEntry) => Date.parse(b.createdAt) - Date.parse(a.createdAt);
+/** Null until the store has been read once; the seeds stand in until then. */
+let entries: HourEntry[] | null = null;
+/** One read at a time, so two screens asking at once do not both parse it. */
+let reading: Promise<HourEntry[]> | null = null;
+/** Writes are chained, so an earlier list cannot land after a later one. */
+let writes: Promise<void> = Promise.resolve();
+
+function isEntry(value: unknown): value is HourEntry {
+  const entry = value as Partial<HourEntry> | null;
+
+  return Boolean(
+    entry &&
+      typeof entry.id === "number" &&
+      typeof entry.userId === "string" &&
+      typeof entry.hours === "number" &&
+      typeof entry.createdAt === "string"
+  );
+}
+
+function newestFirst(a: HourEntry, b: HourEntry) {
+  return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+}
+
+/**
+ * The stored hours, or the seeds when nothing was ever saved. A rejected read
+ * is *not* treated as an empty store: it reaches the caller, so a submission
+ * fails instead of writing the seeds over what may still be there.
+ */
+async function read(): Promise<HourEntry[]> {
+  if (entries) {
+    return entries;
+  }
+
+  if (!reading) {
+    reading = (async () => {
+      const raw = await AsyncStorage.getItem(STORAGE_KEY);
+
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as unknown;
+
+          if (Array.isArray(parsed)) {
+            entries = parsed.filter(isEntry);
+            return entries;
+          }
+        } catch {
+          // Unreadable: the seeds are a usable calendar, and the value stays in
+          // storage until the next successful write replaces it.
+        }
+      }
+
+      entries = [...SEED_HOURS];
+      return entries;
+    })();
+
+    // A failed read must be retried by the next caller, not cached forever.
+    reading.catch(() => {
+      reading = null;
+    });
+  }
+
+  return reading;
+}
+
+function persist(list: HourEntry[]) {
+  const value = JSON.stringify(list);
+  const write = () => AsyncStorage.setItem(STORAGE_KEY, value);
+
+  writes = writes.then(write, write);
+
+  return writes;
+}
 
 export const hourRepository: HourRepository = {
-  list: async (userId) => entries.filter((entry) => entry.userId === userId).sort(newestFirst),
-  listAll: async () => [...entries].sort(newestFirst),
+  list: async (userId) => (await read()).filter((entry) => entry.userId === userId).sort(newestFirst),
+  listAll: async () => [...(await read())].sort(newestFirst),
   submit: async (userId, input) => {
+    const current = await read();
     const entry: HourEntry = {
-      id: nextId++,
+      id: current.reduce((max, row) => Math.max(max, row.id), 0) + 1,
       userId,
       ...input,
       createdAt: new Date().toISOString(),
     };
+    const next = [entry, ...current];
 
-    entries.unshift(entry);
+    // Success is only reported once the entry is on the phone: a cold restart
+    // then shows the hours the member was told were saved.
+    await persist(next);
+    entries = next;
+
     return entry;
   },
   removeForUser: async (userId) => {
-    for (let index = entries.length - 1; index >= 0; index -= 1) {
-      if (entries[index].userId === userId) {
-        entries.splice(index, 1);
-      }
+    const current = await read();
+    const next = current.filter((entry) => entry.userId !== userId);
+
+    if (next.length === current.length) {
+      return;
     }
+
+    await persist(next);
+    entries = next;
   },
 };

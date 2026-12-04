@@ -1,3 +1,5 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 import { CURRENT_ORGANIZATION, MEMBERS } from "./mockData";
 import type { Organization } from "../types/models";
 
@@ -43,7 +45,7 @@ export const MOCK_MEMBER = {
 
 /**
  * A second account the stand-in server accepts a code for, so the views a
- * project coordinator gets — and the ones they must not get — can be walked
+ * project coordinator gets and the ones they must not get can be walked
  * without an admin promoting somebody first. This person is on the roster in
  * mockData and runs Sports Events there; their role stays "member".
  */
@@ -64,13 +66,27 @@ export const MOCK_POLLS_BEFORE_DECISION = 2;
 /** How long a join request stays open. */
 export const MOCK_JOIN_REQUEST_HOURS = 24;
 
+/** The high-water mark of the ids handed out on this phone. */
+const MEMBER_COUNTER_KEY = "hourly.memberCounter.v1";
+
+/** The first free number after the roll the app ships with. */
+function firstFreeNumber() {
+  return MEMBERS.reduce((max, member) => Math.max(max, Number(member.id)), 0) + 1;
+}
+
 /**
  * Ids for people who register on this device, continuing the roll's four-digit
  * numbers. A server issues the real identifier; the app only needs it unique
- * and stable for the account's lifetime.
+ * and stable for the account's lifetime, and unique across launches, so a
+ * second person to register cannot inherit the first person's calendar.
  */
-let nextMemberNumber = MEMBERS.reduce((max, member) => Math.max(max, Number(member.id)), 0) + 1;
+export async function newMemberId(): Promise<string> {
+  const raw = await AsyncStorage.getItem(MEMBER_COUNTER_KEY).catch(() => null);
+  const stored = raw ? Number(raw) : Number.NaN;
+  const floor = firstFreeNumber();
+  const next = Number.isFinite(stored) && stored >= floor ? stored : floor;
 
-export function newMemberId() {
-  return String(nextMemberNumber++).padStart(4, "0");
+  await AsyncStorage.setItem(MEMBER_COUNTER_KEY, String(next + 1));
+
+  return String(next).padStart(4, "0");
 }

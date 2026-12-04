@@ -39,7 +39,14 @@ const pad = (value: number) => `${value}`.padStart(2, "0");
  */
 export function loggedAtLabel(iso: string): string {
   const logged = new Date(iso);
-  const days = Math.floor((Date.now() - logged.getTime()) / (24 * 60 * 60 * 1000));
+  const today = new Date();
+  // Calendar dates, not elapsed hours: 23:50 yesterday is still "Yesterday" at
+  // 00:10 today, even though fewer than twenty-four hours have passed.
+  const days = Math.round(
+    (new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() -
+      new Date(logged.getFullYear(), logged.getMonth(), logged.getDate()).getTime()) /
+      (24 * 60 * 60 * 1000)
+  );
 
   if (days <= 0) {
     return "Today";
@@ -88,7 +95,11 @@ export function isSameMonth(a: Date, b: Date): boolean {
 /** "Today", "Tomorrow", or "Sat, Nov 14" for the day an agenda is showing. */
 export function dayHeading(key: string): string {
   const today = dateKeyOf(new Date());
-  const tomorrow = dateKeyOf(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  // The next local calendar date, not "twenty-four hours from now": across a
+  // DST change those are different days.
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrow = dateKeyOf(tomorrowDate);
 
   if (key === today) {
     return "Today";

@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { AppState as DeviceAppState } from "react-native";
 
 import {
   PROJECTS,
@@ -17,6 +18,7 @@ import {
 } from "../data/mockData";
 import { hourRepository, NewHourEntry } from "../data/hourRepository";
 import { signUpRepository } from "../data/signUpRepository";
+import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
 import { eventWhenLabel } from "../domain/dates";
 import { calendarToStore, keptRecords, mergeCalendar } from "../domain/events";
@@ -90,8 +92,8 @@ type AppState = {
   toggleOpportunitySignUp: (opportunityId: number) => void;
   /** Changes to shifts the viewer is signed up for, newest first. */
   shiftNotices: ShiftNotice[];
-  /** Clears the viewer's notices once they have been read. */
-  dismissShiftNotices: () => void;
+  /** Clears the notices that were on screen once they have been read. */
+  dismissShiftNotices: (noticeIds: string[]) => void;
   /** The current member's memberships, for the access rules in domain/access. */
   projectMemberships: ProjectMembership[];
   /** One person's memberships, for the roster's coordinator controls. */
@@ -159,6 +161,23 @@ function withSeededViewer(events: Opportunity[], viewerId: string): Opportunity[
       ? { ...event, signedUpIds: [viewerId, ...event.signedUpIds] }
       : event
   );
+}
+
+/** The shared attendance record wins over any account's copy of the same list. */
+function withAttendance(
+  events: Opportunity[],
+  attendance: Record<string, string[]>
+): Opportunity[] {
+  return events.map((event) => {
+    const ids = attendance[String(event.id)];
+    return ids ? { ...event, signedUpIds: ids } : event;
+  });
+}
+
+/** Projects saved with the calendar are added to the seeded ones. */
+function withStoredProjects(current: Project[], stored: Project[]): Project[] {
+  const known = new Set(current.map((project) => project.id));
+  return [...current, ...stored.filter((project) => !known.has(project.id))];
 }
 
 function sumHours(rows: HourEntry[]) {
@@ -281,26 +300,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       };
     }
 
-    signUpRepository
-      .load(viewerKey)
-      .catch(() => null)
-      .then((stored) => {
+    Promise.all([signUpRepository.load(viewerKey), signUpRepository.loadAttendance()])
+      .then(([stored, attendance]) => {
         if (stopped) {
           return;
         }
 
         // A store is the whole calendar this account saved; without one it is
         // this account's first launch, so it gets the demo sign-ups.
-        setOpportunities(
-          stored
-            ? withStoredSignUps(
-                mergeCalendar(OPPORTUNITIES, stored.events, stored.cancelledIds),
-                stored.signUps
-              )
-            : withSeededViewer(OPPORTUNITIES, viewerKey)
-        );
+        const calendar = stored
+          ? mergeCalendar(OPPORTUNITIES, stored.events, stored.cancelledIds)
+          : OPPORTUNITIES;
+        const account = stored
+          ? withStoredSignUps(calendar, stored.signUps)
+          : withSeededViewer(calendar, viewerKey);
+
+        // Who is on a shift is shared by the accounts on this phone; a member
+        // who took the last spot cannot have it taken again by the next one. A
+        // brand-new account still gets the demo sign-ups, now counted on the
+        // shared list like any other.
+        const shared = withAttendance(account, attendance);
+        setOpportunities(stored ? shared : withSeededViewer(shared, viewerKey));
+
+        if (stored?.projects?.length) {
+          setProjects((current) => withStoredProjects(current, stored.projects ?? []));
+        }
+
         setNotices(stored?.notices ?? []);
         setLoadedFor(viewerKey);
+      })
+      .catch(() => {
+        // A failed or unreadable read is an unknown state, not an empty
+        // calendar: `loadedFor` stays null, so nothing is written back over what
+        // may still be on the phone.
       });
 
     return () => {
@@ -318,18 +350,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     // its record and the sign-ups hanging off it are what the cleanup frees.
     // Logged hours live in their own store, so the admin's totals hold.
     const live = keptRecords(opportunities);
+    const attendance = Object.fromEntries(
+      live.map((event) => [String(event.id), event.signedUpIds])
+    );
 
     void signUpRepository
       .save(viewerKey, {
         ...calendarToStore(OPPORTUNITIES, opportunities),
-        signUps: Object.fromEntries(
-          live.map((event) => [String(event.id), event.signedUpIds])
+        // Projects made here travel with the shifts that name them, or a shift
+        // would come back pointing at nothing.
+        projects: projects.filter(
+          (project) => !PROJECTS.some((seeded) => seeded.id === project.id)
         ),
+        signUps: attendance,
         // Enough to explain the last few changes, not an archive.
         notices: notices.slice(0, 50),
       })
       .catch(() => undefined);
-  }, [loadedFor, notices, opportunities, viewerKey]);
+
+    // Attendance is shared, so every account on the phone sees the same spots.
+    void signUpRepository.saveAttendance(attendance).catch(() => undefined);
+  }, [loadedFor, notices, opportunities, projects, viewerKey]);
 
   // A change to a shift is only worth recording for the people on it; whoever
   // made the change does not need telling about their own edit.
@@ -343,18 +384,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       const createdAt = new Date().toISOString();
       const stamp = Date.now();
+      const created = recipients.map((userId, index) => ({
+        id: `${stamp}-${index}-${userId}`,
+        userId,
+        opportunityId: event.id,
+        title: event.title,
+        message,
+        createdAt,
+      }));
 
-      setNotices((current) => [
-        ...recipients.map((userId, index) => ({
-          id: `${stamp}-${index}-${userId}`,
-          userId,
-          opportunityId: event.id,
-          title: event.title,
-          message,
-          createdAt,
-        })),
-        ...current,
-      ]);
+      // Each notice goes into the inbox of the person it names: the writer is
+      // an admin cancelling somebody else's shift, so their own store is the
+      // wrong place for it.
+      recipients.forEach((userId) => {
+        void signUpRepository
+          .addNotices(
+            userId,
+            created.filter((notice) => notice.userId === userId)
+          )
+          .catch(() => undefined);
+      });
     },
     [viewerId]
   );
@@ -515,10 +564,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           return withoutEntry;
         }
 
-        // A decision keeps whoever was already running the project running it.
+        // A decision keeps whoever was already running the project running it,
+        // including what the appointment overrode, so stepping down later
+        // restores the status that was really there. A decision that denies or
+        // un-approves the member ends the appointment instead.
+        const keepsAppointment = status === "approved" && existing?.coordinator === true;
+
         return [
           ...withoutEntry,
-          { projectId, userId, status, coordinator: existing?.coordinator },
+          {
+            projectId,
+            userId,
+            status,
+            coordinator: keepsAppointment,
+            statusBeforeCoordinator: keepsAppointment
+              ? existing?.statusBeforeCoordinator
+              : undefined,
+            addedForCoordinator: keepsAppointment ? existing?.addedForCoordinator : undefined,
+          },
         ];
       });
 
@@ -538,12 +601,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const membership = allProjectMemberships.find(
         (entry) => entry.projectId === projectId && entry.userId === userId
       );
-      // Stepping down from an appointment that came with the role takes the
-      // membership away again, so a restricted project's shifts go with it.
+      // Stepping down gives back the status the appointment overrode. If that is
+      // not an approval (a request that was waiting), the member no longer has
+      // access to a restricted project, and its shifts go with it. An
+      // appointment that created the membership loses it entirely.
+      const restoredStatus = membership?.statusBeforeCoordinator ?? membership?.status;
       const losesAccess =
         !coordinator &&
-        membership?.addedForCoordinator === true &&
-        projects.find((entry) => entry.id === projectId)?.access !== "open";
+        membership?.coordinator === true &&
+        projects.find((entry) => entry.id === projectId)?.access !== "open" &&
+        (membership?.addedForCoordinator === true || restoredStatus !== "approved");
 
       setAllProjectMemberships((current) => {
         const existing = current.find(
@@ -610,6 +677,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const setMemberRole = useCallback(
     (userId: string, role: OrganizationRole) => {
+      // A live code carries the role it was made with, so a role change makes
+      // every code issued under the old one stale.
+      void enrollmentGrantRepository.revokeForUser(userId).catch(() => undefined);
+
       setRosterMembers((current) => {
         if (current.some((member) => member.id === userId)) {
           return current.map((member) =>
@@ -629,6 +700,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const removeMember = useCallback(
     (userId: string) => {
+      // Somebody who left cannot come back with a code made before they left.
+      void enrollmentGrantRepository.revokeForUser(userId).catch(() => undefined);
+
       setRosterMembers((current) => current.filter((member) => member.id !== userId));
       setAllProjectMemberships((current) =>
         current.filter((entry) => entry.userId !== userId)
@@ -728,19 +802,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const updateOpportunity = useCallback(
     (opportunityId: number, input: OpportunityInput) => {
       const previous = opportunities.find((entry) => entry.id === opportunityId);
-      // A project shift cannot be cut below the people already in it, however
-      // the caller built the input; an organization-wide event has no spots.
-      const next =
-        input.projectId === null || !previous
-          ? input
-          : { ...input, spots: Math.max(input.spots, previous.signedUpIds.length) };
+      const next = input;
 
       setOpportunities((current) =>
         current.map((event) =>
           event.id === opportunityId
             ? // The event keeps its id and its sign-ups; only what the form asks
-              // about changes.
-              { ...event, ...next }
+              // about changes. A project shift cannot be cut below the people
+              // already in it, and the floor comes from the list this update
+              // actually writes: another sign-up may have landed in the same
+              // batch. An organization-wide event has no spots.
+              {
+                ...event,
+                ...next,
+                spots:
+                  next.projectId === null
+                    ? next.spots
+                    : Math.max(next.spots, event.signedUpIds.length),
+              }
             : event
         )
       );
@@ -789,9 +868,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [notices, viewerId]
   );
 
-  const dismissShiftNotices = useCallback(() => {
-    setNotices((current) => current.filter((notice) => notice.userId !== viewerId));
-  }, [viewerId]);
+  // Only what was on screen is dismissed: the card shows a few of a longer
+  // list, and the rest has to survive to be shown next.
+  const dismissShiftNotices = useCallback(
+    (noticeIds: string[]) => {
+      const dismissed = new Set(noticeIds);
+      setNotices((current) =>
+        current.filter(
+          (notice) => !(notice.userId === viewerId && dismissed.has(notice.id))
+        )
+      );
+    },
+    [viewerId]
+  );
 
   const myCalendarEvents = useMemo(
     () =>
@@ -820,10 +909,47 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const organizationTotalHours = useMemo(() => sumHours(entries), [entries]);
   const volunteerCount = members.length;
 
+  // The seven-day window moves while the dashboard is open: an entry that ages
+  // out has to leave the total without waiting for the next submission.
+  const [weekTick, setWeekTick] = useState(0);
+
+  useEffect(() => {
+    const now = Date.now();
+    const nextCutoff = entries
+      .map((entry) => Date.parse(entry.createdAt) + WEEK_MS)
+      .filter((cutoff) => cutoff > now)
+      .sort((a, b) => a - b)[0];
+
+    if (nextCutoff === undefined) {
+      return;
+    }
+
+    const timer = setTimeout(
+      () => setWeekTick((tick) => tick + 1),
+      // Long waits are capped so the timer stays inside the platform's range;
+      // it recomputes when it fires.
+      Math.min(nextCutoff - now, 24 * 60 * 60 * 1000)
+    );
+
+    return () => clearTimeout(timer);
+  }, [entries, weekTick]);
+
+  // Coming back to the app is another chance for an entry to have aged out.
+  useEffect(() => {
+    const subscription = DeviceAppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        setWeekTick((tick) => tick + 1);
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
+
   const hoursThisWeek = useMemo(() => {
     const since = Date.now() - WEEK_MS;
     return sumHours(entries.filter((entry) => Date.parse(entry.createdAt) >= since));
-  }, [entries]);
+    // weekTick stands for the clock moving, not for the data changing.
+  }, [entries, weekTick]);
 
   const hoursByProject = useMemo(
     () =>

@@ -84,7 +84,15 @@ export default function EntryScreen({ navigation }: Props) {
 
     if (confirm.kind === "enroll") {
       setBusy(true);
-      const message = await enroll(confirm.code, DEVICE_LABEL, confirm.host || undefined);
+
+      let message: string | null;
+
+      try {
+        message = await enroll(confirm.code, DEVICE_LABEL, confirm.host || undefined);
+      } catch {
+        // A failed write must not leave the button stuck on "Signing in".
+        message = "Could not finish signing in. Try again.";
+      }
 
       if (message) {
         setBusy(false);

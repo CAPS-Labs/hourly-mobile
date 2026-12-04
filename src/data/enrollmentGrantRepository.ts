@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Crypto from "expo-crypto";
 
 import { normalizeCode } from "../domain/codes";
 import type { OrganizationRole } from "../types/models";
@@ -32,11 +33,30 @@ const STORAGE_KEY = "hourly.enrollmentGrants.v1";
 /** No I, L, O or U: the entry screen reads those as 1, 1, 0 and V. */
 const ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
 
-function randomCode() {
+/**
+ * A code that signs an account in is a credential, so it comes from the
+ * platform's cryptographic generator, not Math.random. Bytes at or above the
+ * last whole multiple of the alphabet are dropped rather than folded, so every
+ * character is equally likely.
+ */
+async function randomCode(): Promise<string> {
+  const limit = Math.floor(256 / ALPHABET.length) * ALPHABET.length;
   let code = "";
 
-  for (let index = 0; index < 12; index += 1) {
-    code += ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
+  while (code.length < 12) {
+    const bytes = await Crypto.getRandomBytesAsync(32);
+
+    for (const byte of bytes) {
+      if (byte >= limit) {
+        continue;
+      }
+
+      code += ALPHABET[byte % ALPHABET.length];
+
+      if (code.length === 12) {
+        break;
+      }
+    }
   }
 
   return code;
@@ -114,10 +134,10 @@ export const enrollmentGrantRepository = {
     enqueue(async () => {
       const live = await read();
       const taken = new Set(live.map((grant) => grant.code));
-      let code = randomCode();
+      let code = await randomCode();
 
       while (taken.has(code)) {
-        code = randomCode();
+        code = await randomCode();
       }
 
       const grant: EnrollmentGrant = {
@@ -153,5 +173,20 @@ export const enrollmentGrantRepository = {
       await write(live.filter((grant) => grant !== match));
 
       return match;
+    }),
+
+  /**
+   * Drops every live code for one member. A code carries the role it was made
+   * with, so a demotion, promotion or removal has to take the old codes with it
+   * rather than let one sign that account back in as it used to be.
+   */
+  revokeForUser: (userId: string): Promise<void> =>
+    enqueue(async () => {
+      const live = await read();
+      const remaining = live.filter((grant) => grant.userId !== userId);
+
+      if (remaining.length !== live.length) {
+        await write(remaining);
+      }
     }),
 };

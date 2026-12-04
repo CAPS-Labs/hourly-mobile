@@ -11,6 +11,7 @@ import {
   dateKeyOf,
   dayHeading,
   dayOfMonthLabel,
+  isSameMonth,
   startOfMonth,
   weekdayShortLabel,
 } from "../domain/dates";
@@ -58,9 +59,10 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
 
   const changeMonth = (next: Date) => {
     setMonth(next);
-    // Selecting the first of the new month keeps the agenda honest about which
-    // day it is describing instead of silently showing another month's day.
-    setSelectedKey(dateKeyOf(next));
+    // In the current month, select today: the "Today" pill promises today's
+    // date, not the 1st. Elsewhere the 1st keeps the agenda on a visible day.
+    const today = new Date();
+    setSelectedKey(dateKeyOf(isSameMonth(next, today) ? today : next));
   };
 
   const renderRow = (event: Opportunity) => {

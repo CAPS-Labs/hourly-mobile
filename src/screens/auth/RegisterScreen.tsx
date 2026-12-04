@@ -24,26 +24,36 @@ export default function RegisterScreen({ navigation, route }: Props) {
   const [lastName, setLastName] = useState("");
   const [deviceLabel, setDeviceLabel] = useState(DEVICE_LABEL);
   const [error, setError] = useState<string | null>(null);
+  // Creating the account writes the new member's id, so a second tap must not
+  // land while the first is still being saved.
+  const [busy, setBusy] = useState(false);
 
   const trimmedFirst = firstName.trim();
   const trimmedLast = lastName.trim();
   const canSubmit = trimmedFirst.length > 0 && trimmedLast.length > 0;
 
-  const submit = () => {
-    if (!canSubmit) {
+  const submit = async () => {
+    if (!canSubmit || busy) {
       return;
     }
 
     setError(null);
+    setBusy(true);
 
-    const message = beginRegistration({
-      firstName: trimmedFirst,
-      lastName: trimmedLast,
-      deviceLabel: deviceLabel.trim() || DEVICE_LABEL,
-    });
+    try {
+      const message = await beginRegistration({
+        firstName: trimmedFirst,
+        lastName: trimmedLast,
+        deviceLabel: deviceLabel.trim() || DEVICE_LABEL,
+      });
 
-    if (message) {
-      setError(message);
+      if (message) {
+        setError(message);
+      }
+    } catch {
+      setError("Your account could not be created. Try again.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -118,18 +128,18 @@ export default function RegisterScreen({ navigation, route }: Props) {
         />
 
         <Pressable
-          disabled={!canSubmit}
+          disabled={!canSubmit || busy}
           onPress={submit}
           accessibilityRole="button"
           accessibilityLabel="Create account"
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
-            !canSubmit && styles.ButtonDisabled,
+            (!canSubmit || busy) && styles.ButtonDisabled,
             pressed && { opacity: 0.85 },
           ]}
         >
-          <Text style={styles.ButtonText}>Create account</Text>
+          <Text style={styles.ButtonText}>{busy ? "Creating account…" : "Create account"}</Text>
         </Pressable>
 
         {!canSubmit && (

@@ -12,8 +12,10 @@ import { loggedAtLabel } from "../domain/dates";
  */
 export default function ShiftNotices() {
   const { shiftNotices, dismissShiftNotices } = useAppState();
+  // The card shows the newest few; dismissing it must not throw away the rest.
+  const shown = shiftNotices.slice(0, 4);
 
-  if (shiftNotices.length === 0) {
+  if (shown.length === 0) {
     return null;
   }
 
@@ -23,7 +25,7 @@ export default function ShiftNotices() {
         <Text style={styles.Title}>Shift updates</Text>
 
         <Pressable
-          onPress={dismissShiftNotices}
+          onPress={() => dismissShiftNotices(shown.map((notice) => notice.id))}
           accessibilityRole="button"
           accessibilityLabel="Dismiss shift updates"
           hitSlop={10}
@@ -33,7 +35,7 @@ export default function ShiftNotices() {
         </Pressable>
       </View>
 
-      {shiftNotices.slice(0, 4).map((notice) => (
+      {shown.map((notice) => (
         <View key={notice.id} style={styles.Row}>
           <View style={styles.Dot} />
 

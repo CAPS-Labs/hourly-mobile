@@ -98,7 +98,7 @@ type AuthState = {
     displayName: string;
     role: OrganizationRole;
   }) => Promise<EnrollmentGrant>;
-  beginRegistration: (input: RegistrationInput) => string | null;
+  beginRegistration: (input: RegistrationInput) => Promise<string | null>;
   pollPending: () => PollResult;
   abandonPending: () => void;
   dismissActivation: () => void;
@@ -162,6 +162,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (stored) {
           setHost(stored.host);
           setSession(stored.session);
+
+          // A registration waiting on an administrator resumes where it was,
+          // so closing the app does not mean registering again.
+          if (stored.pending && stored.pending.expiresAt > Date.now()) {
+            pendingRef.current = stored.pending;
+            pollsRef.current = 0;
+            setPending(stored.pending);
+          }
         }
 
         setRestoring(false);
@@ -180,8 +188,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    void sessionRepository.save({ host, session }).catch(() => undefined);
-  }, [host, restoring, session]);
+    void sessionRepository.save({ host, session, pending }).catch(() => undefined);
+  }, [host, pending, restoring, session]);
 
   const setPendingWait = useCallback((next: PendingWait | null) => {
     pendingRef.current = next;
@@ -216,6 +224,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (payload) {
         if (payload.kind === "join") {
+          // A scanned join code is the room ticket, not merely anything with a
+          // join prefix: otherwise a made-up QR starts registration the typed
+          // path would have refused.
+          if (normalizeCode(payload.code) !== normalizeCode(MOCK_JOIN_TICKET.code)) {
+            return {
+              kind: "invalid",
+              message: "That code isn't a room ticket. Check it with your administrator.",
+            };
+          }
+
           return { kind: "join", ticket: ticketAt(payload.host ?? connectedHost), host: payload.host };
         }
 
@@ -303,7 +321,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const beginRegistration = useCallback(
-    ({ firstName, lastName, deviceLabel }: RegistrationInput) => {
+    async ({ firstName, lastName, deviceLabel }: RegistrationInput) => {
       const displayName = `${firstName.trim()} ${lastName.trim()}`;
 
       if (takenNames.current.has(nameKey(displayName))) {
@@ -315,7 +333,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         host: host ?? "",
         // The server would mint this; here the app does, so every account has a
         // stable id from the moment it exists.
-        userId: newMemberId(),
+        userId: await newMemberId(),
         displayName,
         // A join ticket only ever makes a regular member; an administrator has
         // to grant a role on the server afterwards.
@@ -333,6 +351,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const current = pendingRef.current;
 
     if (!current) {
+      return "closed";
+    }
+
+    // The request has a lifetime even while the phone was asleep: a relaunch
+    // after it has run out closes it instead of approving it.
+    if (Date.now() >= current.expiresAt) {
+      pendingRef.current = null;
+      pollsRef.current = 0;
+      setPending(null);
       return "closed";
     }
 

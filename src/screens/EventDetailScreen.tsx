@@ -6,7 +6,7 @@ import SignUpConflictModal from "../components/SignUpConflictModal";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
-import { canManageProject, canSignUpInProject, isAdmin } from "../domain/access";
+import { canManageProject, canSignUpInProject, isAdmin, memberProjects } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
 import {
   attendeeNames,
@@ -100,6 +100,12 @@ function EventDetailBody({
   const filled = filledSpots(event, viewerId, signedUp);
   const left = spotsLeft(event, viewerId, signedUp);
   const names = attendeeNames(event, members, viewerId, signedUp);
+  // The hours form can only submit a project this member actually serves in, so
+  // an admin who is not in a restricted project is not offered a prefilled dead
+  // end that cannot be submitted.
+  const canLogHours =
+    !project ||
+    memberProjects(projects, projectMemberships).some((entry) => entry.id === project.id);
 
   // Joining is one tap unless another shift is in the way, in which case the
   // member is asked once and then gets what they chose.
@@ -199,7 +205,7 @@ function EventDetailBody({
           )
         )}
 
-        {ended && (!project || canSignUp) && (
+        {ended && canLogHours && (
           <Pressable
             onPress={() => setSubmitVisible(true)}
             accessibilityRole="button"
