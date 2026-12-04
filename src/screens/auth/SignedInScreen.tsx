@@ -6,11 +6,10 @@ import { authStyles as styles } from "./authStyles";
 
 /**
  * Shown once, right after an enrollment code redeems: the first screen names
- * the account the phone became, with a way out if it is not the person holding
- * it (C2.2).
+ * the account the phone became before the tabs open.
  */
 export default function SignedInScreen() {
-  const { session, dismissActivation, signOut } = useAuth();
+  const { session, dismissActivation } = useAuth();
 
   if (!session) {
     return null;
@@ -27,10 +26,6 @@ export default function SignedInScreen() {
         <Text style={styles.BigName}>{session.displayName}</Text>
         <Text style={styles.Subtitle}>at {session.host}</Text>
 
-        <Text style={styles.HintText}>
-          If this isn't you, sign out and ask an administrator of this organization for a code.
-        </Text>
-
         <Pressable
           onPress={dismissActivation}
           accessibilityRole="button"
@@ -43,19 +38,6 @@ export default function SignedInScreen() {
           ]}
         >
           <Text style={styles.ButtonText}>Continue</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={signOut}
-          accessibilityRole="button"
-          accessibilityLabel="Sign out"
-          style={({ pressed }) => [
-            styles.Button,
-            styles.GhostButton,
-            pressed && { opacity: 0.8 },
-          ]}
-        >
-          <Text style={styles.GhostButtonText}>Sign out</Text>
         </Pressable>
       </ScrollView>
     </View>
