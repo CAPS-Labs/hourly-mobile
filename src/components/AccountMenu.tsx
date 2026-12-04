@@ -20,12 +20,22 @@ function initialsFor(name: string) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+type AccountMenuProps = {
+  /**
+   * Home renders the avatar in its own scrolling header: a fixed control would
+   * sit over the calendar's last column and swallow taps meant for a day.
+   */
+  inline?: boolean;
+  /** Used by the tab shell while the Home tab, which draws its own, is focused. */
+  hidden?: boolean;
+};
+
 /**
  * The account control for the signed-in shell: initials in the corner of every
  * tab, opening the session details and the way out. Without it the tabs have
  * no route back to the connect and sign-in screens.
  */
-export default function AccountMenu() {
+export default function AccountMenu({ inline = false, hidden = false }: AccountMenuProps) {
   const { session, signOut } = useAuth();
   const { viewerRole, viewerId, setMemberRole } = useAppState();
   const [open, setOpen] = useState(false);
@@ -40,7 +50,7 @@ export default function AccountMenu() {
     setDevTools(false);
   };
 
-  if (!session) {
+  if (!session || hidden) {
     return null;
   }
 
@@ -55,7 +65,11 @@ export default function AccountMenu() {
         accessibilityRole="button"
         accessibilityLabel={`Account for ${session.displayName}`}
         hitSlop={8}
-        style={({ pressed }) => [styles.Avatar, pressed && { opacity: 0.8 }]}
+        style={({ pressed }) => [
+          styles.Avatar,
+          inline && styles.AvatarInline,
+          pressed && { opacity: 0.8 },
+        ]}
       >
         <Text style={styles.AvatarText}>{initialsFor(session.displayName)}</Text>
       </Pressable>
@@ -158,6 +172,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     zIndex: 10,
+  },
+  /** In flow, so the page scrolls the avatar away instead of under it. */
+  AvatarInline: {
+    position: "relative",
+    top: 0,
+    right: 0,
   },
   AvatarText: {
     color: Colors.text,

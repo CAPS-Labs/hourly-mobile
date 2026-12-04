@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { NavigatorScreenParams } from "@react-navigation/native";
@@ -32,6 +32,10 @@ const Tab = createBottomTabNavigator<AppTabsParamList>();
 export default function AppTabs() {
   const { viewerRole } = useAppState();
   const admin = isAdmin(viewerRole);
+  // Home carries its own account control in its header, because a fixed avatar
+  // would cover the calendar's last column. The shell keeps the floating one
+  // for the other tabs.
+  const [focusedTab, setFocusedTab] = useState<string | null>(null);
 
   return (
     <View style={{ flex: 1 }}>
@@ -59,16 +63,25 @@ export default function AppTabs() {
         <Tab.Screen
           name="MyService"
           options={{ tabBarLabel: admin ? "Roster" : "My Service" }}
+          listeners={{ focus: () => setFocusedTab("MyService") }}
         >
           {() => (admin ? <RosterStack /> : <MyServiceScreen />)}
         </Tab.Screen>
 
-        <Tab.Screen name="Home" component={HomeStack} />
+        <Tab.Screen
+          name="Home"
+          component={HomeStack}
+          listeners={{ focus: () => setFocusedTab("Home") }}
+        />
 
-        <Tab.Screen name="Projects" component={ProjectsStack} />
+        <Tab.Screen
+          name="Projects"
+          component={ProjectsStack}
+          listeners={{ focus: () => setFocusedTab("Projects") }}
+        />
       </Tab.Navigator>
 
-      <AccountMenu />
+      <AccountMenu hidden={focusedTab === "Home"} />
     </View>
   );
 }

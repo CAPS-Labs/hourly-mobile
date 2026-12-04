@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
+import AccountMenu from "../components/AccountMenu";
 import HomeCalendar from "../components/HomeCalendar";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
@@ -25,6 +26,24 @@ export default function HomeScreen() {
   return isAdmin(viewerRole) ? <AdminDashboard /> : <MemberHome />;
 }
 
+/**
+ * The name, slogan and account control. The avatar is in the flow rather than
+ * fixed over the page: a floating one would sit on the calendar's last column
+ * while scrolling and take the taps meant for those days.
+ */
+function HomeHeader({ name, slogan }: { name: string; slogan: string }) {
+  return (
+    <View style={styles.HeaderRow}>
+      <View style={styles.HeaderText}>
+        <Text style={styles.OrganizationName}>{name}</Text>
+        <Text style={styles.OrganizationSlogan}>{slogan}</Text>
+      </View>
+
+      <AccountMenu inline />
+    </View>
+  );
+}
+
 function MemberHome() {
   const { organization, organizationTotalHours, personalHours, myCalendarEvents } =
     useAppState();
@@ -37,8 +56,7 @@ function MemberHome() {
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.OrganizationName}>{organization.name}</Text>
-        <Text style={styles.OrganizationSlogan}>{organization.slogan}</Text>
+        <HomeHeader name={organization.name} slogan={organization.slogan} />
 
         <View style={styles.StatsRow}>
           <View style={styles.StatTile}>
@@ -103,8 +121,7 @@ function AdminDashboard() {
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.OrganizationName}>{organization.name}</Text>
-        <Text style={styles.OrganizationSlogan}>{organization.slogan}</Text>
+        <HomeHeader name={organization.name} slogan={organization.slogan} />
 
         <View style={styles.TripleRow}>
           <View style={styles.StatTile}>
@@ -209,8 +226,16 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
+    paddingTop: 76,
     paddingBottom: 40,
+  },
+  HeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  HeaderText: {
+    flex: 1,
   },
   OrganizationName: {
     color: Colors.text,
