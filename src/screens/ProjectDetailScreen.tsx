@@ -197,6 +197,21 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                   <Text style={styles.OpportunityAttendees}>
                     {names.length > 0 ? `Signed up · ${names.join(", ")}` : "No one signed up yet"}
                   </Text>
+
+                  {/* Whoever runs the project edits a shift where it is listed. */}
+                  {canManage && (
+                    <Pressable
+                      onPress={() =>
+                        navigation.navigate("OpportunityEditor", { eventId: opportunity.id })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit ${opportunity.title}`}
+                      hitSlop={8}
+                      style={({ pressed }) => [styles.EditLink, pressed && { opacity: 0.7 }]}
+                    >
+                      <Text style={styles.EditLinkText}>Edit</Text>
+                    </Pressable>
+                  )}
                 </View>
 
                 {!canSignUp ? (
@@ -418,6 +433,15 @@ const styles = StyleSheet.create({
   },
   YouAreIn: {
     color: "#8FD08A",
+    fontWeight: "600",
+  },
+  EditLink: {
+    alignSelf: "flex-start",
+    marginTop: 10,
+  },
+  EditLinkText: {
+    color: "#4A90E2",
+    fontSize: 12,
     fontWeight: "600",
   },
   SignUpButton: {
