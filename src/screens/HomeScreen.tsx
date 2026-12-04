@@ -6,6 +6,7 @@ import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import HomeCalendar from "../components/HomeCalendar";
 import ShiftNotices from "../components/ShiftNotices";
 import SubmitHoursModal from "../components/SubmitHoursModal";
+import AccountMenu from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
@@ -26,7 +27,11 @@ export default function HomeScreen() {
   return isAdmin(viewerRole) ? <AdminDashboard /> : <MemberHome />;
 }
 
-/** The organization's name and slogan at the top of the home tab. */
+/**
+ * The name, slogan and account control. The avatar is in the flow rather than
+ * fixed over the page: a floating one would sit on the calendar's last column
+ * while scrolling and take the taps meant for those days.
+ */
 function HomeHeader({ name, slogan }: { name: string; slogan: string }) {
   return (
     <View style={styles.HeaderRow}>
@@ -34,6 +39,8 @@ function HomeHeader({ name, slogan }: { name: string; slogan: string }) {
         <Text style={styles.OrganizationName}>{name}</Text>
         <Text style={styles.OrganizationSlogan}>{slogan}</Text>
       </View>
+
+      <AccountMenu inline />
     </View>
   );
 }

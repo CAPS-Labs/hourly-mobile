@@ -235,7 +235,8 @@ export default function EntryScreen({ navigation }: Props) {
             </Pressable>
 
             <Text style={styles.HintText}>
-              Your code signs this phone in. A code is issued for one phone.
+              Your code signs this phone in. A code is issued for one phone, so after signing
+              out, ask an administrator of this organization for a new one.
             </Text>
           </>
         )}
