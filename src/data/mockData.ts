@@ -49,62 +49,112 @@ export const PROJECTS: Project[] = [
   },
 ];
 
+/**
+ * A moment on a day counted from right now, so the calendar always has a live
+ * week around it instead of the fixed dates it was first written with.
+ */
+const onDay = (daysFromNow: number, hour: number, minute = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() + daysFromNow);
+  date.setHours(hour, minute, 0, 0);
+  return date.toISOString();
+};
+
+/**
+ * Everything on the calendar. Shifts belong to a project and are signed up for;
+ * the organization-wide event (`projectId: null`) is posted for everyone and
+ * has no spots. `signUpCount` counts the other members, not the viewer.
+ */
 export const OPPORTUNITIES: Opportunity[] = [
   {
     id: 1,
     projectId: 2,
     title: "Concession Stand",
-    when: "Fri, Oct 30 · 5:00 – 9:00 PM",
+    startsAt: onDay(2, 17),
+    endsAt: onDay(2, 21),
     where: "Home Stadium · Concession A",
     spots: 4,
+    signUpCount: 2,
   },
   {
     id: 2,
     projectId: 1,
     title: "Coffee Bar",
-    when: "Sat, Oct 31 · 7:00 – 10:00 AM",
+    startsAt: onDay(3, 7),
+    endsAt: onDay(3, 10),
     where: "Community Center Lobby",
     spots: 2,
+    signUpCount: 1,
   },
   {
     id: 3,
     projectId: 4,
     title: "Park Cleanup",
-    when: "Sun, Nov 1 · 9:00 AM – 12:00 PM",
+    startsAt: onDay(4, 9),
+    endsAt: onDay(4, 12),
     where: "Riverside Park · North Entrance",
     spots: 8,
+    signUpCount: 5,
   },
   {
     id: 4,
     projectId: 3,
     title: "Event Setup & Teardown",
-    when: "Wed, Nov 4 · 3:30 – 7:30 PM",
+    startsAt: onDay(6, 15, 30),
+    endsAt: onDay(6, 19, 30),
     where: "Gymnasium",
     spots: 3,
+    signUpCount: 0,
   },
   {
     id: 5,
     projectId: 5,
     title: "Yearbook Photos",
-    when: "Thu, Nov 5 · 4:00 – 6:00 PM",
+    startsAt: onDay(7, 16),
+    endsAt: onDay(7, 18),
     where: "Media Room",
     spots: 1,
+    signUpCount: 0,
   },
   {
     id: 6,
     projectId: 1,
     title: "Coffee Bar · Weekend Shift",
-    when: "Sat, Nov 7 · 7:00 – 10:00 AM",
+    startsAt: onDay(9, 7),
+    endsAt: onDay(9, 10),
     where: "Community Center Lobby",
     spots: 3,
+    signUpCount: 2,
   },
   {
     id: 7,
     projectId: 3,
     title: "Basketball Game Staffing",
-    when: "Tue, Nov 10 · 5:30 – 8:30 PM",
+    startsAt: onDay(12, 17, 30),
+    endsAt: onDay(12, 20, 30),
     where: "Main Gym · East Doors",
     spots: 5,
+    signUpCount: 3,
+  },
+  {
+    id: 8,
+    projectId: null,
+    title: "Fall Volunteer Meeting",
+    startsAt: onDay(5, 18),
+    endsAt: onDay(5, 19, 30),
+    where: "Community Center · Main Hall",
+    spots: 0,
+    signUpCount: 0,
+  },
+  {
+    id: 9,
+    projectId: 1,
+    title: "Coffee Bar · Season Opener",
+    startsAt: onDay(-3, 10),
+    endsAt: onDay(-3, 13),
+    where: "Community Center Lobby",
+    spots: 6,
+    signUpCount: 4,
   },
 ];
 

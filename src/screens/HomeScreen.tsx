@@ -3,12 +3,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
+import HomeCalendar from "../components/HomeCalendar";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AppTabsParamList } from "../navigation/AppTabs";
+import type { HomeStackParamList } from "../navigation/HomeStack";
 import type { HourEntry } from "../types/models";
 
 /**
@@ -23,7 +26,8 @@ export default function HomeScreen() {
 }
 
 function MemberHome() {
-  const { organization, organizationTotalHours, personalHours } = useAppState();
+  const { organization, organizationTotalHours, personalHours, myCalendarEvents } =
+    useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
 
   return (
@@ -54,6 +58,8 @@ function MemberHome() {
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
         </Pressable>
+
+        <HomeCalendar events={myCalendarEvents} scope="member" />
       </ScrollView>
 
       <SubmitHoursModal visible={submitVisible} onClose={() => setSubmitVisible(false)} />
@@ -71,9 +77,14 @@ function AdminDashboard() {
     recentHours,
     members,
     projects,
+    opportunities,
     pendingRequestCount,
   } = useAppState();
-  const navigation = useNavigation<BottomTabNavigationProp<AppTabsParamList>>();
+  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
+  // The Home stack owns its own editor screen, so posting returns to the
+  // calendar instead of dropping the admin off in the Projects tab.
+  const postEvent = () => navigation.navigate("OpportunityEditor", {});
 
   const memberName = (userId: string) =>
     members.find((member) => member.id === userId)?.name ?? "A volunteer";
@@ -126,7 +137,7 @@ function AdminDashboard() {
 
           {pendingRequestCount > 0 && (
             <Pressable
-              onPress={() => navigation.navigate("Projects", { screen: "Requests" })}
+              onPress={() => tabs?.navigate("Projects", { screen: "Requests" })}
               accessibilityRole="button"
               accessibilityLabel="Review requests"
               style={({ pressed }) => [styles.AttentionButton, pressed && { opacity: 0.8 }]}
@@ -135,6 +146,8 @@ function AdminDashboard() {
             </Pressable>
           )}
         </View>
+
+        <HomeCalendar events={opportunities} scope="admin" onCreateEvent={postEvent} />
 
         <Text style={styles.SectionTitle}>Where hours happen</Text>
 

@@ -56,13 +56,29 @@ export type Member = {
   role: OrganizationRole;
 };
 
+/**
+ * Something on the calendar. With a `projectId` it is a shift inside that
+ * project, and members of the project can sign up for it; with `null` it is an
+ * organization-wide event every member sees, with nothing to sign up for.
+ *
+ * `startsAt`/`endsAt` are the only source of truth for when it happens: the
+ * labels people read ("Sat, Nov 14 · 7:00 – 10:00 AM") are derived from them in
+ * domain/dates so the calendar and the project list can never disagree.
+ */
 export type Opportunity = {
   id: number;
-  projectId: number;
+  /** The project the shift belongs to, or null for an organization-wide event. */
+  projectId: number | null;
   title: string;
-  when: string;
+  /** ISO timestamp. */
+  startsAt: string;
+  /** ISO timestamp, after `startsAt`. */
+  endsAt: string;
   where: string;
+  /** How many people are needed. Zero for an informational organization event. */
   spots: number;
+  /** Other members already signed up; the viewer's own place is tracked apart. */
+  signUpCount: number;
 };
 
 export type HourEntry = {

@@ -6,8 +6,8 @@ import type { NavigatorScreenParams } from "@react-navigation/native";
 import AccountMenu from "../components/AccountMenu";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
-import HomeScreen from "../screens/HomeScreen";
 import MyServiceScreen from "../screens/MyServiceScreen";
+import HomeStack, { HomeStackParamList } from "./HomeStack";
 import ProjectsStack, { ProjectsStackParamList } from "./ProjectsStack";
 import RosterStack, { RosterStackParamList } from "./RosterStack";
 
@@ -17,7 +17,7 @@ import RosterStack, { RosterStackParamList } from "./RosterStack";
  */
 export type AppTabsParamList = {
   MyService: NavigatorScreenParams<RosterStackParamList> | undefined;
-  Home: undefined;
+  Home: NavigatorScreenParams<HomeStackParamList> | undefined;
   Projects: NavigatorScreenParams<ProjectsStackParamList> | undefined;
 };
 
@@ -63,7 +63,7 @@ export default function AppTabs() {
           {() => (admin ? <RosterStack /> : <MyServiceScreen />)}
         </Tab.Screen>
 
-        <Tab.Screen name="Home" component={HomeScreen} />
+        <Tab.Screen name="Home" component={HomeStack} />
 
         <Tab.Screen name="Projects" component={ProjectsStack} />
       </Tab.Navigator>

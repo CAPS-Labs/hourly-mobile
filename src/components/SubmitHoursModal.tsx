@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Colors } from "../constants/colors";
@@ -8,16 +8,25 @@ import { memberProjects } from "../domain/access";
 /** The selector row for work that never became a posted project. */
 const UNPOSTED_LABEL = "Unposted Project";
 
+/** What a caller such as a past event can fill in before the form opens. */
+type HourPrefill = {
+  hours?: number;
+  projectId?: number | null;
+  projectName?: string;
+  notes?: string;
+};
+
 type SubmitHoursModalProps = {
   visible: boolean;
   onClose: () => void;
+  initial?: HourPrefill;
 };
 
 /**
  * Full-screen form for logging hours against a service project. Resets its own
  * inputs on every dismissal so reopening always starts blank.
  */
-export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalProps) {
+export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHoursModalProps) {
   const { organization, projects, projectMemberships, submitHours } = useAppState();
 
   const [hoursInput, setHoursInput] = useState("");
@@ -28,6 +37,27 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [unpostedSelected, setUnpostedSelected] = useState(false);
   const [projectNameInput, setProjectNameInput] = useState("");
+
+  // Prefill only when the form opens, so it never overwrites what the person
+  // is typing afterwards. The key covers the case of a different event being
+  // opened without the modal ever closing.
+  const initialKey = initial ? JSON.stringify(initial) : "";
+
+  useEffect(() => {
+    if (!visible || !initial) {
+      return;
+    }
+
+    const unposted = initial.projectId == null;
+    setHoursInput(initial.hours != null ? String(initial.hours) : "");
+    setNotesInput(initial.notes ?? "");
+    setUnpostedSelected(unposted);
+    setSelectedProjectId(unposted ? null : initial.projectId ?? null);
+    setProjectNameInput(initial.projectName ?? "");
+    setPickerVisible(false);
+    setSubmitting(false);
+    setSubmitError(null);
+  }, [visible, initialKey]);
 
   // Only projects this member actually serves in can receive hours: open ones
   // plus the restricted ones they have been approved for.

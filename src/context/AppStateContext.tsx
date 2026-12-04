@@ -37,9 +37,11 @@ type ProjectInput = {
 };
 
 type OpportunityInput = {
-  projectId: number;
+  /** Null posts an organization-wide event instead of a project shift. */
+  projectId: number | null;
   title: string;
-  when: string;
+  startsAt: string;
+  endsAt: string;
   where: string;
   spots: number;
 };
@@ -65,7 +67,14 @@ type AppState = {
   /** Everyone with their hours, alphabetical by last name. */
   roster: RosterEntry[];
   projects: Project[];
+  /** Everything on the calendar, soonest first is the caller's job. */
   opportunities: Opportunity[];
+  /**
+   * The viewer's own calendar: the organization-wide events plus the shifts
+   * they signed up for. An admin sees the whole organization instead, so this
+   * is only for the member home.
+   */
+  myCalendarEvents: Opportunity[];
   opportunitiesInProject: (projectId: number) => Opportunity[];
   /** Admin or coordinator action: add an opportunity to a project. */
   createOpportunity: (input: OpportunityInput) => void;
@@ -148,7 +157,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
-  const [signedUpOpportunityIds, setSignedUpOpportunityIds] = useState<number[]>([]);
+  // Seeded with one shift ahead and one already served, so the member calendar
+  // has a sign-up to show and a past event that can prefill an hours entry.
+  // Both are open projects, so this holds for whoever signs in.
+  const [signedUpOpportunityIds, setSignedUpOpportunityIds] = useState<number[]>([6, 9]);
   const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
@@ -432,9 +444,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const createOpportunity = useCallback((input: OpportunityInput) => {
     setOpportunities((current) => {
       const nextId = current.reduce((max, opportunity) => Math.max(max, opportunity.id), 0) + 1;
-      return [...current, { id: nextId, ...input }];
+      return [...current, { id: nextId, ...input, signUpCount: 0 }];
     });
   }, []);
+
+  const myCalendarEvents = useMemo(
+    () =>
+      opportunities.filter(
+        (event) => event.projectId === null || signedUpOpportunityIds.includes(event.id)
+      ),
+    [opportunities, signedUpOpportunityIds]
+  );
 
   const opportunitiesInProject = useCallback(
     (projectId: number) => opportunities.filter((opportunity) => opportunity.projectId === projectId),
@@ -515,6 +535,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       roster,
       projects,
       opportunities,
+      myCalendarEvents,
       opportunitiesInProject,
       createOpportunity,
       signedUpOpportunityIds,
@@ -550,6 +571,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       roster,
       projects,
       opportunities,
+      myCalendarEvents,
       opportunitiesInProject,
       createOpportunity,
       signedUpOpportunityIds,

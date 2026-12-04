@@ -1,0 +1,254 @@
+import React, { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+
+import CalendarMonth, { CalendarMark } from "./CalendarMonth";
+import { Colors } from "../constants/colors";
+import { useAppState } from "../context/AppStateContext";
+import {
+  clockLabel,
+  dateKeyOf,
+  dayHeading,
+  startOfMonth,
+} from "../domain/dates";
+import { byStart, filledSpots } from "../domain/events";
+import type { HomeStackParamList } from "../navigation/HomeStack";
+import type { Opportunity } from "../types/models";
+
+type Props = {
+  /** What this calendar is allowed to show; the screens pick the source. */
+  events: Opportunity[];
+  /** An admin sees the organization's numbers on each row. */
+  scope: "member" | "admin";
+  /** Present for admins: opens the event form. */
+  onCreateEvent?: () => void;
+};
+
+/**
+ * The home calendar card: a month at a glance, then the selected day's events.
+ * A member's list is their own sign-ups plus organization-wide events; an
+ * admin's is every event in the organization.
+ */
+export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
+  const { projects, isSignedUp } = useAppState();
+  const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const [selectedKey, setSelectedKey] = useState(() => dateKeyOf(new Date()));
+
+  const ordered = useMemo(() => [...events].sort(byStart), [events]);
+
+  const marksByDay = useMemo(() => {
+    const marks: Record<string, CalendarMark[]> = {};
+
+    ordered.forEach((event) => {
+      const key = dateKeyOf(event.startsAt);
+      const mark: CalendarMark = event.projectId === null ? "org" : "signup";
+      marks[key] = [...(marks[key] ?? []), mark];
+    });
+
+    return marks;
+  }, [ordered]);
+
+  const dayEvents = ordered.filter((event) => dateKeyOf(event.startsAt) === selectedKey);
+  const upcoming = ordered
+    .filter((event) => Date.parse(event.endsAt) >= Date.now())
+    .slice(0, 3);
+
+  const changeMonth = (next: Date) => {
+    setMonth(next);
+    // Selecting the first of the new month keeps the agenda honest about which
+    // day it is describing instead of silently showing another month's day.
+    setSelectedKey(dateKeyOf(next));
+  };
+
+  const renderRow = (event: Opportunity) => {
+    const projectName =
+      event.projectId === null
+        ? null
+        : projects.find((project) => project.id === event.projectId)?.name;
+    const signedUp = isSignedUp(event.id);
+
+    return (
+      <Pressable
+        key={event.id}
+        onPress={() => navigation.navigate("EventDetail", { eventId: event.id })}
+        accessibilityRole="button"
+        accessibilityLabel={`${event.title}, ${clockLabel(event.startsAt)}`}
+        style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
+      >
+        <Text style={styles.RowTime}>{clockLabel(event.startsAt)}</Text>
+
+        <View style={styles.RowMain}>
+          <Text style={styles.RowTitle} numberOfLines={1}>
+            {event.title}
+          </Text>
+          <Text style={styles.RowMeta} numberOfLines={1}>
+            {projectName ?? "Organization-wide"}
+            {signedUp ? " · You're in" : ""}
+          </Text>
+        </View>
+
+        {scope === "admin" && event.spots > 0 && (
+          <Text style={styles.RowSpots}>
+            {filledSpots(event, signedUp)}/{event.spots}
+          </Text>
+        )}
+      </Pressable>
+    );
+  };
+
+  return (
+    <View style={styles.Card}>
+      <View style={styles.CardHeader}>
+        <Text style={styles.CardTitle}>Calendar</Text>
+
+        {onCreateEvent && (
+          <Pressable
+            onPress={onCreateEvent}
+            accessibilityRole="button"
+            accessibilityLabel="Post an event"
+            style={({ pressed }) => [styles.CreateButton, pressed && { opacity: 0.75 }]}
+          >
+            <Text style={styles.CreateText}>＋ Event</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <CalendarMonth
+        month={month}
+        selectedKey={selectedKey}
+        marksByDay={marksByDay}
+        onSelectDay={setSelectedKey}
+        onChangeMonth={changeMonth}
+      />
+
+      <View style={styles.Legend}>
+        <View style={[styles.Dot, styles.DotSignup]} />
+        <Text style={styles.LegendText}>
+          {scope === "admin" ? "Project shift" : "You're signed up"}
+        </Text>
+        <View style={[styles.Dot, styles.DotOrg]} />
+        <Text style={styles.LegendText}>Everyone</Text>
+      </View>
+
+      <Text style={styles.AgendaTitle}>{dayHeading(selectedKey)}</Text>
+
+      {dayEvents.length === 0 ? (
+        <Text style={styles.Empty}>Nothing scheduled this day.</Text>
+      ) : (
+        dayEvents.map(renderRow)
+      )}
+
+      {dayEvents.length === 0 && upcoming.length > 0 && (
+        <>
+          <Text style={styles.AgendaTitle}>Up next</Text>
+          {upcoming.map(renderRow)}
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  Card: {
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 16,
+    marginTop: 24,
+  },
+  CardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 8,
+  },
+  CardTitle: {
+    color: Colors.text,
+    fontSize: 18,
+    fontWeight: "600",
+  },
+  CreateButton: {
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  CreateText: {
+    color: Colors.text,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  Legend: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 12,
+  },
+  LegendText: {
+    color: Colors.secondaryText,
+    fontSize: 11,
+    marginRight: 10,
+  },
+  Dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  DotSignup: {
+    backgroundColor: "#8FD08A",
+  },
+  DotOrg: {
+    borderWidth: 1,
+    borderColor: Colors.secondaryText,
+  },
+  AgendaTitle: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+    marginTop: 18,
+    marginBottom: 8,
+  },
+  Empty: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  Row: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  RowTime: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    fontWeight: "600",
+    width: 66,
+  },
+  RowMain: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  RowTitle: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  RowMeta: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    marginTop: 3,
+  },
+  RowSpots: {
+    color: "#8FD08A",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+});

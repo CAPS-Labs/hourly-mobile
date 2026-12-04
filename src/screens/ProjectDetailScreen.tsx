@@ -10,6 +10,8 @@ import {
   canViewProject,
   statusInProject,
 } from "../domain/access";
+import { eventWhenLabel } from "../domain/dates";
+import { filledSpots } from "../domain/events";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectDetail">;
@@ -131,16 +133,20 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
         ) : (
           opportunities.map((opportunity) => {
             const signedUp = isSignedUp(opportunity.id);
-            const spotsLeft = opportunity.spots - (signedUp ? 1 : 0);
+            const remaining = Math.max(0, opportunity.spots - filledSpots(opportunity, signedUp));
 
             return (
               <View key={opportunity.id} style={styles.OpportunityCard}>
                 <View style={styles.OpportunityInfo}>
                   <Text style={styles.OpportunityTitle}>{opportunity.title}</Text>
-                  {!!opportunity.when && <Text style={styles.OpportunityMeta}>{opportunity.when}</Text>}
+                  <Text style={styles.OpportunityMeta}>
+                    {eventWhenLabel(opportunity.startsAt, opportunity.endsAt)}
+                  </Text>
                   {!!opportunity.where && <Text style={styles.OpportunityMeta}>{opportunity.where}</Text>}
                   <Text style={styles.OpportunitySpots}>
-                    {spotsLeft} {spotsLeft === 1 ? "spot" : "spots"} left
+                    {remaining === 0
+                      ? "Full"
+                      : `${remaining} ${remaining === 1 ? "spot" : "spots"} left`}
                   </Text>
                 </View>
 
