@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
@@ -30,7 +30,7 @@ const Tab = createBottomTabNavigator<AppTabsParamList>();
  * tab set follows the role.
  */
 export default function AppTabs() {
-  const { viewerRole, calendarFailed, retryCalendar } = useAppState();
+  const { viewerRole, calendarFailed, calendarReady, retryCalendar } = useAppState();
   const admin = isAdmin(viewerRole);
   // Home carries its own account control in its header, because a fixed avatar
   // would cover the calendar's last column. The shell keeps the floating one
@@ -39,27 +39,33 @@ export default function AppTabs() {
 
   return (
     <View style={{ flex: 1 }}>
-      {/* Without the phone's calendar nothing on it can be edited, so the tabs
-          wait behind this instead of accepting changes that would be lost. */}
-      {calendarFailed && (
+      {/* Without the account's calendar nothing on it can be edited, so the tabs
+          wait behind this rather than accept changes the load would drop. */}
+      {!calendarReady && (
         <View style={styles.Gate}>
-          <Text style={styles.GateTitle}>Calendar unavailable</Text>
-          <Text style={styles.GateText}>
-            This phone's calendar couldn't be read, so nothing on it can be changed until it
-            loads.
-          </Text>
-          <Pressable
-            onPress={retryCalendar}
-            accessibilityRole="button"
-            accessibilityLabel="Read the calendar again"
-            style={({ pressed }) => [styles.GateButton, pressed && { opacity: 0.85 }]}
-          >
-            <Text style={styles.GateButtonText}>Try again</Text>
-          </Pressable>
+          {calendarFailed ? (
+            <>
+              <Text style={styles.GateTitle}>Calendar unavailable</Text>
+              <Text style={styles.GateText}>
+                This phone's calendar couldn't be read, so nothing on it can be changed until it
+                loads.
+              </Text>
+              <Pressable
+                onPress={retryCalendar}
+                accessibilityRole="button"
+                accessibilityLabel="Read the calendar again"
+                style={({ pressed }) => [styles.GateButton, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.GateButtonText}>Try again</Text>
+              </Pressable>
+            </>
+          ) : (
+            <ActivityIndicator color={Colors.secondaryText} style={styles.GateSpinner} />
+          )}
         </View>
       )}
 
-      {!calendarFailed && (
+      {calendarReady && (
         <Tab.Navigator
           key={admin ? "admin" : "member"}
           screenOptions={{
@@ -103,7 +109,7 @@ export default function AppTabs() {
         </Tab.Navigator>
       )}
 
-      <AccountMenu hidden={focusedTab === "Home" && !calendarFailed} />
+      <AccountMenu hidden={focusedTab === "Home" && calendarReady} />
     </View>
   );
 }
@@ -121,6 +127,10 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "700",
     letterSpacing: -0.5,
+  },
+  GateSpinner: {
+    alignSelf: "flex-start",
+    marginTop: 24,
   },
   GateText: {
     color: Colors.secondaryText,

@@ -86,6 +86,11 @@ type AppState = {
    * is, so the shell says so instead of accepting edits that would vanish.
    */
   calendarFailed: boolean;
+  /**
+   * True once the active account's calendar has been read. Until then nothing
+   * can be edited, because the change would be lost with the load that follows.
+   */
+  calendarReady: boolean;
   /** Reads the calendar again, after a failed read. */
   retryCalendar: () => void;
   /**
@@ -1115,6 +1120,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     projects,
     opportunities,
     calendarFailed,
+    calendarReady: !calendarFailed && loadedFor === viewerKey,
     retryCalendar,
     myCalendarEvents,
     opportunitiesInProject,
