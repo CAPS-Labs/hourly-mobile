@@ -1,40 +1,93 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { memberProjects } from "../domain/access";
 
+/** The selector row for work that never became a posted project. */
+const UNPOSTED_LABEL = "Unposted Project";
+
+/** What a caller such as a past event can fill in before the form opens. */
+type HourPrefill = {
+  hours?: number;
+  projectId?: number | null;
+  projectName?: string;
+  notes?: string;
+};
+
 type SubmitHoursModalProps = {
   visible: boolean;
   onClose: () => void;
+  initial?: HourPrefill;
 };
 
 /**
  * Full-screen form for logging hours against a service project. Resets its own
  * inputs on every dismissal so reopening always starts blank.
  */
-export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalProps) {
+export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHoursModalProps) {
   const { organization, projects, projectMemberships, submitHours } = useAppState();
 
   const [hoursInput, setHoursInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [unpostedSelected, setUnpostedSelected] = useState(false);
+  const [projectNameInput, setProjectNameInput] = useState("");
+
+  // Prefill only when the form opens, so it never overwrites what the person
+  // is typing afterwards. The key covers the case of a different event being
+  // opened without the modal ever closing.
+  const initialKey = initial ? JSON.stringify(initial) : "";
+
+  useEffect(() => {
+    if (!visible || !initial) {
+      return;
+    }
+
+    const unposted = initial.projectId == null;
+    setHoursInput(initial.hours != null ? String(initial.hours) : "");
+    setNotesInput(initial.notes ?? "");
+    setUnpostedSelected(unposted);
+    setSelectedProjectId(unposted ? null : initial.projectId ?? null);
+    setProjectNameInput(initial.projectName ?? "");
+    setPickerVisible(false);
+    setSubmitting(false);
+    setSubmitError(null);
+  }, [visible, initialKey]);
 
   // Only projects this member actually serves in can receive hours: open ones
   // plus the restricted ones they have been approved for.
   const options = memberProjects(projects, projectMemberships);
-  const selectedProject = options.find((project) => project.id === selectedProjectId) ?? null;
+  const selectedProject = unpostedSelected
+    ? null
+    : options.find((project) => project.id === selectedProjectId) ?? null;
+  const selectorLabel = unpostedSelected ? UNPOSTED_LABEL : selectedProject?.name;
 
   const hours = Number(hoursInput);
-  const canSubmit = Number.isFinite(hours) && hours > 0 && selectedProject !== null;
+  const notes = notesInput.trim();
+  const typedProjectName = projectNameInput.trim();
+  // An unposted project has no record to point at, so the typed name and the
+  // notes are what identify the work afterwards.
+  const canSubmit =
+    Number.isFinite(hours) &&
+    hours > 0 &&
+    (unpostedSelected
+      ? typedProjectName.length > 0 && notes.length > 0
+      : selectedProject !== null);
 
   const reset = () => {
     setHoursInput("");
     setNotesInput("");
     setSelectedProjectId(null);
     setPickerVisible(false);
+    setSubmitting(false);
+    setSubmitError(null);
+    setUnpostedSelected(false);
+    setProjectNameInput("");
   };
 
   const close = () => {
@@ -42,12 +95,28 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
     onClose();
   };
 
-  const handleSubmit = () => {
-    if (!canSubmit || !selectedProject) {
+  const handleSubmit = async () => {
+    if (!canSubmit || submitting) {
       return;
     }
 
-    submitHours({ hours, projectId: selectedProject.id, notes: notesInput.trim() });
+    setSubmitting(true);
+    setSubmitError(null);
+
+    const message = await submitHours({
+      hours,
+      projectId: unpostedSelected ? null : selectedProject?.id ?? null,
+      projectName: unpostedSelected ? typedProjectName : "",
+      notes,
+    });
+
+    if (message) {
+      // Keep the form filled in so the person can retry what they typed.
+      setSubmitting(false);
+      setSubmitError(message);
+      return;
+    }
+
     close();
   };
 
@@ -79,31 +148,51 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
           onPress={() => setPickerVisible(true)}
           style={({ pressed }) => [styles.SelectInput, pressed && { opacity: 0.8 }]}
         >
-          <Text style={selectedProject ? styles.SelectValue : styles.SelectPlaceholder}>
-            {selectedProject ? selectedProject.name : "Choose a project"}
+          <Text style={selectorLabel ? styles.SelectValue : styles.SelectPlaceholder}>
+            {selectorLabel ?? "Choose a project"}
           </Text>
         </Pressable>
 
-        <Text style={styles.FieldLabel}>Notes</Text>
+        {unpostedSelected && (
+          <>
+            <Text style={styles.FieldLabel}>Project name</Text>
+            <TextInput
+              value={projectNameInput}
+              onChangeText={setProjectNameInput}
+              placeholder="e.g. Shelter bake sale"
+              placeholderTextColor="#777"
+              autoCapitalize="words"
+              autoCorrect={false}
+              accessibilityLabel="Project name"
+              style={styles.FieldInput}
+            />
+          </>
+        )}
+
+        <Text style={styles.FieldLabel}>{unpostedSelected ? "Notes (required)" : "Notes"}</Text>
         <TextInput
           value={notesInput}
           onChangeText={setNotesInput}
-          placeholder="Anything worth recording (optional)"
+          placeholder={
+            unpostedSelected ? "What the work was" : "Anything worth recording (optional)"
+          }
           placeholderTextColor="#777"
           style={[styles.FieldInput, styles.NotesInput]}
         />
 
+        {!!submitError && <Text style={styles.ErrorText}>{submitError}</Text>}
+
         <Pressable
-          disabled={!canSubmit}
+          disabled={!canSubmit || submitting}
           onPress={handleSubmit}
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
-            !canSubmit && styles.ButtonDisabled,
+            (!canSubmit || submitting) && styles.ButtonDisabled,
             pressed && { opacity: 0.8 },
           ]}
         >
-          <Text style={styles.ButtonText}>Submit Hours</Text>
+          <Text style={styles.ButtonText}>{submitting ? "Submitting…" : "Submit Hours"}</Text>
         </Pressable>
 
         <Pressable
@@ -139,6 +228,7 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
                     key={project.id}
                     onPress={() => {
                       setSelectedProjectId(project.id);
+                      setUnpostedSelected(false);
                       setPickerVisible(false);
                     }}
                     style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
@@ -155,6 +245,21 @@ export default function SubmitHoursModal({ visible, onClose }: SubmitHoursModalP
                 ))}
               </ScrollView>
             )}
+
+            <Pressable
+              onPress={() => {
+                setUnpostedSelected(true);
+                setSelectedProjectId(null);
+                setPickerVisible(false);
+              }}
+              style={({ pressed }) => (pressed ? { opacity: 0.7 } : undefined)}
+            >
+              <Text
+                style={[styles.PickerOption, unpostedSelected && styles.PickerOptionSelected]}
+              >
+                {UNPOSTED_LABEL}
+              </Text>
+            </Pressable>
 
             <Pressable
               onPress={() => setPickerVisible(false)}
@@ -213,6 +318,12 @@ const styles = StyleSheet.create({
   },
   NotesInput: {
     marginBottom: 26,
+  },
+  ErrorText: {
+    color: "#F0B4B4",
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 16,
   },
   SelectInput: {
     backgroundColor: Colors.card,

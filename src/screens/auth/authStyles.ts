@@ -1,0 +1,228 @@
+import { StyleSheet } from "react-native";
+
+import { Colors } from "../../constants/colors";
+
+/** Shared styling for the signed-out screens, matching the app's dark theme. */
+export const authStyles = StyleSheet.create({
+  Screen: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  Content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: 64,
+    paddingBottom: 48,
+  },
+  TopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 26,
+  },
+  BackRow: {
+    alignSelf: "flex-start",
+    marginBottom: 18,
+  },
+  BackText: {
+    color: Colors.secondaryText,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  HostText: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+  },
+  LinkText: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  Title: {
+    color: Colors.text,
+    fontSize: 28,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  Subtitle: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 8,
+    marginBottom: 22,
+  },
+  FieldLabel: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginBottom: 8,
+  },
+  FieldInput: {
+    backgroundColor: Colors.card,
+    color: Colors.text,
+    fontSize: 15,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
+    marginBottom: 20,
+  },
+  Button: {
+    paddingVertical: 16,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ButtonPrimary: {
+    backgroundColor: Colors.primary,
+    shadowColor: "#000",
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 3,
+  },
+  ButtonDisabled: {
+    opacity: 0.4,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  ButtonText: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+  },
+  GhostButton: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+  },
+  GhostButtonText: {
+    color: Colors.secondaryText,
+    fontSize: 16,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+  },
+  ErrorBox: {
+    backgroundColor: "rgba(214, 92, 92, 0.14)",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(214, 92, 92, 0.35)",
+    padding: 14,
+    marginBottom: 18,
+  },
+  ErrorText: {
+    color: "#F0B4B4",
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  NoticeCard: {
+    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    padding: 16,
+    marginBottom: 20,
+  },
+  NoticeTitle: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  NoticeBody: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  TicketCard: {
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    padding: 18,
+    marginBottom: 20,
+  },
+  TicketName: {
+    color: Colors.text,
+    fontSize: 20,
+    fontWeight: "700",
+  },
+  TicketMeta: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    marginTop: 6,
+  },
+  HintText: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 14,
+  },
+  StatusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 20,
+  },
+  StatusDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#4A90E2",
+    marginRight: 8,
+  },
+  StatusText: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  BigName: {
+    color: Colors.text,
+    fontSize: 24,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    marginTop: 6,
+  },
+  FieldHint: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: -12,
+    marginBottom: 20,
+  },
+  NoticeButton: {
+    marginTop: 16,
+  },
+  ScanButton: {
+    backgroundColor: Colors.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
+    paddingVertical: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ScanButtonText: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  DividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: 22,
+  },
+  DividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+  },
+  DividerText: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    marginHorizontal: 12,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+  },
+});

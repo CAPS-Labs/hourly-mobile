@@ -4,27 +4,33 @@
     "slug": "hourly-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/Hourly-App-Icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/Hourly-App-Icon.png",
         "backgroundColor": "#ffffff"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/Hourly-App-Icon.png"
     },
     "plugins": [
       "expo-status-bar",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Hourly uses the camera only to read an enrollment or join code."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
+          "image": "./assets/Hourly-Logo-Banner.png",
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }

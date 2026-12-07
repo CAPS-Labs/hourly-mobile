@@ -3,8 +3,9 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
-import { accessLabel, isAdmin } from "../domain/access";
+import { accessLabel, canManageProject } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectMembers">;
@@ -15,7 +16,14 @@ type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectMembers">;
  * of waiting on a Save button that the form's text fields need.
  */
 export default function ProjectMembersScreen({ navigation, route }: Props) {
-  const { projects, viewerRole, members, membershipsFor, setProjectMembership } = useAppState();
+  const {
+    projects,
+    viewerRole,
+    members,
+    membershipsFor,
+    setProjectMembership,
+    projectMemberships,
+  } = useAppState();
 
   const project = projects.find((entry) => entry.id === route.params.projectId);
 
@@ -31,35 +39,30 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
     </Pressable>
   );
 
-  if (!isAdmin(viewerRole)) {
+  if (!canManageProject(route.params.projectId, projectMemberships, viewerRole)) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Admins only</Text>
-          <Text style={styles.Subtitle}>
-            Only organization admins can manage who is in a project.
-          </Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Admins only"
+        message="Only organization admins, or this project's coordinator, can manage who is in a project."
+        back={back}
+      />
     );
   }
 
   if (!project) {
     return (
-      <View style={styles.Screen}>
-        <View style={styles.Content}>
-          {back}
-          <Text style={styles.Title}>Project unavailable</Text>
-          <Text style={styles.Subtitle}>This project no longer exists.</Text>
-        </View>
-      </View>
+      <MessageScreen
+        title="Project unavailable"
+        message="This project no longer exists."
+        back={back}
+      />
     );
   }
 
+  // Ids are for the data layer; the list only ever names people.
   const memberName = (userId: string) => {
     const member = members.find((entry) => entry.id === userId);
-    return member ? member.name : userId;
+    return member ? member.name : "A volunteer";
   };
 
   const memberships = membershipsFor(project.id);

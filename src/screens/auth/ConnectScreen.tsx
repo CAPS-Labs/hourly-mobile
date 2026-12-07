@@ -1,0 +1,174 @@
+import React, { useState } from "react";
+import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+
+import { normalizeHostInput } from "../../domain/codes";
+import type { AuthStackParamList } from "../../navigation/AuthStack";
+import { useAuth } from "../../context/AuthContext";
+import { authStyles as styles } from "./authStyles";
+
+type Props = NativeStackScreenProps<AuthStackParamList, "Connect">;
+
+/**
+ * First run: the app ships with no server address, so the person types one.
+ * The host is shown back and confirmed before any code or address is sent
+ * (C1.2) — this step is not optional.
+ */
+export default function ConnectScreen({ navigation }: Props) {
+  const { host, connect } = useAuth();
+
+  const [address, setAddress] = useState(host ?? "");
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const checkAddress = () => {
+    const result = normalizeHostInput(address);
+
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+
+    setError(null);
+    setConfirming(result.host);
+  };
+
+  const confirm = () => {
+    if (!confirming) {
+      return;
+    }
+
+    const message = connect(confirming);
+
+    if (message) {
+      setError(message);
+      return;
+    }
+
+    setConfirming(null);
+
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.replace("Entry");
+    }
+  };
+
+  return (
+    <View style={styles.Screen}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={styles.Content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {navigation.canGoBack() && (
+          <Pressable
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={12}
+            style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.BackText}>‹ Back</Text>
+          </Pressable>
+        )}
+
+        {confirming ? (
+          <>
+            <Text style={styles.Title}>You're connecting to</Text>
+            <Text style={styles.BigName}>{confirming}</Text>
+            <Text style={styles.Subtitle}>
+              Only continue if your organization gave you this address. Your code and address go
+              to this server and nowhere else.
+            </Text>
+
+            {!!error && (
+              <View style={styles.ErrorBox}>
+                <Text style={styles.ErrorText}>{error}</Text>
+              </View>
+            )}
+
+            <Pressable
+              onPress={confirm}
+              accessibilityRole="button"
+              accessibilityLabel={`Connect to ${confirming}`}
+              style={({ pressed }) => [
+                styles.Button,
+                styles.ButtonPrimary,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ButtonText}>Connect</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setConfirming(null);
+                setError(null);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Go back and edit the address"
+              style={({ pressed }) => [
+                styles.Button,
+                styles.GhostButton,
+                pressed && { opacity: 0.8 },
+              ]}
+            >
+              <Text style={styles.GhostButtonText}>Go back</Text>
+            </Pressable>
+          </>
+        ) : (
+          <>
+            <Text style={styles.Title}>Connect to Hourly</Text>
+            <Text style={styles.Subtitle}>
+              Enter the address of your organization's server. If you were given a code, the
+              address is usually with it.
+            </Text>
+
+            {!!error && (
+              <View style={styles.ErrorBox}>
+                <Text style={styles.ErrorText}>{error}</Text>
+              </View>
+            )}
+
+            <Text style={styles.FieldLabel}>Server address</Text>
+            <TextInput
+              value={address}
+              onChangeText={setAddress}
+              placeholder="pantry.example"
+              placeholderTextColor="#777"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              returnKeyType="go"
+              onSubmitEditing={checkAddress}
+              accessibilityLabel="Server address"
+              style={styles.FieldInput}
+            />
+
+            <Pressable
+              disabled={!address.trim()}
+              onPress={checkAddress}
+              accessibilityRole="button"
+              accessibilityLabel="Continue"
+              style={({ pressed }) => [
+                styles.Button,
+                styles.ButtonPrimary,
+                !address.trim() && styles.ButtonDisabled,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.ButtonText}>Continue</Text>
+            </Pressable>
+
+            <Text style={styles.HintText}>
+              Hourly only connects over HTTPS. That's the address your coordinator shows beside
+              the join code.
+            </Text>
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
