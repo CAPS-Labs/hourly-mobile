@@ -11,13 +11,16 @@ import React, {
 import {
   MOCK_COORDINATOR,
   MOCK_JOIN_REQUEST_HOURS,
-  MOCK_JOIN_TICKET,
   MOCK_MEMBER,
   MOCK_POLLS_BEFORE_DECISION,
   newMemberId,
 } from "../data/mockAuth";
 import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
+import { registrationRequestRepository } from "../data/registrationRequestRepository";
+import type { RegistrationRequest } from "../data/registrationRequestRepository";
+import { roomCodeRepository } from "../data/roomCodeRepository";
+import type { RoomCode } from "../data/roomCodeRepository";
 import { CURRENT_ORGANIZATION, CURRENT_USER_ID, MEMBERS } from "../data/mockData";
 import { sessionRepository } from "../data/sessionRepository";
 import { normalizeCode, normalizeHostInput, parseCodePayload } from "../domain/codes";
@@ -52,6 +55,8 @@ export type JoinTicket = {
 };
 
 export type PendingWait = {
+  /** The stored request an administrator decides on. */
+  requestId: string;
   organization: Organization;
   host: string;
   userId: string;
@@ -68,7 +73,7 @@ export type CodeResolution =
   | { kind: "invalid"; message: string };
 
 /** What a poll of a pending request came back with. */
-export type PollResult = "waiting" | "active" | "closed";
+export type PollResult = "waiting" | "active" | "closed" | "denied";
 
 export type RegistrationInput = {
   firstName: string;
@@ -88,8 +93,10 @@ type AuthState = {
   pending: PendingWait | null;
   /** True right after a code opens an account, until the person continues. */
   justActivated: boolean;
+  /** A refusal an admin made, shown once on the entry screen. */
+  notice: string | null;
   connect: (input: string) => string | null;
-  resolveCode: (raw: string) => CodeResolution;
+  resolveCode: (raw: string) => Promise<CodeResolution>;
   /** Redeems a code; resolves to the message to show when it is not good. */
   enroll: (code: string, deviceLabel: string, atHost?: string) => Promise<string | null>;
   /** A single-use code for one member, made by an administrator. */
@@ -99,21 +106,41 @@ type AuthState = {
     role: OrganizationRole;
   }) => Promise<EnrollmentGrant>;
   beginRegistration: (input: RegistrationInput) => Promise<string | null>;
-  pollPending: () => PollResult;
+  /** The open room code on this server, if an administrator made one. */
+  roomCode: RoomCode | null;
+  /** A room code anyone can register with; null when no server is connected. */
+  makeRoomCode: (minutes: number, places: number) => Promise<RoomCode | null>;
+  closeRoomCode: () => Promise<void>;
+  /** Accounts made with a room code that still wait on a decision. */
+  waiting: RegistrationRequest[];
+  refreshWaiting: () => Promise<void>;
+  decideRegistration: (
+    id: string,
+    status: "approved" | "denied"
+  ) => Promise<RegistrationRequest | null>;
+  pollPending: () => Promise<PollResult>;
   abandonPending: () => void;
   dismissActivation: () => void;
+  dismissNotice: () => void;
   signOut: () => void;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
-function ticketAt(host: string): JoinTicket {
+function ticketFromRoom(room: RoomCode, host: string): JoinTicket {
+  const minutes = Math.max(0, Math.round((room.expiresAt - Date.now()) / 60_000));
+  const hours = Math.round(minutes / 60);
+  const expiresLabel =
+    minutes >= 60
+      ? `closes in about ${hours} ${hours === 1 ? "hour" : "hours"}`
+      : `closes in ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+
   return {
-    code: MOCK_JOIN_TICKET.code,
-    organization: MOCK_JOIN_TICKET.organization,
-    host: host || "this server",
-    places: MOCK_JOIN_TICKET.places,
-    expiresLabel: MOCK_JOIN_TICKET.expiresLabel,
+    code: room.code,
+    organization: CURRENT_ORGANIZATION,
+    host: host || room.host,
+    places: room.places,
+    expiresLabel,
   };
 }
 
@@ -132,6 +159,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [pending, setPending] = useState<PendingWait | null>(null);
   const [justActivated, setJustActivated] = useState(false);
+  const [roomCode, setRoomCode] = useState<RoomCode | null>(null);
+  const [waiting, setWaiting] = useState<RegistrationRequest[]>([]);
+  // A denial is the one answer the waiting screen cannot show: the gate has
+  // already dropped the person on the entry screen by the time it arrives.
+  const [notice, setNotice] = useState<string | null>(null);
   // Nothing is decided until the phone's stored session has been read: the
   // gate holds a blank screen rather than flashing the signed-out entry.
   const [restoring, setRestoring] = useState(true);
@@ -219,6 +251,57 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void sessionRepository.save({ host, session, pending }).catch(() => undefined);
   }, [host, pending, restored, session]);
 
+  // The door belongs to the server the phone is connected to: read its open
+  // room and the people waiting on it whenever that address changes.
+  useEffect(() => {
+    let stopped = false;
+
+    if (!host) {
+      setRoomCode(null);
+      setWaiting([]);
+      return () => {
+        stopped = true;
+      };
+    }
+
+    void roomCodeRepository
+      .read(host)
+      .then((open) => {
+        if (!stopped) {
+          setRoomCode(open);
+        }
+      })
+      .catch(() => undefined);
+
+    void registrationRequestRepository
+      .listWaiting(host)
+      .then((requests) => {
+        if (!stopped) {
+          setWaiting(requests);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      stopped = true;
+    };
+  }, [host]);
+
+  const refreshWaiting = useCallback(async () => {
+    if (!host) {
+      setWaiting([]);
+      return;
+    }
+
+    const requests = await registrationRequestRepository.listWaiting(host).catch(() => null);
+
+    if (requests) {
+      setWaiting(requests);
+    }
+  }, [host]);
+
+  const dismissNotice = useCallback(() => setNotice(null), []);
+
   const setPendingWait = useCallback((next: PendingWait | null) => {
     pendingRef.current = next;
     pollsRef.current = 0;
@@ -249,23 +332,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const resolveCode = useCallback(
-    (raw: string): CodeResolution => {
+    async (raw: string): Promise<CodeResolution> => {
       const payload = parseCodePayload(raw);
       const connectedHost = host ?? "";
 
       if (payload) {
         if (payload.kind === "join") {
-          // A scanned join code is the room ticket, not merely anything with a
-          // join prefix: otherwise a made-up QR starts registration the typed
-          // path would have refused.
-          if (normalizeCode(payload.code) !== normalizeCode(MOCK_JOIN_TICKET.code)) {
+          // A join payload only opens registration while its room is open:
+          // otherwise a made-up QR starts a flow the typed path would refuse.
+          const room = await roomCodeRepository
+            .find(payload.code, payload.host ?? connectedHost)
+            .catch(() => null);
+
+          if (!room) {
             return {
               kind: "invalid",
-              message: "That code isn't a room ticket. Check it with your administrator.",
+              message: "That room code has closed. Ask your administrator for a new one.",
             };
           }
 
-          return { kind: "join", ticket: ticketAt(payload.host ?? connectedHost), host: payload.host };
+          return {
+            kind: "join",
+            ticket: ticketFromRoom(room, payload.host ?? connectedHost),
+            host: payload.host,
+          };
         }
 
         if (payload.kind === "signIn") {
@@ -281,8 +371,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { kind: "invalid", message: "Enter the twelve characters from your code." };
       }
 
-      if (code === normalizeCode(MOCK_JOIN_TICKET.code)) {
-        return { kind: "join", ticket: ticketAt(connectedHost) };
+      // A room code never signs an account in: it only starts a registration.
+      const room = await roomCodeRepository.find(code, connectedHost).catch(() => null);
+
+      if (room) {
+        return { kind: "join", ticket: ticketFromRoom(room, connectedHost) };
       }
 
       return { kind: "enroll", code };
@@ -351,6 +444,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [host, session]
   );
 
+  const makeRoomCode = useCallback(
+    async (minutes: number, places: number): Promise<RoomCode | null> => {
+      if (!host) {
+        return null;
+      }
+
+      const issued = await roomCodeRepository.issue({ host, minutes, places });
+      setRoomCode(issued);
+      return issued;
+    },
+    [host]
+  );
+
+  const closeRoomCode = useCallback(async () => {
+    if (!host) {
+      return;
+    }
+
+    await roomCodeRepository.close(host);
+    setRoomCode(null);
+  }, [host]);
+
+  const decideRegistration = useCallback(
+    async (id: string, status: "approved" | "denied"): Promise<RegistrationRequest | null> => {
+      const decided = await registrationRequestRepository.decide(id, status);
+
+      await refreshWaiting();
+
+      return decided;
+    },
+    [refreshWaiting]
+  );
+
   const beginRegistration = useCallback(
     async ({ firstName, lastName, deviceLabel }: RegistrationInput) => {
       const displayName = `${firstName.trim()} ${lastName.trim()}`;
@@ -362,18 +488,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Registering is a fresh record too: it is kept even when the launch read
       // failed, so approval can still arrive after a relaunch.
       setRestored(true);
+
+      // The server would mint the id; here the app does, so every account has
+      // one from the moment it exists.
+      const userId = await newMemberId();
+      const expiresAt = Date.now() + MOCK_JOIN_REQUEST_HOURS * 60 * 60 * 1000;
+      // The request is written where the admit screen reads it, so an
+      // administrator can approve this account while it waits.
+      const request = await registrationRequestRepository.create({
+        host: host ?? "",
+        userId,
+        displayName,
+        deviceLabel,
+        expiresAt,
+      });
+
       setPendingWait({
+        requestId: request.id,
         organization: CURRENT_ORGANIZATION,
         host: host ?? "",
-        // The server would mint this; here the app does, so every account has a
-        // stable id from the moment it exists.
-        userId: await newMemberId(),
+        userId,
         displayName,
-        // A join ticket only ever makes a regular member; an administrator has
-        // to grant a role on the server afterwards.
+        // A room code only ever makes a regular member; an administrator has
+        // to grant a role afterwards.
         role: "member",
         deviceLabel,
-        expiresAt: Date.now() + MOCK_JOIN_REQUEST_HOURS * 60 * 60 * 1000,
+        expiresAt,
       });
 
       return null;
@@ -381,7 +521,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [host, setPendingWait]
   );
 
-  const pollPending = useCallback((): PollResult => {
+  const pollPending = useCallback(async (): Promise<PollResult> => {
     const current = pendingRef.current;
 
     if (!current) {
@@ -397,10 +537,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return "closed";
     }
 
+    const request = await registrationRequestRepository
+      .get(current.requestId)
+      .catch(() => null);
+
+    if (request?.status === "denied") {
+      pendingRef.current = null;
+      pollsRef.current = 0;
+      setPending(null);
+      setNotice("Ask an admin for help, then try again with a new code.");
+      return "denied";
+    }
+
     pollsRef.current += 1;
 
-    if (pollsRef.current < MOCK_POLLS_BEFORE_DECISION) {
+    // An administrator's decision wins. Until one is made, the stand-in server
+    // approves on its own so a solo demo can reach the app.
+    const autoApproved =
+      request?.status !== "approved" && pollsRef.current >= MOCK_POLLS_BEFORE_DECISION;
+
+    if (!autoApproved && request?.status !== "approved") {
       return "waiting";
+    }
+
+    if (autoApproved) {
+      void registrationRequestRepository
+        .decide(current.requestId, "approved")
+        .catch(() => undefined);
+    }
+
+    // The phone may have moved on while the request was being read.
+    if (pendingRef.current?.requestId !== current.requestId) {
+      return "closed";
     }
 
     // The name is spoken for only once the account exists, so a request that is
@@ -447,14 +615,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       pending,
       justActivated,
+      notice,
       connect,
       resolveCode,
       enroll,
       issueEnrollmentGrant,
       beginRegistration,
+      roomCode,
+      makeRoomCode,
+      closeRoomCode,
+      waiting,
+      refreshWaiting,
+      decideRegistration,
       pollPending,
       abandonPending,
       dismissActivation,
+      dismissNotice,
       signOut,
     }),
     [
@@ -464,14 +640,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       pending,
       justActivated,
+      notice,
       connect,
       resolveCode,
       enroll,
       issueEnrollmentGrant,
       beginRegistration,
+      roomCode,
+      makeRoomCode,
+      closeRoomCode,
+      waiting,
+      refreshWaiting,
+      decideRegistration,
       pollPending,
       abandonPending,
       dismissActivation,
+      dismissNotice,
       signOut,
     ]
   );

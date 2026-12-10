@@ -32,9 +32,7 @@ export default function JoinScreen({ navigation, route }: Props) {
         </Pressable>
 
         <Text style={styles.Title}>Join an organization</Text>
-        <Text style={styles.Subtitle}>
-          You'll register, then an administrator in the room lets you in.
-        </Text>
+        <Text style={styles.Subtitle}>Register, then an admin approves you.</Text>
 
         <View style={styles.TicketCard}>
           <Text style={styles.TicketName}>{ticket.organization.name}</Text>
@@ -57,9 +55,6 @@ export default function JoinScreen({ navigation, route }: Props) {
           <Text style={styles.ButtonText}>Continue</Text>
         </Pressable>
 
-        <Text style={styles.HintText}>
-          Nothing is shared until you register, and an administrator still has to approve you.
-        </Text>
       </ScrollView>
     </View>
   );

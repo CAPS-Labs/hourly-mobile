@@ -8,7 +8,7 @@ import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
-import { formatCode } from "../domain/codes";
+import SignInCodeCard from "../components/SignInCodeCard";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
@@ -229,15 +229,15 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         {!!grantError && <Text style={styles.CodeError}>{grantError}</Text>}
 
         {!!grant && (
-          <View style={styles.Card}>
-            <Text style={styles.CodeValue}>{formatCode(grant.code)}</Text>
-            <Text style={styles.CodeMeta}>One use only · expires an hour after it was made</Text>
-            <Text style={styles.CodeHint}>
-              {isSelf
+          <SignInCodeCard
+            code={grant.code}
+            meta="One use only · expires an hour after it was made"
+            hint={
+              isSelf
                 ? "Type it on this phone. Making another code replaces this one."
-                : `Read it aloud to ${member.name}, who enters it on this phone. Making another code replaces this one.`}
-            </Text>
-          </View>
+                : `Read it aloud to ${member.name}, who enters it on this phone. Making another code replaces this one.`
+            }
+          />
         )}
 
         <Pressable
@@ -507,24 +507,6 @@ const styles = StyleSheet.create({
   },
   ToggleTextOn: {
     color: "#8FD08A",
-  },
-  CodeValue: {
-    color: Colors.text,
-    fontSize: 26,
-    fontWeight: "700",
-    letterSpacing: 2,
-    paddingVertical: 4,
-  },
-  CodeMeta: {
-    color: Colors.secondaryText,
-    fontSize: 12,
-    marginTop: 6,
-  },
-  CodeHint: {
-    color: Colors.secondaryText,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 8,
   },
   CodeError: {
     color: "#F0B4B4",

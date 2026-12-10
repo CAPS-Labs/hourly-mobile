@@ -17,6 +17,7 @@ import {
   OPPORTUNITIES,
 } from "../data/mockData";
 import { hourRepository, NewHourEntry } from "../data/hourRepository";
+import { rosterRepository } from "../data/rosterRepository";
 import { signUpRepository } from "../data/signUpRepository";
 import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
@@ -136,6 +137,8 @@ type AppState = {
   /** Give or take away the running of one project. */
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
+  /** Adds an approved registration to the roster; nothing if already there. */
+  addMember: (member: { id: string; name: string; role: OrganizationRole }) => void;
   /**
    * Remove someone and everything they were part of. Resolves to an error
    * message when their hours could not be removed, and changes nothing then.
@@ -236,6 +239,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const viewerKey = session?.userId ?? null;
 
   const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
+  const [rosterHydrated, setRosterHydrated] = useState(false);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
   const [notices, setNotices] = useState<ShiftNotice[]>([]);
@@ -303,6 +307,47 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           ]
     );
   }, [session?.userId, session?.displayName, session?.role]);
+
+  // The roster outlives the app process too: role changes and the people an
+  // admin approved have to be there after a relaunch. A failed read leaves the
+  // seeded roster unwritten, so it cannot erase what is on the phone.
+  useEffect(() => {
+    let stopped = false;
+
+    rosterRepository
+      .load()
+      .then((stored) => {
+        if (stopped) {
+          return;
+        }
+
+        if (stored.length > 0) {
+          setRosterMembers((current) => {
+            const saved = new Map(stored.map((member) => [member.id, member]));
+            const merged = current.map((member) => saved.get(member.id) ?? member);
+            const known = new Set(merged.map((member) => member.id));
+
+            return [...merged, ...stored.filter((member) => !known.has(member.id))];
+          });
+        }
+
+        setRosterHydrated(true);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      stopped = true;
+    };
+  }, []);
+
+  // Only after a successful read, so an empty start cannot erase the roster.
+  useEffect(() => {
+    if (!rosterHydrated) {
+      return;
+    }
+
+    void rosterRepository.save(rosterMembers).catch(() => undefined);
+  }, [rosterHydrated, rosterMembers]);
 
   // Shifts, who is on them and the projects made here all have to outlive the
   // app process, and each is kept with the people it belongs to: a project's
@@ -801,6 +846,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [members]
   );
 
+  const addMember = useCallback(
+    (member: { id: string; name: string; role: OrganizationRole }) => {
+      setRosterMembers((current) =>
+        current.some((entry) => entry.id === member.id) ? current : [...current, member]
+      );
+    },
+    []
+  );
+
   const removeMember = useCallback(
     async (userId: string): Promise<string | null> => {
       // The hours go first: if the store refuses, nothing has changed yet and
@@ -1142,6 +1196,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setProjectMembership,
     setCoordinator,
     setMemberRole,
+    addMember,
     removeMember,
     submissions,
     hoursByProject,

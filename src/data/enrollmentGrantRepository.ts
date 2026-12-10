@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Crypto from "expo-crypto";
 
 import { normalizeCode } from "../domain/codes";
+import { randomCode } from "../domain/randomCode";
 import type { OrganizationRole } from "../types/models";
 
 /**
@@ -29,38 +29,6 @@ export type EnrollmentGrant = {
 export const ENROLLMENT_GRANT_MINUTES = 60;
 
 const STORAGE_KEY = "hourly.enrollmentGrants.v1";
-
-/** No I, L, O or U: the entry screen reads those as 1, 1, 0 and V. */
-const ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
-
-/**
- * A code that signs an account in is a credential, so it comes from the
- * platform's cryptographic generator, not Math.random. Bytes at or above the
- * last whole multiple of the alphabet are dropped rather than folded, so every
- * character is equally likely.
- */
-async function randomCode(): Promise<string> {
-  const limit = Math.floor(256 / ALPHABET.length) * ALPHABET.length;
-  let code = "";
-
-  while (code.length < 12) {
-    const bytes = await Crypto.getRandomBytesAsync(32);
-
-    for (const byte of bytes) {
-      if (byte >= limit) {
-        continue;
-      }
-
-      code += ALPHABET[byte % ALPHABET.length];
-
-      if (code.length === 12) {
-        break;
-      }
-    }
-  }
-
-  return code;
-}
 
 /** One operation at a time, so two quick taps cannot read the same store. */
 let queue: Promise<unknown> = Promise.resolve();
