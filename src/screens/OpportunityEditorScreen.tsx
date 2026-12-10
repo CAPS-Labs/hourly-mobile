@@ -4,17 +4,14 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 
 import CalendarMonth from "../components/CalendarMonth";
+import TimeField from "../components/TimeField";
+import type { TimeValue } from "../components/TimeField";
+import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
-import {
-  clockLabel,
-  combineDateAndTime,
-  dateKeyOf,
-  parseTimeInput,
-  startOfMonth,
-} from "../domain/dates";
+import { combineDateAndTime, dateKeyOf, startOfMonth } from "../domain/dates";
 import type { Opportunity } from "../types/models";
 
 /**
@@ -28,6 +25,11 @@ type EditorRoute = RouteProp<
 >;
 
 const TOMORROW = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+function timeValueOf(iso: string): TimeValue {
+  const date = new Date(iso);
+  return { hour: date.getHours(), minute: date.getMinutes() };
+}
 
 /**
  * Form for putting something on the calendar. An admin can post an
@@ -45,6 +47,7 @@ export default function OpportunityEditorScreen() {
   } = useAppState();
   const navigation = useNavigation();
   const route = useRoute<EditorRoute>();
+  const { showToast } = useToast();
 
   const editing: Opportunity | null =
     opportunities.find((entry) => entry.id === route.params?.eventId) ?? null;
@@ -71,10 +74,12 @@ export default function OpportunityEditorScreen() {
   const [month, setMonth] = useState(() =>
     startOfMonth(editing ? new Date(editing.startsAt) : TOMORROW())
   );
-  const [startInput, setStartInput] = useState(
-    editing ? clockLabel(editing.startsAt) : "9:00 AM"
+  const [startTime, setStartTime] = useState<TimeValue>(
+    editing ? timeValueOf(editing.startsAt) : { hour: 9, minute: 0 }
   );
-  const [endInput, setEndInput] = useState(editing ? clockLabel(editing.endsAt) : "11:00 AM");
+  const [endTime, setEndTime] = useState<TimeValue>(
+    editing ? timeValueOf(editing.endsAt) : { hour: 11, minute: 0 }
+  );
 
   const back = (
     <Pressable
@@ -123,11 +128,9 @@ export default function OpportunityEditorScreen() {
     );
   }
 
-  const start = parseTimeInput(startInput);
-  const end = parseTimeInput(endInput);
-  const startsAt = start ? combineDateAndTime(dayKey, start.hour, start.minute) : null;
-  const endsAt = end ? combineDateAndTime(dayKey, end.hour, end.minute) : null;
-  const timesValid = !!startsAt && !!endsAt && Date.parse(endsAt) > Date.parse(startsAt);
+  const startsAt = combineDateAndTime(dayKey, startTime.hour, startTime.minute);
+  const endsAt = combineDateAndTime(dayKey, endTime.hour, endTime.minute);
+  const timesValid = Date.parse(endsAt) > Date.parse(startsAt);
 
   const spots = Number(spotsInput);
   // Someone already on the shift cannot be cut out of it by dropping the number
@@ -139,7 +142,7 @@ export default function OpportunityEditorScreen() {
   const canSave = trimmedTitle.length > 0 && timesValid && spotsValid;
 
   const save = () => {
-    if (!canSave || !startsAt || !endsAt) {
+    if (!canSave) {
       return;
     }
 
@@ -154,8 +157,10 @@ export default function OpportunityEditorScreen() {
 
     if (editing) {
       updateOpportunity(editing.id, input);
+      showToast("Event updated.");
     } else {
       createOpportunity(input);
+      showToast(organizationWide ? "Event posted." : "Opportunity created.");
     }
 
     navigation.goBack();
@@ -251,26 +256,16 @@ export default function OpportunityEditorScreen() {
         <View style={styles.TimeRow}>
           <View style={styles.TimeField}>
             <Text style={styles.FieldLabel}>Starts</Text>
-            <TextInput
-              value={startInput}
-              onChangeText={setStartInput}
-              placeholder="9:00 AM"
-              placeholderTextColor="#777"
-              autoCorrect={false}
-              style={styles.FieldInput}
+            <TimeField
+              value={startTime}
+              onChange={setStartTime}
+              accessibilityLabel="Starts"
             />
           </View>
 
           <View style={styles.TimeField}>
             <Text style={styles.FieldLabel}>Ends</Text>
-            <TextInput
-              value={endInput}
-              onChangeText={setEndInput}
-              placeholder="11:00 AM"
-              placeholderTextColor="#777"
-              autoCorrect={false}
-              style={styles.FieldInput}
-            />
+            <TimeField value={endTime} onChange={setEndTime} accessibilityLabel="Ends" />
           </View>
         </View>
 
@@ -320,8 +315,8 @@ export default function OpportunityEditorScreen() {
                   signedUpCount === 1 ? "member is" : "members are"
                 } already signed up, so the spots cannot go below that.`
               : organizationWide
-              ? "A title, a date and an end time after the start are required. Times read like 7:00 PM or 19:00."
-              : "A title, a date, an end time after the start and a whole number of spots are required. Times read like 7:00 PM or 19:00."}
+              ? "A title, a date and an end time after the start are required."
+              : "A title, a date, an end time after the start and a whole number of spots are required."}
           </Text>
         )}
       </ScrollView>

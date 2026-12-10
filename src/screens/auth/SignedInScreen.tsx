@@ -28,7 +28,8 @@ export default function SignedInScreen() {
         <Text style={styles.Subtitle}>at {session.host}</Text>
 
         <Text style={styles.HintText}>
-          If this isn't you, sign out and ask an administrator of this organization for a code.
+          If this isn't you, sign out and ask an administrator of this organization for another
+          code.
         </Text>
 
         <Pressable

@@ -1,31 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { CURRENT_ORGANIZATION, MEMBERS } from "./mockData";
-import type { Organization } from "../types/models";
+import { MEMBERS } from "./mockData";
 
 /**
  * Stand-in for the server's side of enrollment and sign-in, the way mockData
  * stands in for projects and hours. Everything here is session-local.
  */
-
-export type MockJoinTicket = {
-  code: string;
-  organization: Organization;
-  places: number;
-  expiresLabel: string;
-};
-
-/**
- * The open join ticket an administrator would be holding up at the front of a
- * room. The code avoids I, L, O and U because the entry screen reads those as
- * digits or as V.
- */
-export const MOCK_JOIN_TICKET: MockJoinTicket = {
-  code: "GARDEN-TEAM-26",
-  organization: CURRENT_ORGANIZATION,
-  places: 20,
-  expiresLabel: "closes in about an hour",
-};
 
 /**
  * The member an enrollment code belongs to. The role is the server's stored

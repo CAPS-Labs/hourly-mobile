@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
@@ -43,6 +44,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
     membershipsFor,
     projectMemberships,
   } = useAppState();
+  const { showToast } = useToast();
 
   const projectId = route.params?.projectId;
   const project = projects.find((entry) => entry.id === projectId);
@@ -108,8 +110,10 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
     if (project) {
       updateProject(project.id, input);
+      showToast("Project updated.");
     } else {
       createProject(input);
+      showToast("Project created.");
     }
 
     navigation.goBack();

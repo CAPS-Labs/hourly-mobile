@@ -90,7 +90,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={firstName}
           onChangeText={setFirstName}
-          placeholder="e.g. Dee"
+          placeholder="Dee"
           placeholderTextColor="#777"
           autoCapitalize="words"
           autoCorrect={false}
@@ -103,7 +103,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={lastName}
           onChangeText={setLastName}
-          placeholder="e.g. Okafor"
+          placeholder="Okafor"
           placeholderTextColor="#777"
           autoCapitalize="words"
           autoCorrect={false}
@@ -111,16 +111,13 @@ export default function RegisterScreen({ navigation, route }: Props) {
           accessibilityLabel="Last name"
           style={styles.FieldInput}
         />
-        <Text style={styles.FieldHint}>
-          This is the name an administrator sees on the roll, and the one that appears on your
-          hours. Two people cannot register under the same name.
-        </Text>
+        <Text style={styles.FieldHint}>This name appears on the roster and on your hours.</Text>
 
         <Text style={styles.FieldLabel}>Device name</Text>
         <TextInput
           value={deviceLabel}
           onChangeText={setDeviceLabel}
-          placeholder="e.g. Pixel 8 — Dee"
+          placeholder="Dee's phone"
           placeholderTextColor="#777"
           autoCorrect={false}
           accessibilityLabel="Device name"
@@ -143,12 +140,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
         </Pressable>
 
         {!canSubmit && (
-          <Text style={styles.HintText}>A first name and a last name are required.</Text>
+          <Text style={styles.HintText}>Enter a first and last name.</Text>
         )}
 
-        <Text style={styles.HintText}>
-          An administrator still has to approve you before the app opens.
-        </Text>
+        <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
       </ScrollView>
     </View>
   );

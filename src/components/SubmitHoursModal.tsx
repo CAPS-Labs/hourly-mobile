@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { memberProjects } from "../domain/access";
@@ -28,6 +29,7 @@ type SubmitHoursModalProps = {
  */
 export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHoursModalProps) {
   const { organization, projects, projectMemberships, submitHours } = useAppState();
+  const { showToast } = useToast();
 
   const [hoursInput, setHoursInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
@@ -117,6 +119,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       return;
     }
 
+    showToast("Hours submitted.");
     close();
   };
 

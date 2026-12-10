@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import { useAuth } from "../context/AuthContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
@@ -24,6 +25,7 @@ export default function RosterScreen({ navigation }: Props) {
     viewerRole,
     membershipsOf,
   } = useAppState();
+  const { waiting } = useAuth();
 
   if (!isAdmin(viewerRole)) {
     return (
@@ -48,6 +50,23 @@ export default function RosterScreen({ navigation }: Props) {
         <Text style={styles.Subtitle}>
           Everyone serving with {organization.name}, by last name.
         </Text>
+
+        <Pressable
+          onPress={() => navigation.navigate("Admit")}
+          accessibilityRole="button"
+          accessibilityLabel="Admission"
+          style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
+        >
+          <View>
+            <Text style={styles.AdmitTitle}>Admission</Text>
+            <Text style={styles.AdmitMeta}>
+              {waiting.length > 0
+                ? `${waiting.length} ${waiting.length === 1 ? "account is" : "accounts are"} waiting`
+                : "Room codes and sign-in codes"}
+            </Text>
+          </View>
+          <Text style={styles.AdmitAction}>Open</Text>
+        </Pressable>
 
         <View style={styles.SummaryRow}>
           <View style={styles.SummaryTile}>
@@ -117,6 +136,31 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 8,
+  },
+  AdmitRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: Colors.card,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginTop: 20,
+  },
+  AdmitTitle: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  AdmitMeta: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  AdmitAction: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: "600",
   },
   SummaryRow: {
     flexDirection: "row",

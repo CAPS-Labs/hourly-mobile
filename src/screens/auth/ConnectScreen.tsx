@@ -79,8 +79,7 @@ export default function ConnectScreen({ navigation }: Props) {
             <Text style={styles.Title}>You're connecting to</Text>
             <Text style={styles.BigName}>{confirming}</Text>
             <Text style={styles.Subtitle}>
-              Only continue if your organization gave you this address. Your code and address go
-              to this server and nowhere else.
+              Only continue if your organization gave you this address.
             </Text>
 
             {!!error && (
@@ -122,8 +121,7 @@ export default function ConnectScreen({ navigation }: Props) {
           <>
             <Text style={styles.Title}>Connect to Hourly</Text>
             <Text style={styles.Subtitle}>
-              Enter the address of your organization's server. If you were given a code, the
-              address is usually with it.
+              Enter the address of your organization's server.
             </Text>
 
             {!!error && (
@@ -162,10 +160,7 @@ export default function ConnectScreen({ navigation }: Props) {
               <Text style={styles.ButtonText}>Continue</Text>
             </Pressable>
 
-            <Text style={styles.HintText}>
-              Hourly only connects over HTTPS. That's the address your coordinator shows beside
-              the join code.
-            </Text>
+            <Text style={styles.HintText}>Hourly only connects over HTTPS.</Text>
           </>
         )}
       </ScrollView>
