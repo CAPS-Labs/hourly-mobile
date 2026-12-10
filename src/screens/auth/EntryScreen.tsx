@@ -129,7 +129,7 @@ export default function EntryScreen({ navigation }: Props) {
           </Pressable>
         </View>
 
-        <Text style={styles.Title}>Hourly</Text>
+        <Text style={styles.Title}>Get started</Text>
         <Text style={styles.Subtitle}>Sign in with your code, or scan one.</Text>
 
         {!!notice && (
@@ -241,7 +241,8 @@ export default function EntryScreen({ navigation }: Props) {
             </Pressable>
 
             <Text style={styles.HintText}>
-              Each code works once, on one phone. After you sign out, ask an admin for a new one.
+              Type the code provided to you by your administrator to register. If you need to sign
+              back in, ask your administrator for a sign-in code.
             </Text>
           </>
         )}

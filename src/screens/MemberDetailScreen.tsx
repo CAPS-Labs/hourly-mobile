@@ -138,8 +138,13 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
         <Text style={styles.Title}>{member.name}</Text>
         <Text style={styles.Subtitle}>
-          {member.role === "admin" ? "Administrator" : "Volunteer"} · {totalHours} hrs logged
+          {member.role === "admin" ? "Administrator" : "Volunteer"}
         </Text>
+
+        <View style={styles.HoursCard}>
+          <Text style={styles.HoursValue}>{totalHours}</Text>
+          <Text style={styles.HoursLabel}>Hours logged</Text>
+        </View>
 
         <Text style={styles.SectionLabel}>Hours by project</Text>
 
@@ -414,6 +419,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 8,
+  },
+  HoursCard: {
+    alignSelf: "flex-start",
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    marginTop: 18,
+  },
+  HoursValue: {
+    color: Colors.text,
+    fontSize: 34,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  HoursLabel: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginTop: 2,
   },
   SectionLabel: {
     color: Colors.secondaryText,

@@ -54,11 +54,11 @@ export default function RosterScreen({ navigation }: Props) {
         <Pressable
           onPress={() => navigation.navigate("Admit")}
           accessibilityRole="button"
-          accessibilityLabel="Admit people"
+          accessibilityLabel="Admission"
           style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
         >
           <View>
-            <Text style={styles.AdmitTitle}>Admit people</Text>
+            <Text style={styles.AdmitTitle}>Admission</Text>
             <Text style={styles.AdmitMeta}>
               {waiting.length > 0
                 ? `${waiting.length} ${waiting.length === 1 ? "account is" : "accounts are"} waiting`

@@ -121,8 +121,7 @@ export default function ConnectScreen({ navigation }: Props) {
           <>
             <Text style={styles.Title}>Connect to Hourly</Text>
             <Text style={styles.Subtitle}>
-              Enter the address of your organization's server. If you were given a code, the
-              address is usually with it.
+              Enter the address of your organization's server.
             </Text>
 
             {!!error && (

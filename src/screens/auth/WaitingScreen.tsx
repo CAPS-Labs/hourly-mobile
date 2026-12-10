@@ -54,7 +54,8 @@ export default function WaitingScreen() {
       >
         <Text style={styles.Title}>You're on the list</Text>
         <Text style={styles.Subtitle}>
-          An admin must approve you. This screen updates on its own; you can close the app.
+          An admin must approve you. If you enabled notifications, we'll let you know when you get
+          a response.
         </Text>
 
         <View style={styles.TicketCard}>

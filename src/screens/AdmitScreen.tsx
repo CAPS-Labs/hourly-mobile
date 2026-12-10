@@ -90,6 +90,7 @@ export default function AdmitScreen({ navigation }: Props) {
   const places = Number(placesInput);
   const placesValid = Number.isInteger(places) && places > 0 && places <= 500;
   const siteHost = session?.host ?? host ?? "";
+  const organizationName = session?.organization.name ?? "this organization";
   const minutesLeft = roomCode ? Math.max(0, Math.ceil((roomCode.expiresAt - now) / 60_000)) : 0;
 
   const makeRoom = async () => {
@@ -192,7 +193,7 @@ export default function AdmitScreen({ navigation }: Props) {
           <Text style={styles.BackText}>‹ Roster</Text>
         </Pressable>
 
-        <Text style={styles.Title}>Admit people</Text>
+        <Text style={styles.Title}>Admission</Text>
         <Text style={styles.Subtitle}>
           A room code lets someone register. A person code signs in one account that is already on
           the roster.
@@ -284,8 +285,8 @@ export default function AdmitScreen({ navigation }: Props) {
                 : `This code has closed · ${roomCode.places} ${roomCode.places === 1 ? "place" : "places"}`}
             </Text>
             <Text style={styles.CodeHint}>
-              Show this at the door. A scan opens the join screen; the same code can be typed on a
-              phone without a camera. It works on this phone only.
+              Show this code and QR code to whoever you want to register for {organizationName}.
+              Both the QR code and the typed code can be used to register.
             </Text>
 
             <Pressable
