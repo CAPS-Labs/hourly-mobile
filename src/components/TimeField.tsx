@@ -13,10 +13,16 @@ export type TimeValue = {
 type Props = {
   value: TimeValue;
   onChange: (value: TimeValue) => void;
-  accessibilityLabel: string;
+  /** Names the field, for the screen reader and for the sheet's title. */
+  label: string;
 };
 
-const QUARTER_MINUTES = [0, 15, 30, 45];
+/** The minute column offers every five minutes; 00, 05 … 55. */
+const MINUTE_STEP = 5;
+const STEP_MINUTES = Array.from(
+  { length: 60 / MINUTE_STEP },
+  (_, index) => index * MINUTE_STEP
+);
 const HOURS = Array.from({ length: 12 }, (_, index) => index + 1);
 const MERIDIEMS = ["AM", "PM"] as const;
 type Meridiem = (typeof MERIDIEMS)[number];
@@ -46,7 +52,7 @@ function toHour24(hour12: number, meridiem: Meridiem): number {
  * picker is built from native views, so the same sheet works in Expo Go and in
  * the web preview, and the value it hands back is always a real time.
  */
-export default function TimeField({ value, onChange, accessibilityLabel }: Props) {
+export default function TimeField({ value, onChange, label }: Props) {
   const [open, setOpen] = useState(false);
   const [hour, setHour] = useState(value.hour);
   const [minute, setMinute] = useState(value.minute);
@@ -66,7 +72,7 @@ export default function TimeField({ value, onChange, accessibilityLabel }: Props
   const hour12 = hour12Of(hour);
   // A stored time can be on any minute; keep that minute selectable rather
   // than silently rounding somebody's shift.
-  const minutes = Array.from(new Set([...QUARTER_MINUTES, value.minute])).sort(
+  const minutes = Array.from(new Set([...STEP_MINUTES, value.minute])).sort(
     (left, right) => left - right
   );
 
@@ -75,7 +81,7 @@ export default function TimeField({ value, onChange, accessibilityLabel }: Props
       <Pressable
         onPress={openSheet}
         accessibilityRole="button"
-        accessibilityLabel={`${accessibilityLabel}, ${formatTime(value)}`}
+        accessibilityLabel={`${label}, ${formatTime(value)}`}
         style={({ pressed }) => [styles.Field, pressed && { opacity: 0.85 }]}
       >
         <Text style={styles.FieldText}>{formatTime(value)}</Text>
@@ -85,7 +91,7 @@ export default function TimeField({ value, onChange, accessibilityLabel }: Props
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.Backdrop} onPress={() => setOpen(false)}>
           <Pressable style={styles.Sheet} onPress={() => undefined}>
-            <Text style={styles.SheetTitle}>{accessibilityLabel}</Text>
+            <Text style={styles.SheetTitle}>{label}</Text>
             <Text style={styles.SheetValue}>{formatTime({ hour, minute })}</Text>
 
             <View style={styles.Columns}>

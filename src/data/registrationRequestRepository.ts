@@ -170,7 +170,10 @@ export const registrationRequestRepository = {
         .sort((left, right) => left.requestedAt - right.requestedAt);
     }),
 
-  /** Approves or denies one request; null when it is no longer there. */
+  /**
+   * Approves or denies one waiting request; null when it is gone or an
+   * administrator already decided it, so the first decision stands.
+   */
   decide: (
     id: string,
     status: Exclude<RegistrationStatus, "waiting">
@@ -179,7 +182,7 @@ export const registrationRequestRepository = {
       const live = await readAll();
       const request = live.find((entry) => entry.id === id);
 
-      if (!request) {
+      if (!request || request.status !== "waiting") {
         return null;
       }
 

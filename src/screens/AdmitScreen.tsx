@@ -68,9 +68,19 @@ export default function AdmitScreen({ navigation }: Props) {
   const [makingGrant, setMakingGrant] = useState(false);
   const [now, setNow] = useState(Date.now());
 
+  // Someone can ask to join while this screen is open, so the list is read
+  // again on a timer instead of only when the screen mounts.
   useEffect(() => {
     void refreshWaiting();
-  }, [refreshWaiting]);
+
+    const tick = setInterval(() => {
+      if (navigation.isFocused()) {
+        void refreshWaiting();
+      }
+    }, 10_000);
+
+    return () => clearInterval(tick);
+  }, [navigation, refreshWaiting]);
 
   // The room closes by itself; the countdown only has to stay roughly right.
   useEffect(() => {
@@ -110,7 +120,7 @@ export default function AdmitScreen({ navigation }: Props) {
       }
 
       setNow(Date.now());
-      showToast("Room code made. Show it at the door.");
+      showToast("Room code made. Show it at the door");
     } catch {
       setRoomError("The room code couldn't be made. Try again.");
     } finally {
@@ -121,9 +131,9 @@ export default function AdmitScreen({ navigation }: Props) {
   const closeRoom = async () => {
     try {
       await closeRoomCode();
-      showToast("Room code closed.");
+      showToast("Room code closed");
     } catch {
-      showToast("The room code couldn't be closed. Try again.", "error");
+      showToast("The room code couldn't be closed. Try again", "error");
     }
   };
 
@@ -138,18 +148,28 @@ export default function AdmitScreen({ navigation }: Props) {
       const decided = await decideRegistration(request.id, status);
 
       if (!decided) {
-        showToast("That request is no longer waiting.", "error");
+        showToast("That request is no longer waiting", "error");
         return;
       }
 
       if (status === "approved") {
-        addMember({ id: decided.userId, name: decided.displayName, role: "member" });
-        showToast(`${decided.displayName} is on the roster.`);
+        const error = await addMember({
+          id: decided.userId,
+          name: decided.displayName,
+          role: "member",
+        });
+
+        if (error) {
+          showToast(error, "error");
+          return;
+        }
+
+        showToast(`${decided.displayName} is on the roster`);
       } else {
-        showToast(`${decided.displayName}'s request was denied.`);
+        showToast(`${decided.displayName}'s request was denied`);
       }
     } catch {
-      showToast("That request couldn't be updated. Try again.", "error");
+      showToast("That request couldn't be updated. Try again", "error");
     } finally {
       setDecidingId(null);
     }
@@ -308,10 +328,10 @@ export default function AdmitScreen({ navigation }: Props) {
             <Pressable
               onPress={closeRoom}
               accessibilityRole="button"
-              accessibilityLabel="Close the room code"
+              accessibilityLabel="Void the room code"
               style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
             >
-              <Text style={styles.GhostButtonText}>Close code</Text>
+              <Text style={styles.GhostButtonText}>Void this code</Text>
             </Pressable>
           </View>
         )}
@@ -553,6 +573,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     paddingVertical: 14,
+    paddingHorizontal: 20,
     marginTop: 16,
   },
   PrimaryButtonText: {

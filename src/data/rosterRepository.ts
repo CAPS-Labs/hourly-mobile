@@ -25,24 +25,27 @@ function isMember(value: unknown): value is Member {
 }
 
 export const rosterRepository = {
-  /** The stored roster, or an empty list the first time this phone opens it. */
-  load: async (): Promise<Member[]> => {
+  /**
+   * The saved roster, or null when this phone has never saved one. An empty
+   * list is a saved roster too: an admin may have removed everybody listed.
+   */
+  load: async (): Promise<Member[] | null> => {
     const raw = await AsyncStorage.getItem(STORAGE_KEY);
 
     if (!raw) {
-      return [];
+      return null;
     }
 
     try {
       const parsed = JSON.parse(raw);
 
       if (!Array.isArray(parsed)) {
-        return [];
+        return null;
       }
 
       return parsed.filter(isMember);
     } catch {
-      return [];
+      return null;
     }
   },
 

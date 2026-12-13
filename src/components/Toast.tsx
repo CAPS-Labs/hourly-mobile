@@ -25,12 +25,12 @@ type ToastKind = "success" | "error";
 
 type ToastMessage = {
   message: string;
-  kind: ToastKind;
+  type: ToastKind;
 };
 
 type ToastValue = {
   /** Shows a short confirmation or error. Messages queue, one at a time. */
-  showToast: (message: string, kind?: ToastKind) => void;
+  showToast: (message: string, type?: ToastKind) => void;
 };
 
 const ToastContext = createContext<ToastValue | null>(null);
@@ -51,22 +51,23 @@ export function useToast(): ToastValue {
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [current, setCurrent] = useState<ToastMessage | null>(null);
+  // The message on screen, read synchronously: a handler that calls showToast
+  // after an await must not queue behind a toast that has already gone.
+  const visible = useRef<ToastMessage | null>(null);
   const queued = useRef<ToastMessage[]>([]);
   const opacity = useRef(new Animated.Value(0)).current;
 
-  const showToast = useCallback(
-    (message: string, kind: ToastKind = "success") => {
-      const next: ToastMessage = { message, kind };
+  const showToast = useCallback((message: string, type: ToastKind = "success") => {
+    const next: ToastMessage = { message, type };
 
-      if (current) {
-        queued.current = [...queued.current, next];
-        return;
-      }
+    if (visible.current) {
+      queued.current = [...queued.current, next];
+      return;
+    }
 
-      setCurrent(next);
-    },
-    [current]
-  );
+    visible.current = next;
+    setCurrent(next);
+  }, []);
 
   useEffect(() => {
     if (!current) {
@@ -92,13 +93,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         duration: 200,
         useNativeDriver,
       }).start(() => {
-        setCurrent(null);
         const [next, ...rest] = queued.current;
         queued.current = rest;
-
-        if (next) {
-          setCurrent(next);
-        }
+        visible.current = next ?? null;
+        setCurrent(next ?? null);
       });
     }, TOAST_MS);
 
@@ -117,7 +115,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           accessibilityLiveRegion="polite"
           style={[styles.Wrap, { opacity }]}
         >
-          <View style={[styles.Toast, current.kind === "error" ? styles.Error : styles.Success]}>
+          <View style={[styles.Toast, current.type === "error" ? styles.Error : styles.Success]}>
             <Text style={styles.Text}>{current.message}</Text>
           </View>
         </Animated.View>

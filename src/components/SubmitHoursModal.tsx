@@ -119,7 +119,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       return;
     }
 
-    showToast("Hours submitted.");
+    showToast("Hours submitted");
     close();
   };
 

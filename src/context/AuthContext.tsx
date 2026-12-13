@@ -537,11 +537,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return "closed";
     }
 
-    const request = await registrationRequestRepository
+    const read = await registrationRequestRepository
       .get(current.requestId)
-      .catch(() => null);
+      .then((stored) => ({ ok: true as const, request: stored }))
+      .catch(() => ({ ok: false as const, request: null }));
 
-    if (request?.status === "denied") {
+    // A read that failed says nothing about the request, so the phone keeps
+    // waiting instead of taking the silence as a reason to let them in.
+    if (!read.ok || !read.request) {
+      return "waiting";
+    }
+
+    const request = read.request;
+
+    if (request.status === "denied") {
       pendingRef.current = null;
       pollsRef.current = 0;
       setPending(null);
@@ -553,17 +562,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // An administrator's decision wins. Until one is made, the stand-in server
     // approves on its own so a solo demo can reach the app.
-    const autoApproved =
-      request?.status !== "approved" && pollsRef.current >= MOCK_POLLS_BEFORE_DECISION;
+    let approved = request.status === "approved";
 
-    if (!autoApproved && request?.status !== "approved") {
-      return "waiting";
+    if (!approved && pollsRef.current >= MOCK_POLLS_BEFORE_DECISION) {
+      // The stand-in approval is awaited: the account opens only when the
+      // stored request really is approved afterwards.
+      const decided = await registrationRequestRepository
+        .decide(current.requestId, "approved")
+        .catch(() => null);
+
+      approved = decided?.status === "approved";
     }
 
-    if (autoApproved) {
-      void registrationRequestRepository
-        .decide(current.requestId, "approved")
-        .catch(() => undefined);
+    if (!approved) {
+      return "waiting";
     }
 
     // The phone may have moved on while the request was being read.

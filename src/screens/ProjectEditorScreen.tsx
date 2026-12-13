@@ -110,10 +110,10 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
     if (project) {
       updateProject(project.id, input);
-      showToast("Project updated.");
+      showToast("Project updated");
     } else {
       createProject(input);
-      showToast("Project created.");
+      showToast("Project created");
     }
 
     navigation.goBack();

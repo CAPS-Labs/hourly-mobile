@@ -157,10 +157,10 @@ export default function OpportunityEditorScreen() {
 
     if (editing) {
       updateOpportunity(editing.id, input);
-      showToast("Event updated.");
+      showToast("Event updated");
     } else {
       createOpportunity(input);
-      showToast(organizationWide ? "Event posted." : "Opportunity created.");
+      showToast(organizationWide ? "Event posted" : "Opportunity created");
     }
 
     navigation.goBack();
@@ -256,16 +256,12 @@ export default function OpportunityEditorScreen() {
         <View style={styles.TimeRow}>
           <View style={styles.TimeField}>
             <Text style={styles.FieldLabel}>Starts</Text>
-            <TimeField
-              value={startTime}
-              onChange={setStartTime}
-              accessibilityLabel="Starts"
-            />
+            <TimeField value={startTime} onChange={setStartTime} label="Starts" />
           </View>
 
           <View style={styles.TimeField}>
             <Text style={styles.FieldLabel}>Ends</Text>
-            <TimeField value={endTime} onChange={setEndTime} accessibilityLabel="Ends" />
+            <TimeField value={endTime} onChange={setEndTime} label="Ends" />
           </View>
         </View>
 

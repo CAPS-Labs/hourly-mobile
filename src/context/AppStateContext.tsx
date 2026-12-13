@@ -137,8 +137,13 @@ type AppState = {
   /** Give or take away the running of one project. */
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
-  /** Adds an approved registration to the roster; nothing if already there. */
-  addMember: (member: { id: string; name: string; role: OrganizationRole }) => void;
+  /**
+   * Adds an approved registration to the roster and saves it. Resolves to an
+   * error message when the roster could not be saved, and null on success.
+   */
+  addMember: (member: { id: string; name: string; role: OrganizationRole }) => Promise<
+    string | null
+  >;
   /**
    * Remove someone and everything they were part of. Resolves to an error
    * message when their hours could not be removed, and changes nothing then.
@@ -160,6 +165,9 @@ type AppState = {
 const AppStateContext = createContext<AppState | null>(null);
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The seeded roster, by id: kept apart from whoever joins later. */
+const SEEDED_MEMBER_IDS = new Set(MEMBERS.map((member) => member.id));
 
 /** The two seeded Coffee Bar shifts every account starts out signed up for. */
 const SEEDED_VIEWER_SIGN_UPS = [6, 9];
@@ -314,20 +322,36 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let stopped = false;
 
-    rosterRepository
-      .load()
+    // Nothing the admin changes is saved until the roster is read, so a read
+    // that failed once is worth two more tries before the app gives up on it.
+    const read = (attempt: number): Promise<Member[] | null> =>
+      rosterRepository.load().catch((error: unknown) => {
+        if (attempt >= 2) {
+          throw error;
+        }
+
+        return new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)).then(() =>
+          read(attempt + 1)
+        );
+      });
+
+    read(0)
       .then((stored) => {
         if (stopped) {
           return;
         }
 
-        if (stored.length > 0) {
+        if (stored) {
           setRosterMembers((current) => {
             const saved = new Map(stored.map((member) => [member.id, member]));
-            const merged = current.map((member) => saved.get(member.id) ?? member);
-            const known = new Set(merged.map((member) => member.id));
+            // A saved roster is the whole roster, deletions included. Only
+            // someone who joined on this phone while the read was running is
+            // kept, so a removed seeded member stays removed.
+            const joined = current.filter(
+              (member) => !saved.has(member.id) && !SEEDED_MEMBER_IDS.has(member.id)
+            );
 
-            return [...merged, ...stored.filter((member) => !known.has(member.id))];
+            return [...stored, ...joined];
           });
         }
 
@@ -847,12 +871,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addMember = useCallback(
-    (member: { id: string; name: string; role: OrganizationRole }) => {
-      setRosterMembers((current) =>
-        current.some((entry) => entry.id === member.id) ? current : [...current, member]
-      );
+    async (member: { id: string; name: string; role: OrganizationRole }): Promise<string | null> => {
+      if (rosterMembers.some((entry) => entry.id === member.id)) {
+        return null;
+      }
+
+      const next = [...rosterMembers, member];
+      setRosterMembers(next);
+
+      try {
+        await rosterRepository.save(next);
+        return null;
+      } catch {
+        return "They were approved, but the roster did not save. Try again.";
+      }
     },
-    []
+    [rosterMembers]
   );
 
   const removeMember = useCallback(
