@@ -105,7 +105,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
                 pressed && { opacity: 0.8 },
               ]}
             >
-              <Text style={styles.ButtonGhostText}>Enter the code instead</Text>
+              <Text style={styles.ButtonGhostText}>Enter the code manually</Text>
             </Pressable>
           </View>
         )}
