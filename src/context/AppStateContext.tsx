@@ -880,10 +880,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // screen still shows the request and approving again tries the same save.
       // The roster is saved even when the member is already listed, so a retry
       // after a failed save really writes this time.
-      try {
-        await rosterRepository.save(next);
-      } catch {
-        return "The roster did not save. Try again.";
+      if (rosterHydrated){
+        try {
+            await rosterRepository.save(next);
+        } catch {
+          return "The roster did not save. Try again.";
+        }
+      } else {
+        return "Roster failed to load. Please try again."
       }
 
       // Only now does the roster on screen gain the member.
