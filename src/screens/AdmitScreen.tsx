@@ -139,9 +139,9 @@ export default function AdmitScreen({ navigation }: Props) {
       }
 
       setNow(Date.now());
-      showToast("Room code made. Show it at the door");
+      showToast("Room code generated. Show it at the door");
     } catch {
-      setRoomError("The room code couldn't be made. Try again.");
+      setRoomError("The room code couldn't be generated. Try again.");
     } finally {
       setMakingRoom(false);
     }
@@ -150,9 +150,9 @@ export default function AdmitScreen({ navigation }: Props) {
   const closeRoom = async () => {
     try {
       await closeRoomCode();
-      showToast("Room code closed");
+      showToast("Room code deactivated. This room is closed");
     } catch {
-      showToast("The room code couldn't be closed. Try again", "error");
+      showToast("The room code couldn't be deactivated. Try again", "error");
     }
   };
 
