@@ -69,17 +69,36 @@ export default function AdmitScreen({ navigation }: Props) {
   const [now, setNow] = useState(Date.now());
 
   // Someone can ask to join while this screen is open, so the list is read
-  // again on a timer instead of only when the screen mounts.
+  // again on a timer instead of only when the screen mounts. The timer runs
+  // only while the screen has focus, so a screen behind another one is quiet.
   useEffect(() => {
-    void refreshWaiting();
+    let tick: ReturnType<typeof setInterval> | null = null;
 
-    const tick = setInterval(() => {
-      if (navigation.isFocused()) {
-        void refreshWaiting();
+    const start = () => {
+      stop();
+      void refreshWaiting();
+      tick = setInterval(() => void refreshWaiting(), 10_000);
+    };
+
+    const stop = () => {
+      if (tick) {
+        clearInterval(tick);
+        tick = null;
       }
-    }, 10_000);
+    };
 
-    return () => clearInterval(tick);
+    if (navigation.isFocused()) {
+      start();
+    }
+
+    const unsubscribeFocus = navigation.addListener("focus", start);
+    const unsubscribeBlur = navigation.addListener("blur", stop);
+
+    return () => {
+      unsubscribeFocus();
+      unsubscribeBlur();
+      stop();
+    };
   }, [navigation, refreshWaiting]);
 
   // The room closes by itself; the countdown only has to stay roughly right.
@@ -145,6 +164,22 @@ export default function AdmitScreen({ navigation }: Props) {
     setDecidingId(request.id);
 
     try {
+      // The roster is saved before the request is decided. A save that fails
+      // leaves the request in the waiting list, so approving again retries it
+      // instead of dropping someone the roster never kept.
+      if (status === "approved") {
+        const error = await addMember({
+          id: request.userId,
+          name: request.displayName,
+          role: "member",
+        });
+
+        if (error) {
+          showToast(`${request.displayName} was not added. ${error}`, "error");
+          return;
+        }
+      }
+
       const decided = await decideRegistration(request.id, status);
 
       if (!decided) {
@@ -153,17 +188,6 @@ export default function AdmitScreen({ navigation }: Props) {
       }
 
       if (status === "approved") {
-        const error = await addMember({
-          id: decided.userId,
-          name: decided.displayName,
-          role: "member",
-        });
-
-        if (error) {
-          showToast(error, "error");
-          return;
-        }
-
         showToast(`${decided.displayName} is on the roster`);
       } else {
         showToast(`${decided.displayName}'s request was denied`);

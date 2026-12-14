@@ -138,8 +138,9 @@ type AppState = {
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
   /**
-   * Adds an approved registration to the roster and saves it. Resolves to an
-   * error message when the roster could not be saved, and null on success.
+   * Adds an approved registration to the roster: the roster is saved first and
+   * the member appears only after the save works. Resolves to an error message
+   * when the roster could not be saved, and null on success.
    */
   addMember: (member: { id: string; name: string; role: OrganizationRole }) => Promise<
     string | null
@@ -872,19 +873,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const addMember = useCallback(
     async (member: { id: string; name: string; role: OrganizationRole }): Promise<string | null> => {
-      if (rosterMembers.some((entry) => entry.id === member.id)) {
-        return null;
-      }
+      const listed = rosterMembers.some((entry) => entry.id === member.id);
+      const next = listed ? rosterMembers : [...rosterMembers, member];
 
-      const next = [...rosterMembers, member];
-      setRosterMembers(next);
-
+      // The store goes first: if the save fails, nothing has changed, so the
+      // screen still shows the request and approving again tries the same save.
+      // The roster is saved even when the member is already listed, so a retry
+      // after a failed save really writes this time.
       try {
         await rosterRepository.save(next);
-        return null;
       } catch {
-        return "They were approved, but the roster did not save. Try again.";
+        return "The roster did not save. Try again.";
       }
+
+      // Only now does the roster on screen gain the member.
+      setRosterMembers((current) =>
+        current.some((entry) => entry.id === member.id) ? current : [...current, member]
+      );
+
+      return null;
     },
     [rosterMembers]
   );
