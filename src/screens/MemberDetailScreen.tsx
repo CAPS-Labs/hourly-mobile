@@ -54,7 +54,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back to roster"
+      accessibilityLabel="Return to the roster"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -206,8 +206,8 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                 accessibilityState={{ selected: coordinates }}
                 accessibilityLabel={
                   coordinates
-                    ? `Stop ${member.name} coordinating ${project.name}`
-                    : `Make ${member.name} coordinator of ${project.name}`
+                    ? `Remove ${member.name} as coordinator of ${project.name}`
+                    : `Set ${member.name} as coordinator of ${project.name}`
                 }
                 style={({ pressed }) => [
                   styles.ToggleButton,
@@ -279,7 +279,9 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: member.role === "admin" }}
                 accessibilityLabel={
-                  member.role === "admin" ? "Remove administrator" : "Make administrator"
+                  member.role === "admin"
+                    ? `Remove ${member.name} as administrator`
+                    : `Make ${member.name} an administrator`
                 }
                 style={({ pressed }) => [
                   styles.ToggleButton,
@@ -336,7 +338,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               placeholderTextColor="#777"
               autoCapitalize="none"
               autoCorrect={false}
-              accessibilityLabel="Type Confirm to remove"
+              accessibilityLabel="Type 'Confirm' to enable removing this member"
               style={styles.ModalInput}
             />
 
@@ -373,7 +375,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <Pressable
               onPress={closeRemove}
               accessibilityRole="button"
-              accessibilityLabel="Cancel removal"
+              accessibilityLabel="Cancel removal and keep this member"
               style={({ pressed }) => [
                 styles.ModalButton,
                 styles.ModalCancelButton,

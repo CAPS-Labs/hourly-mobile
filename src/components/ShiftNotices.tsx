@@ -27,7 +27,7 @@ export default function ShiftNotices() {
         <Pressable
           onPress={() => dismissShiftNotices(shown.map((notice) => notice.id))}
           accessibilityRole="button"
-          accessibilityLabel="Dismiss shift updates"
+          accessibilityLabel="Dismiss all shift updates"
           hitSlop={10}
           style={({ pressed }) => pressed && { opacity: 0.7 }}
         >

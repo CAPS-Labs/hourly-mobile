@@ -63,7 +63,7 @@ export default function CalendarMonth({
         <Pressable
           onPress={() => onChangeMonth(addMonths(month, -1))}
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
+          accessibilityLabel="Show the previous month"
           hitSlop={10}
           style={({ pressed }) => [styles.Arrow, pressed && { opacity: 0.6 }]}
         >
@@ -77,7 +77,7 @@ export default function CalendarMonth({
             <Pressable
               onPress={() => onChangeMonth(startOfMonth(new Date()))}
               accessibilityRole="button"
-              accessibilityLabel="Back to this month"
+              accessibilityLabel="Return to the current month"
               style={({ pressed }) => [styles.TodayPill, pressed && { opacity: 0.7 }]}
             >
               <Text style={styles.TodayPillText}>Today</Text>
@@ -87,7 +87,7 @@ export default function CalendarMonth({
           <Pressable
             onPress={() => onChangeMonth(addMonths(month, 1))}
             accessibilityRole="button"
-            accessibilityLabel="Next month"
+            accessibilityLabel="Show the next month"
             hitSlop={10}
             style={({ pressed }) => [styles.Arrow, pressed && { opacity: 0.6 }]}
           >
@@ -120,7 +120,7 @@ export default function CalendarMonth({
               key={key}
               onPress={() => onSelectDay(key)}
               accessibilityRole="button"
-              accessibilityLabel={`${new Date(
+              accessibilityLabel={`Select ${new Date(
                 month.getFullYear(),
                 month.getMonth(),
                 day

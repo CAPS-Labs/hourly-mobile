@@ -68,7 +68,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <Pressable
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel="Return to the previous registration screen"
           hitSlop={12}
           style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
         >
@@ -95,7 +95,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
-          accessibilityLabel="First name"
+          accessibilityLabel="Enter first name"
           style={styles.FieldInput}
         />
 
@@ -108,7 +108,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
-          accessibilityLabel="Last name"
+          accessibilityLabel="Enter last name"
           style={styles.FieldInput}
         />
         <Text style={styles.FieldHint}>This name appears on the roster and on your hours.</Text>
@@ -120,7 +120,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           placeholder="Dee's phone"
           placeholderTextColor="#777"
           autoCorrect={false}
-          accessibilityLabel="Device name"
+          accessibilityLabel="Enter device name"
           style={styles.FieldInput}
         />
 
@@ -128,7 +128,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           disabled={!canSubmit || busy}
           onPress={submit}
           accessibilityRole="button"
-          accessibilityLabel="Create account"
+          accessibilityLabel="Create this account"
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,

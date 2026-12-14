@@ -48,7 +48,7 @@ export default function SignUpConflictModal({
           <Pressable
             onPress={onConfirm}
             accessibilityRole="button"
-            accessibilityLabel={`Sign up for ${joining} anyway`}
+            accessibilityLabel={`Sign up for ${joining} despite the schedule conflict`}
             style={({ pressed }) => [styles.Confirm, pressed && { opacity: 0.85 }]}
           >
             <Text style={styles.ConfirmText}>Sign up anyway</Text>
@@ -57,7 +57,7 @@ export default function SignUpConflictModal({
           <Pressable
             onPress={onCancel}
             accessibilityRole="button"
-            accessibilityLabel="Keep my schedule"
+            accessibilityLabel="Cancel sign-up and keep my current schedule"
             style={({ pressed }) => [styles.Cancel, pressed && { opacity: 0.85 }]}
           >
             <Text style={styles.CancelText}>Keep my schedule</Text>

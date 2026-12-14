@@ -122,7 +122,7 @@ export default function EntryScreen({ navigation }: Props) {
           <Pressable
             onPress={() => navigation.navigate("Connect")}
             accessibilityRole="button"
-            accessibilityLabel="Change server"
+            accessibilityLabel="Change the server address"
             hitSlop={8}
           >
             <Text style={styles.LinkText}>Change</Text>
@@ -161,7 +161,7 @@ export default function EntryScreen({ navigation }: Props) {
               onPress={confirmConnect}
               accessibilityRole="button"
               accessibilityLabel={
-                confirm.host ? `Connect to ${confirm.host} and continue` : "Continue"
+                confirm.host ? `Connect to ${confirm.host} and continue` : "Continue to sign in"
               }
               style={({ pressed }) => [
                 styles.Button,
@@ -183,7 +183,7 @@ export default function EntryScreen({ navigation }: Props) {
             <Pressable
               onPress={() => setConfirm(null)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel"
+              accessibilityLabel="Cancel server connection"
               style={({ pressed }) => [
                 styles.Button,
                 styles.GhostButton,
@@ -199,7 +199,7 @@ export default function EntryScreen({ navigation }: Props) {
             <Pressable
               onPress={() => setScanVisible(true)}
               accessibilityRole="button"
-              accessibilityLabel="Scan a code"
+              accessibilityLabel="Open QR code scanner"
               style={({ pressed }) => [styles.ScanButton, pressed && { opacity: 0.85 }]}
             >
               <Text style={styles.ScanButtonText}>Scan a code</Text>
@@ -221,7 +221,7 @@ export default function EntryScreen({ navigation }: Props) {
               autoCorrect={false}
               returnKeyType="go"
               onSubmitEditing={() => void route(codeInput, false)}
-              accessibilityLabel="Twelve-character code"
+              accessibilityLabel="Enter the twelve-character code"
               style={styles.FieldInput}
             />
 
@@ -229,7 +229,7 @@ export default function EntryScreen({ navigation }: Props) {
               disabled={!codeInput.trim()}
               onPress={() => void route(codeInput, false)}
               accessibilityRole="button"
-              accessibilityLabel="Continue with code"
+              accessibilityLabel="Continue with the code you entered"
               style={({ pressed }) => [
                 styles.Button,
                 styles.ButtonPrimary,

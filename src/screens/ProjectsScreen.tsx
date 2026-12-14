@@ -55,7 +55,7 @@ export default function ProjectsScreen({ navigation }: Props) {
             <Pressable
               onPress={() => navigation.navigate("ProjectEditor", {})}
               accessibilityRole="button"
-              accessibilityLabel="Create a project"
+              accessibilityLabel="Create a new project"
               style={({ pressed }) => [styles.NewButton, pressed && { opacity: 0.75 }]}
             >
               <Text style={styles.NewButtonText}>＋ New</Text>
@@ -91,7 +91,7 @@ export default function ProjectsScreen({ navigation }: Props) {
               <Pressable
                 onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
                 accessibilityRole="button"
-                accessibilityLabel={`Open ${project.name}`}
+                accessibilityLabel={`Open project ${project.name}`}
                 style={({ pressed }) => [styles.ProjectMain, pressed && styles.CardPressed]}
               >
                 <View style={styles.ProjectInfo}>
@@ -121,7 +121,7 @@ export default function ProjectsScreen({ navigation }: Props) {
                       <Pressable
                         onPress={() => navigation.navigate("Requests")}
                         accessibilityRole="button"
-                        accessibilityLabel={`${pendingCount} pending requests for ${project.name}`}
+                        accessibilityLabel={`Review ${pendingCount} pending requests for ${project.name}`}
                         style={({ pressed }) => [styles.PendingChip, pressed && { opacity: 0.75 }]}
                       >
                         <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
@@ -131,7 +131,7 @@ export default function ProjectsScreen({ navigation }: Props) {
                     <Pressable
                       onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
                       accessibilityRole="button"
-                      accessibilityLabel={`Manage members of ${project.name}`}
+                      accessibilityLabel={`Open member management for ${project.name}`}
                       style={({ pressed }) => [styles.EditButton, pressed && { opacity: 0.75 }]}
                     >
                       <Text style={styles.EditButtonText}>Members</Text>
@@ -142,7 +142,7 @@ export default function ProjectsScreen({ navigation }: Props) {
                         navigation.navigate("ProjectEditor", { projectId: project.id })
                       }
                       accessibilityRole="button"
-                      accessibilityLabel={`Edit ${project.name}`}
+                      accessibilityLabel={`Edit project ${project.name}`}
                       style={({ pressed }) => [styles.EditButton, pressed && { opacity: 0.75 }]}
                     >
                       <Text style={styles.EditButtonText}>Edit</Text>
@@ -158,7 +158,7 @@ export default function ProjectsScreen({ navigation }: Props) {
           <Pressable
             onPress={() => navigation.navigate("JoinProjects")}
             accessibilityRole="button"
-            accessibilityLabel="Browse projects to join"
+            accessibilityLabel="Open the list of projects available to join"
             style={({ pressed }) => [styles.JoinCard, pressed && styles.CardPressed]}
           >
             <View style={styles.ProjectInfo}>

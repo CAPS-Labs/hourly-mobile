@@ -76,7 +76,7 @@ export default function WaitingScreen() {
         <Pressable
           onPress={poll}
           accessibilityRole="button"
-          accessibilityLabel="Check again"
+          accessibilityLabel="Check registration approval again"
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
@@ -90,7 +90,7 @@ export default function WaitingScreen() {
         <Pressable
           onPress={abandonPending}
           accessibilityRole="button"
-          accessibilityLabel="Use a different code"
+          accessibilityLabel="Enter a different code"
           style={({ pressed }) => [
             styles.Button,
             styles.GhostButton,

@@ -35,7 +35,7 @@ export default function SignedInScreen() {
         <Pressable
           onPress={dismissActivation}
           accessibilityRole="button"
-          accessibilityLabel="Continue into the app"
+          accessibilityLabel="Dismiss activation notice and continue"
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
@@ -49,7 +49,7 @@ export default function SignedInScreen() {
         <Pressable
           onPress={signOut}
           accessibilityRole="button"
-          accessibilityLabel="Sign out"
+          accessibilityLabel="Sign out of Hourly"
           style={({ pressed }) => [
             styles.Button,
             styles.GhostButton,

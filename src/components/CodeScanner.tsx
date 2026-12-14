@@ -61,7 +61,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel="Cancel scanning"
+                accessibilityLabel="Cancel QR code scanning"
                 style={({ pressed }) => [
                   styles.Button,
                   styles.ButtonGhost,
@@ -84,7 +84,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
               <Pressable
                 onPress={requestPermission}
                 accessibilityRole="button"
-                accessibilityLabel="Allow camera access"
+                accessibilityLabel="Allow camera access for QR code scanning"
                 style={({ pressed }) => [
                   styles.Button,
                   styles.ButtonPrimary,
@@ -98,7 +98,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Enter the code instead"
+              accessibilityLabel="Close scanner and enter the code manually"
               style={({ pressed }) => [
                 styles.Button,
                 styles.ButtonGhost,

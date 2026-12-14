@@ -31,7 +31,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel="Return to project details"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -104,7 +104,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
             <Pressable
               onPress={() => navigation.navigate("ProjectEditor", { projectId: project.id })}
               accessibilityRole="button"
-              accessibilityLabel={`Change access for ${project.name}`}
+              accessibilityLabel={`Change access settings for ${project.name}`}
               style={({ pressed }) => [styles.NoticeButton, pressed && { opacity: 0.75 }]}
             >
               <Text style={styles.NoticeButtonText}>Change access</Text>
@@ -131,7 +131,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                             setProjectMembership(project.id, entry.userId, "approved")
                           }
                           accessibilityRole="button"
-                          accessibilityLabel={`Approve ${memberName(entry.userId)}`}
+                          accessibilityLabel={`Approve ${memberName(entry.userId)} for this project`}
                           style={({ pressed }) => [
                             styles.ApproveButton,
                             pressed && { opacity: 0.75 },
@@ -143,7 +143,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                         <Pressable
                           onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
                           accessibilityRole="button"
-                          accessibilityLabel={`Deny ${memberName(entry.userId)}`}
+                          accessibilityLabel={`Deny ${memberName(entry.userId)} access to this project`}
                           style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
                         >
                           <Text style={styles.DenyText}>Deny</Text>
@@ -173,7 +173,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                   <Pressable
                     onPress={() => setProjectMembership(project.id, entry.userId, null)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Remove ${memberName(entry.userId)}`}
+                    accessibilityLabel={`Remove ${memberName(entry.userId)} from this project`}
                     style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
                   >
                     <Text style={styles.DenyText}>Remove</Text>
@@ -193,7 +193,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                     <Pressable
                       onPress={() => setProjectMembership(project.id, member.id, "approved")}
                       accessibilityRole="button"
-                      accessibilityLabel={`Add ${member.name}`}
+                      accessibilityLabel={`Add ${member.name} to this project`}
                       style={({ pressed }) => [styles.AddButton, pressed && { opacity: 0.75 }]}
                     >
                       <Text style={styles.AddText}>Add</Text>

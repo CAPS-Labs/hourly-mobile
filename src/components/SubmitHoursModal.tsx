@@ -166,7 +166,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
               placeholderTextColor="#777"
               autoCapitalize="words"
               autoCorrect={false}
-              accessibilityLabel="Project name"
+              accessibilityLabel="Enter project name"
               style={styles.FieldInput}
             />
           </>

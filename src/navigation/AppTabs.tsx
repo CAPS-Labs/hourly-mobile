@@ -53,7 +53,7 @@ export default function AppTabs() {
               <Pressable
                 onPress={retryCalendar}
                 accessibilityRole="button"
-                accessibilityLabel="Read the calendar again"
+                accessibilityLabel="Retry loading the calendar"
                 style={({ pressed }) => [styles.GateButton, pressed && { opacity: 0.85 }]}
               >
                 <Text style={styles.GateButtonText}>Try again</Text>

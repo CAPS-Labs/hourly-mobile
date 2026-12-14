@@ -85,7 +85,7 @@ export default function OpportunityEditorScreen() {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel="Return to the previous screen"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -194,7 +194,7 @@ export default function OpportunityEditorScreen() {
               <Pressable
                 onPress={() => setProjectId(null)}
                 accessibilityRole="button"
-                accessibilityLabel="Post to the whole organization"
+                accessibilityLabel="Set the opportunity audience to the whole organization"
                 style={({ pressed }) => [
                   styles.Pill,
                   organizationWide && styles.PillActive,
@@ -211,7 +211,7 @@ export default function OpportunityEditorScreen() {
                   key={entry.id}
                   onPress={() => setProjectId(entry.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Post to ${entry.name}`}
+                  accessibilityLabel={`Set the opportunity audience to ${entry.name}`}
                   style={({ pressed }) => [
                     styles.Pill,
                     projectId === entry.id && styles.PillActive,
@@ -292,7 +292,7 @@ export default function OpportunityEditorScreen() {
           disabled={!canSave}
           onPress={save}
           accessibilityRole="button"
-          accessibilityLabel={editing ? "Save changes" : "Post event"}
+          accessibilityLabel={editing ? "Save changes to this opportunity" : "Publish this event"}
           style={({ pressed }) => [
             styles.SaveButton,
             !canSave && styles.SaveButtonDisabled,

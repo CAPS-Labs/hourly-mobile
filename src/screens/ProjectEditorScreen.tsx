@@ -57,7 +57,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back to projects"
+      accessibilityLabel="Return to projects"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -167,7 +167,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
               onPress={() => setAccess(option.value)}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
-              accessibilityLabel={option.label}
+              accessibilityLabel={`Set project access to ${option.label}`}
               style={({ pressed }) => [
                 styles.AccessOption,
                 selected && styles.AccessOptionSelected,
@@ -210,7 +210,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
             <Pressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
-              accessibilityLabel={`Manage members of ${project.name}`}
+              accessibilityLabel={`Open member management for ${project.name}`}
               style={({ pressed }) => [styles.ManageButton, pressed && { opacity: 0.75 }]}
             >
               <Text style={styles.ManageButtonText}>Manage members</Text>
@@ -229,7 +229,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           disabled={!canSave}
           onPress={save}
           accessibilityRole="button"
-          accessibilityLabel={project ? "Save changes" : "Create project"}
+          accessibilityLabel={project ? `Save changes to ${project.name}` : "Create this project"}
           style={({ pressed }) => [
             styles.SaveButton,
             !canSave && styles.SaveButtonDisabled,

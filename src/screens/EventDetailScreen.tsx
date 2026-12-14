@@ -31,7 +31,7 @@ export default function EventDetailScreen({ navigation, route }: Props) {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back to home"
+      accessibilityLabel="Return to the home screen"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -138,7 +138,7 @@ function EventDetailBody({
         <Pressable
           onPress={onBack}
           accessibilityRole="button"
-          accessibilityLabel="Back to home"
+          accessibilityLabel="Return to the home screen"
           hitSlop={12}
           style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
         >
@@ -208,7 +208,7 @@ function EventDetailBody({
           <Pressable
             onPress={() => setSubmitVisible(true)}
             accessibilityRole="button"
-            accessibilityLabel={`Log hours for ${event.title}`}
+            accessibilityLabel={`Open the hours form for ${event.title}`}
             style={({ pressed }) => [styles.PrimaryButton, pressed && { opacity: 0.85 }]}
           >
             <Text style={styles.PrimaryText}>Log hours for this</Text>
@@ -220,7 +220,7 @@ function EventDetailBody({
             <Pressable
               onPress={onEdit}
               accessibilityRole="button"
-              accessibilityLabel={`Edit ${event.title}`}
+              accessibilityLabel={`Edit the ${event.title} event`}
               style={({ pressed }) => [styles.ManageButton, pressed && { opacity: 0.75 }]}
             >
               <Text style={styles.ManageButtonText}>Edit event</Text>
@@ -229,7 +229,7 @@ function EventDetailBody({
             <Pressable
               onPress={() => setCancelVisible(true)}
               accessibilityRole="button"
-              accessibilityLabel={`Cancel ${event.title}`}
+              accessibilityLabel={`Open cancellation confirmation for ${event.title}`}
               style={({ pressed }) => [styles.CancelButton, pressed && { opacity: 0.75 }]}
             >
               <Text style={styles.CancelButtonText}>Cancel event</Text>
@@ -259,7 +259,7 @@ function EventDetailBody({
                 onBack();
               }}
               accessibilityRole="button"
-              accessibilityLabel="Confirm cancel event"
+              accessibilityLabel="Confirm cancellation of this event"
               style={({ pressed }) => [
                 styles.ModalButton,
                 styles.ModalDanger,
@@ -272,7 +272,7 @@ function EventDetailBody({
             <Pressable
               onPress={() => setCancelVisible(false)}
               accessibilityRole="button"
-              accessibilityLabel="Keep event"
+              accessibilityLabel="Keep this event and close cancellation confirmation"
               style={({ pressed }) => [
                 styles.ModalButton,
                 styles.ModalKeep,

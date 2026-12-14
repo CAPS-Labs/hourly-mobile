@@ -54,7 +54,7 @@ export default function RosterScreen({ navigation }: Props) {
         <Pressable
           onPress={() => navigation.navigate("Admit")}
           accessibilityRole="button"
-          accessibilityLabel="Admission"
+          accessibilityLabel="Open admission and room code tools"
           style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
         >
           <View>
@@ -85,7 +85,7 @@ export default function RosterScreen({ navigation }: Props) {
             key={member.id}
             onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
             accessibilityRole="button"
-            accessibilityLabel={`Manage ${member.name}`}
+            accessibilityLabel={`Open details and actions for ${member.name}`}
             style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
           >
             <View style={styles.RowMain}>

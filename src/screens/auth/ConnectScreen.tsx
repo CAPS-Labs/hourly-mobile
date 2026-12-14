@@ -66,7 +66,7 @@ export default function ConnectScreen({ navigation }: Props) {
           <Pressable
             onPress={() => navigation.goBack()}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel="Return to the previous screen"
             hitSlop={12}
             style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
           >
@@ -91,7 +91,7 @@ export default function ConnectScreen({ navigation }: Props) {
             <Pressable
               onPress={confirm}
               accessibilityRole="button"
-              accessibilityLabel={`Connect to ${confirming}`}
+              accessibilityLabel={`Confirm and connect to ${confirming}`}
               style={({ pressed }) => [
                 styles.Button,
                 styles.ButtonPrimary,
@@ -107,7 +107,7 @@ export default function ConnectScreen({ navigation }: Props) {
                 setError(null);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Go back and edit the address"
+              accessibilityLabel="Return to the address field to edit it"
               style={({ pressed }) => [
                 styles.Button,
                 styles.GhostButton,
@@ -141,7 +141,7 @@ export default function ConnectScreen({ navigation }: Props) {
               keyboardType="url"
               returnKeyType="go"
               onSubmitEditing={checkAddress}
-              accessibilityLabel="Server address"
+              accessibilityLabel="Enter server address"
               style={styles.FieldInput}
             />
 
@@ -149,7 +149,7 @@ export default function ConnectScreen({ navigation }: Props) {
               disabled={!address.trim()}
               onPress={checkAddress}
               accessibilityRole="button"
-              accessibilityLabel="Continue"
+              accessibilityLabel="Continue to server confirmation"
               style={({ pressed }) => [
                 styles.Button,
                 styles.ButtonPrimary,

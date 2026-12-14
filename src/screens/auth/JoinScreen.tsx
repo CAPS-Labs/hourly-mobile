@@ -24,7 +24,7 @@ export default function JoinScreen({ navigation, route }: Props) {
         <Pressable
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel="Return to the previous screen"
           hitSlop={12}
           style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
         >
@@ -45,7 +45,7 @@ export default function JoinScreen({ navigation, route }: Props) {
         <Pressable
           onPress={() => navigation.navigate("Register", { ticket })}
           accessibilityRole="button"
-          accessibilityLabel={`Register with ${ticket.organization.name}`}
+          accessibilityLabel={`Continue registration with ${ticket.organization.name}`}
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,

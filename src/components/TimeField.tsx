@@ -81,7 +81,7 @@ export default function TimeField({ value, onChange, label }: Props) {
       <Pressable
         onPress={openSheet}
         accessibilityRole="button"
-        accessibilityLabel={`${label}, ${formatTime(value)}`}
+        accessibilityLabel={`Change ${label.toLowerCase()}, currently ${formatTime(value)}`}
         style={({ pressed }) => [styles.Field, pressed && { opacity: 0.85 }]}
       >
         <Text style={styles.FieldText}>{formatTime(value)}</Text>
@@ -104,7 +104,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                       onPress={() => setHour(toHour24(entry, meridiem))}
                       accessibilityRole="button"
                       accessibilityState={{ selected: entry === hour12 }}
-                      accessibilityLabel={`${entry} o'clock`}
+                      accessibilityLabel={`Set hour to ${entry}`}
                       style={({ pressed }) => [
                         styles.Option,
                         entry === hour12 && styles.OptionSelected,
@@ -130,7 +130,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                       onPress={() => setMinute(entry)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: entry === minute }}
-                      accessibilityLabel={`${entry} minutes`}
+                      accessibilityLabel={`Set minutes to ${entry}`}
                       style={({ pressed }) => [
                         styles.Option,
                         entry === minute && styles.OptionSelected,
@@ -156,7 +156,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                       onPress={() => setHour(toHour24(hour12, entry))}
                       accessibilityRole="button"
                       accessibilityState={{ selected: entry === meridiem }}
-                      accessibilityLabel={entry === "AM" ? "Morning" : "Afternoon or evening"}
+                      accessibilityLabel={entry === "AM" ? "Set time to AM" : "Set time to PM"}
                       style={({ pressed }) => [
                         styles.Option,
                         entry === meridiem && styles.OptionSelected,
@@ -180,7 +180,7 @@ export default function TimeField({ value, onChange, label }: Props) {
             <Pressable
               onPress={done}
               accessibilityRole="button"
-              accessibilityLabel="Use this time"
+              accessibilityLabel="Confirm selected time"
               style={({ pressed }) => [styles.Button, pressed && { opacity: 0.85 }]}
             >
               <Text style={styles.ButtonText}>Done</Text>
@@ -189,7 +189,7 @@ export default function TimeField({ value, onChange, label }: Props) {
             <Pressable
               onPress={() => setOpen(false)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel"
+              accessibilityLabel="Cancel and close time picker"
               style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>

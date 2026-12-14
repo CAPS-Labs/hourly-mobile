@@ -230,7 +230,7 @@ export default function AdmitScreen({ navigation }: Props) {
         <Pressable
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="Back to roster"
+          accessibilityLabel="Return to the roster"
           hitSlop={12}
           style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
         >
@@ -259,7 +259,7 @@ export default function AdmitScreen({ navigation }: Props) {
                   onPress={() => setMinutes(duration.minutes)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: minutes === duration.minutes }}
-                  accessibilityLabel={`Open for ${duration.label}`}
+                  accessibilityLabel={`Set room code duration to ${duration.label}`}
                   style={({ pressed }) => [
                     styles.Pill,
                     minutes === duration.minutes && styles.PillActive,
@@ -285,7 +285,7 @@ export default function AdmitScreen({ navigation }: Props) {
               placeholder="20"
               placeholderTextColor="#777"
               keyboardType="numeric"
-              accessibilityLabel="Places in this room"
+              accessibilityLabel="Enter the number of places in this room"
               style={styles.FieldInput}
             />
 
@@ -295,7 +295,7 @@ export default function AdmitScreen({ navigation }: Props) {
               disabled={!placesValid || makingRoom || !siteHost}
               onPress={makeRoom}
               accessibilityRole="button"
-              accessibilityLabel="Make a room code"
+              accessibilityLabel="Create a room code"
               style={({ pressed }) => [
                 styles.PrimaryButton,
                 (!placesValid || makingRoom || !siteHost) && styles.ButtonDisabled,
@@ -337,7 +337,7 @@ export default function AdmitScreen({ navigation }: Props) {
               disabled={makingRoom}
               onPress={makeRoom}
               accessibilityRole="button"
-              accessibilityLabel="Make a new room code"
+              accessibilityLabel="Replace the room code with a new code"
               style={({ pressed }) => [
                 styles.PrimaryButton,
                 makingRoom && styles.ButtonDisabled,
@@ -352,10 +352,10 @@ export default function AdmitScreen({ navigation }: Props) {
             <Pressable
               onPress={closeRoom}
               accessibilityRole="button"
-              accessibilityLabel="Void the room code"
+              accessibilityLabel="Deactivate the current room code"
               style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
             >
-              <Text style={styles.GhostButtonText}>Void this code</Text>
+              <Text style={styles.GhostButtonText}>Deactivate this code</Text>
             </Pressable>
           </View>
         )}
@@ -379,7 +379,7 @@ export default function AdmitScreen({ navigation }: Props) {
                   disabled={decidingId !== null}
                   onPress={() => decide(request, "approved")}
                   accessibilityRole="button"
-                  accessibilityLabel={`Approve ${request.displayName}`}
+                  accessibilityLabel={`Approve ${request.displayName}'s registration request`}
                   style={({ pressed }) => [
                     styles.ApproveButton,
                     decidingId !== null && styles.ButtonDisabled,
@@ -397,7 +397,7 @@ export default function AdmitScreen({ navigation }: Props) {
                   disabled={decidingId !== null}
                   onPress={() => decide(request, "denied")}
                   accessibilityRole="button"
-                  accessibilityLabel={`Deny ${request.displayName}`}
+                  accessibilityLabel={`Deny ${request.displayName}'s registration request`}
                   style={({ pressed }) => [
                     styles.DenyButton,
                     decidingId !== null && styles.ButtonDisabled,
@@ -431,7 +431,7 @@ export default function AdmitScreen({ navigation }: Props) {
           disabled={makingGrant}
           onPress={() => setPickerOpen(true)}
           accessibilityRole="button"
-          accessibilityLabel="Choose a person for a sign-in code"
+          accessibilityLabel="Open the sign-in code recipient picker"
           style={({ pressed }) => [
             styles.PrimaryButton,
             makingGrant && styles.ButtonDisabled,
@@ -460,7 +460,7 @@ export default function AdmitScreen({ navigation }: Props) {
                   key={member.id}
                   onPress={() => createGrant(member)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Make a sign-in code for ${member.name}`}
+                  accessibilityLabel={`Create a sign-in code for ${member.name}`}
                   style={({ pressed }) => [styles.MemberRow, pressed && { opacity: 0.75 }]}
                 >
                   <Text style={styles.MemberName}>{member.name}</Text>
@@ -474,7 +474,7 @@ export default function AdmitScreen({ navigation }: Props) {
             <Pressable
               onPress={() => setPickerOpen(false)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel"
+              accessibilityLabel="Cancel and close the recipient picker"
               style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
