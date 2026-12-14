@@ -897,7 +897,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       return null;
     },
-    [rosterMembers]
+    [rosterMembers, rosterHydrated]
   );
 
   const removeMember = useCallback(
