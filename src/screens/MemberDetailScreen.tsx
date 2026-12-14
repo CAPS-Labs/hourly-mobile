@@ -551,6 +551,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
     marginBottom: 10,
+    marginTop: 10,
   },
   CreateCodeButtonDisabled: {
     opacity: 0.5,
