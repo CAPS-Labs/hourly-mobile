@@ -256,12 +256,12 @@ export default function OpportunityEditorScreen() {
         <View style={styles.TimeRow}>
           <View style={styles.TimeField}>
             <Text style={styles.FieldLabel}>Starts</Text>
-            <TimeField value={startTime} onChange={setStartTime} label="Starts" />
+            <TimeField value={startTime} onChange={setStartTime} label="Start time" />
           </View>
 
           <View style={styles.TimeField}>
             <Text style={styles.FieldLabel}>Ends</Text>
-            <TimeField value={endTime} onChange={setEndTime} label="Ends" />
+            <TimeField value={endTime} onChange={setEndTime} label="End time" />
           </View>
         </View>
 
