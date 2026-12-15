@@ -325,18 +325,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
     // Nothing the admin changes is saved until the roster is read, so a read
     // that failed once is worth two more tries before the app gives up on it.
-    const read = (attempt: number): Promise<Member[] | null> =>
-      rosterRepository.load().catch((error: unknown) => {
+    async function readRoster(attempt: number): Promise<Member[] | null> {
+      try {
+        return await rosterRepository.load();
+      } catch (error: unknown) {
         if (attempt >= 2) {
           throw error;
         }
 
-        return new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)).then(() =>
-          read(attempt + 1)
-        );
-      });
+        await new Promise<null>((resolve) => setTimeout(resolve, 500));
+        return readRoster(attempt + 1);
+      }
+    }
 
-    read(0)
+    readRoster(0)
       .then((stored) => {
         if (stopped) {
           return;
