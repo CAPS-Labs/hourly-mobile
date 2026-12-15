@@ -24,16 +24,12 @@ export default function RequestsScreen({ navigation }: Props) {
     projectMemberships,
   } = useAppState();
 
-  // Opened from Home, this screen is the only one in the Projects stack, and
-  // going back would leave the tab. The tab navigator counts as a "back" for
-  // canGoBack, so only the stack's own depth is asked here.
-  const hasProjectsBehind = (navigation.getState()?.routes.length ?? 0) > 1;
-
+  // The back link always goes to the Projects list. Opened from Home, the
+  // Projects stack may hold no screen or a project behind Requests, so going
+  // back would leave the tab or land on that project instead of the list.
   const back = (
     <Pressable
-      onPress={() =>
-        hasProjectsBehind ? navigation.goBack() : navigation.navigate("ProjectsHome")
-      }
+      onPress={() => navigation.navigate("ProjectsHome")}
       accessibilityRole="button"
       accessibilityLabel="Return to projects"
       hitSlop={12}
