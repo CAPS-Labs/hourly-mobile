@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -102,14 +103,14 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
               grant. Switch it to Requests or Invite only to limit who can take part.
             </Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("ProjectEditor", { projectId: project.id })}
               accessibilityRole="button"
               accessibilityLabel={`Change access settings for ${project.name}`}
-              style={({ pressed }) => [styles.NoticeButton, pressed && { opacity: 0.75 }]}
+              style={styles.NoticeButton}
             >
               <Text style={styles.NoticeButtonText}>Change access</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         ) : (
           <>
@@ -130,28 +131,27 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                       <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
 
                       <View style={styles.MemberActions}>
-                        <Pressable
+                        <SquishyPressable
                           onPress={() =>
                             setProjectMembership(project.id, entry.userId, "approved")
                           }
                           accessibilityRole="button"
                           accessibilityLabel={`Approve ${memberName(entry.userId)} for this project`}
-                          style={({ pressed }) => [
-                            styles.ApproveButton,
-                            pressed && { opacity: 0.75 },
-                          ]}
+                          style={styles.ApproveButton}
+                          pressedScale={0.94}
                         >
                           <Text style={styles.ApproveText}>Approve</Text>
-                        </Pressable>
+                        </SquishyPressable>
 
-                        <Pressable
+                        <SquishyPressable
                           onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
                           accessibilityRole="button"
                           accessibilityLabel={`Deny ${memberName(entry.userId)} access to this project`}
-                          style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
+                          style={styles.DenyButton}
+                          pressedScale={0.94}
                         >
                           <Text style={styles.DenyText}>Deny</Text>
-                        </Pressable>
+                        </SquishyPressable>
                       </View>
                     </View>
                   ))
@@ -177,14 +177,15 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                 <View key={entry.userId} style={styles.MemberRow}>
                   <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
 
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => setProjectMembership(project.id, entry.userId, null)}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${memberName(entry.userId)} from this project`}
-                    style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
+                    style={styles.DenyButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.DenyText}>Remove</Text>
-                  </Pressable>
+                  </SquishyPressable>
                 </View>
               ))
             )}
@@ -197,14 +198,15 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                   <View key={member.id} style={styles.MemberRow}>
                     <Text style={styles.MemberName}>{member.name}</Text>
 
-                    <Pressable
+                    <SquishyPressable
                       onPress={() => setProjectMembership(project.id, member.id, "approved")}
                       accessibilityRole="button"
                       accessibilityLabel={`Add ${member.name} to this project`}
-                      style={({ pressed }) => [styles.AddButton, pressed && { opacity: 0.75 }]}
+                      style={styles.AddButton}
+                      pressedScale={0.94}
                     >
                       <Text style={styles.AddText}>Add</Text>
-                    </Pressable>
+                    </SquishyPressable>
                   </View>
                 ))}
               </>

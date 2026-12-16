@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SquishyPressable from "./SquishyPressable";
 import { hapticTick } from "../utils/haptics";
 
 export type TimeValue = {
@@ -236,15 +237,16 @@ export default function TimeField({ value, onChange, label }: Props) {
 
   return (
     <>
-      <Pressable
+      <SquishyPressable
         onPress={openSheet}
         accessibilityRole="button"
         accessibilityLabel={`${label} is ${formatTime(value)}. Opens the time picker to change it.`}
-        style={({ pressed }) => [styles.Field, pressed && { opacity: 0.85 }]}
+        style={styles.Field}
+        pressedScale={0.98}
       >
         <Text style={styles.FieldText}>{formatTime(value)}</Text>
         <Text style={styles.FieldHint}>Change</Text>
-      </Pressable>
+      </SquishyPressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.Backdrop} onPress={() => setOpen(false)}>
@@ -263,7 +265,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                   style={styles.ColumnList}
                 >
                   {HOURS.map((entry) => (
-                    <Pressable
+                    <SquishyPressable
                       key={entry}
                       onPress={() => pickHour(entry)}
                       onLayout={(event) => {
@@ -272,18 +274,15 @@ export default function TimeField({ value, onChange, label }: Props) {
                       accessibilityRole="button"
                       accessibilityState={{ selected: entry === hour12 }}
                       accessibilityLabel={`Set hour to ${entry}`}
-                      style={({ pressed }) => [
-                        styles.Option,
-                        entry === hour12 && styles.OptionSelected,
-                        pressed && { opacity: 0.8 },
-                      ]}
+                      style={[styles.Option, entry === hour12 && styles.OptionSelected]}
+                      pressedScale={0.93}
                     >
                       <Text
                         style={[styles.OptionText, entry === hour12 && styles.OptionTextSelected]}
                       >
                         {entry}
                       </Text>
-                    </Pressable>
+                    </SquishyPressable>
                   ))}
                 </ScrollView>
               </View>
@@ -298,7 +297,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                   style={styles.ColumnList}
                 >
                   {minutes.map((entry) => (
-                    <Pressable
+                    <SquishyPressable
                       key={entry}
                       onPress={() => pickMinute(entry)}
                       onLayout={(event) => {
@@ -307,11 +306,8 @@ export default function TimeField({ value, onChange, label }: Props) {
                       accessibilityRole="button"
                       accessibilityState={{ selected: entry === minute }}
                       accessibilityLabel={`Set minute to ${String(entry).padStart(2, "0")}`}
-                      style={({ pressed }) => [
-                        styles.Option,
-                        entry === minute && styles.OptionSelected,
-                        pressed && { opacity: 0.8 },
-                      ]}
+                      style={[styles.Option, entry === minute && styles.OptionSelected]}
+                      pressedScale={0.93}
                     >
                       <Text
                         style={[
@@ -321,7 +317,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                       >
                         {String(entry).padStart(2, "0")}
                       </Text>
-                    </Pressable>
+                    </SquishyPressable>
                   ))}
                 </ScrollView>
               </View>
@@ -330,7 +326,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                 <Text style={styles.ColumnLabel}>AM/PM</Text>
                 <View style={styles.ColumnList}>
                   {MERIDIEMS.map((entry) => (
-                    <Pressable
+                    <SquishyPressable
                       key={entry}
                       onPress={() => pickMeridiem(entry)}
                       accessibilityRole="button"
@@ -340,11 +336,8 @@ export default function TimeField({ value, onChange, label }: Props) {
                           ? "Set to AM, before noon"
                           : "Set to PM, after noon"
                       }
-                      style={({ pressed }) => [
-                        styles.Option,
-                        entry === meridiem && styles.OptionSelected,
-                        pressed && { opacity: 0.8 },
-                      ]}
+                      style={[styles.Option, entry === meridiem && styles.OptionSelected]}
+                      pressedScale={0.93}
                     >
                       <Text
                         style={[
@@ -354,7 +347,7 @@ export default function TimeField({ value, onChange, label }: Props) {
                       >
                         {entry}
                       </Text>
-                    </Pressable>
+                    </SquishyPressable>
                   ))}
                 </View>
               </View>
@@ -380,23 +373,23 @@ export default function TimeField({ value, onChange, label }: Props) {
               </Text>
             )}
 
-            <Pressable
+            <SquishyPressable
               onPress={done}
               accessibilityRole="button"
               accessibilityLabel={`Set ${label.toLowerCase()} to ${sheetTime} and close the picker`}
-              style={({ pressed }) => [styles.Button, pressed && { opacity: 0.85 }]}
+              style={styles.Button}
             >
               <Text style={styles.ButtonText}>Done</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setOpen(false)}
               accessibilityRole="button"
               accessibilityLabel="Close the time picker without changing the time"
-              style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
+              style={styles.GhostButton}
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
-            </Pressable>
+            </SquishyPressable>
           </Pressable>
         </Pressable>
       </Modal>

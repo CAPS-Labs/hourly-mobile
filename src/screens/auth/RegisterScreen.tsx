@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import MorphButton from "../../components/MorphButton";
 import { Colors } from "../../constants/colors";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
@@ -125,20 +126,20 @@ export default function RegisterScreen({ navigation, route }: Props) {
           style={styles.FieldInput}
         />
 
-        <Pressable
+        <MorphButton
           disabled={!canSubmit || busy}
           onPress={submit}
+          label={busy ? "Creating account…" : "Create account"}
           accessibilityRole="button"
           accessibilityLabel="Create this account"
-          style={({ pressed }) => [
+          style={[
             styles.Button,
             styles.ButtonPrimary,
             (!canSubmit || busy) && styles.ButtonDisabled,
-            pressed && { opacity: 0.85 },
           ]}
-        >
-          <Text style={styles.ButtonText}>{busy ? "Creating account…" : "Create account"}</Text>
-        </Pressable>
+          textStyle={styles.ButtonText}
+          morphWidth={false}
+        />
 
         {!canSubmit && (
           <Text style={styles.HintText}>Enter a first and last name.</Text>

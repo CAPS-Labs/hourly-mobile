@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import SquishyPressable from "../../components/SquishyPressable";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { authStyles as styles } from "./authStyles";
 
@@ -42,18 +43,14 @@ export default function JoinScreen({ navigation, route }: Props) {
           </Text>
         </View>
 
-        <Pressable
+        <SquishyPressable
           onPress={() => navigation.navigate("Register", { ticket })}
           accessibilityRole="button"
           accessibilityLabel={`Continue registration with ${ticket.organization.name}`}
-          style={({ pressed }) => [
-            styles.Button,
-            styles.ButtonPrimary,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.Button, styles.ButtonPrimary]}
         >
           <Text style={styles.ButtonText}>Continue</Text>
-        </Pressable>
+        </SquishyPressable>
 
       </ScrollView>
     </View>

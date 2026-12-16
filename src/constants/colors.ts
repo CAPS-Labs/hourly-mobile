@@ -7,6 +7,7 @@ export const Colors = {
   background: "rgb(22, 22, 22)",
   card: "#312d2d",
   primary: "rgb(54, 95, 49)",
+  primaryClear: "rgba(54, 95, 49, 0)",
   text: "#FFFFFF",
   secondaryText: "#B0B0B0",
 

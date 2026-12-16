@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
 import EmptyState from "../components/EmptyState";
 import HomeCalendar from "../components/HomeCalendar";
 import ShiftNotices from "../components/ShiftNotices";
+import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import AccountMenu from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
@@ -72,12 +73,14 @@ function MemberHome() {
           </View>
         </View>
 
-        <Pressable
+        <SquishyPressable
           onPress={() => setSubmitVisible(true)}
-          style={({ pressed }) => [styles.SubmitButton, pressed && styles.ButtonPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Submit hours"
+          style={styles.SubmitButton}
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
-        </Pressable>
+        </SquishyPressable>
 
         <ShiftNotices />
 
@@ -157,14 +160,14 @@ function AdminDashboard() {
           </Text>
 
           {pendingRequestCount > 0 && (
-            <Pressable
+            <SquishyPressable
               onPress={() => tabs?.navigate("Projects", { screen: "Requests" })}
               accessibilityRole="button"
               accessibilityLabel="Open pending project requests"
-              style={({ pressed }) => [styles.AttentionButton, pressed && { opacity: 0.8 }]}
+              style={styles.AttentionButton}
             >
               <Text style={styles.AttentionButtonText}>Review requests</Text>
-            </Pressable>
+            </SquishyPressable>
           )}
         </View>
 
@@ -308,10 +311,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
     letterSpacing: 0.3,
-  },
-  ButtonPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.97 }],
   },
   AttentionCard: {
     backgroundColor: Colors.card,

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SquishyPressable from "./SquishyPressable";
 import { useAuth } from "../context/AuthContext";
 import { useAppState } from "../context/AppStateContext";
 
@@ -46,19 +47,16 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
 
   return (
     <>
-      <Pressable
+      <SquishyPressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`Open account menu for ${session.displayName}`}
         hitSlop={8}
-        style={({ pressed }) => [
-          styles.Avatar,
-          inline && styles.AvatarInline,
-          pressed && { opacity: 0.8 },
-        ]}
+        style={[styles.Avatar, inline && styles.AvatarInline]}
+        pressedScale={0.92}
       >
         <Text style={styles.AvatarText}>{initialsFor(session.displayName)}</Text>
-      </Pressable>
+      </SquishyPressable>
 
       <Modal
         visible={open}
@@ -85,31 +83,23 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
             <View style={styles.Divider} />
             <Text style={styles.Meta}>{session.deviceLabel}</Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={signOut}
               accessibilityRole="button"
               accessibilityLabel="Sign out of Hourly"
-              style={({ pressed }) => [
-                styles.Button,
-                styles.SignOutButton,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.Button, styles.SignOutButton]}
             >
               <Text style={styles.SignOutText}>Sign out</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setOpen(false)}
               accessibilityRole="button"
               accessibilityLabel="Close account menu"
-              style={({ pressed }) => [
-                styles.Button,
-                styles.CancelButton,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.Button, styles.CancelButton]}
             >
               <Text style={styles.CancelText}>Cancel</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         </View>
       </Modal>

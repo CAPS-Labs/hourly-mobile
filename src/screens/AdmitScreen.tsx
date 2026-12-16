@@ -13,6 +13,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
 import EmptyState from "../components/EmptyState";
+import MorphButton from "../components/MorphButton";
+import SquishyPressable from "../components/SquishyPressable";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
@@ -255,17 +257,14 @@ export default function AdmitScreen({ navigation }: Props) {
             <Text style={styles.FieldLabel}>Open for</Text>
             <View style={styles.PillRow}>
               {DURATIONS.map((duration) => (
-                <Pressable
+                <SquishyPressable
                   key={duration.minutes}
                   onPress={() => setMinutes(duration.minutes)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: minutes === duration.minutes }}
                   accessibilityLabel={`Set room code duration to ${duration.label}`}
-                  style={({ pressed }) => [
-                    styles.Pill,
-                    minutes === duration.minutes && styles.PillActive,
-                    pressed && { opacity: 0.8 },
-                  ]}
+                  style={[styles.Pill, minutes === duration.minutes && styles.PillActive]}
+                  pressedScale={0.94}
                 >
                   <Text
                     style={[
@@ -275,7 +274,7 @@ export default function AdmitScreen({ navigation }: Props) {
                   >
                     {duration.label}
                   </Text>
-                </Pressable>
+                </SquishyPressable>
               ))}
             </View>
 
@@ -292,21 +291,19 @@ export default function AdmitScreen({ navigation }: Props) {
 
             {!!roomError && <Text style={styles.Error}>{roomError}</Text>}
 
-            <Pressable
+            <MorphButton
               disabled={!placesValid || makingRoom || !siteHost}
               onPress={makeRoom}
+              label={makingRoom ? "Making a code…" : "Make room code"}
               accessibilityRole="button"
               accessibilityLabel="Create a room code"
-              style={({ pressed }) => [
+              style={[
                 styles.PrimaryButton,
                 (!placesValid || makingRoom || !siteHost) && styles.ButtonDisabled,
-                pressed && { opacity: 0.85 },
               ]}
-            >
-              <Text style={styles.PrimaryButtonText}>
-                {makingRoom ? "Making a code…" : "Make room code"}
-              </Text>
-            </Pressable>
+              textStyle={styles.PrimaryButtonText}
+              morphWidth={false}
+            />
 
             {!siteHost && (
               <Text style={styles.Hint}>Connect to an organization before making a room code.</Text>
@@ -334,30 +331,25 @@ export default function AdmitScreen({ navigation }: Props) {
               Both the QR code and the typed code can be used to register.
             </Text>
 
-            <Pressable
+            <MorphButton
               disabled={makingRoom}
               onPress={makeRoom}
+              label={makingRoom ? "Making a code…" : "Make a new code"}
               accessibilityRole="button"
               accessibilityLabel="Replace the room code with a new code"
-              style={({ pressed }) => [
-                styles.PrimaryButton,
-                makingRoom && styles.ButtonDisabled,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={styles.PrimaryButtonText}>
-                {makingRoom ? "Making a code…" : "Make a new code"}
-              </Text>
-            </Pressable>
+              style={[styles.PrimaryButton, makingRoom && styles.ButtonDisabled]}
+              textStyle={styles.PrimaryButtonText}
+              morphWidth={false}
+            />
 
-            <Pressable
+            <SquishyPressable
               onPress={closeRoom}
               accessibilityRole="button"
               accessibilityLabel="Deactivate the current room code"
-              style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
+              style={styles.GhostButton}
             >
               <Text style={styles.GhostButtonText}>Deactivate this code</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
 
@@ -381,37 +373,37 @@ export default function AdmitScreen({ navigation }: Props) {
               </View>
 
               <View style={styles.RequestActions}>
-                <Pressable
+                <SquishyPressable
                   disabled={decidingId !== null}
                   onPress={() => decide(request, "approved")}
                   accessibilityRole="button"
                   accessibilityLabel={`Approve ${request.displayName}'s registration request`}
-                  style={({ pressed }) => [
+                  style={[
                     styles.ApproveButton,
                     decidingId !== null && styles.ButtonDisabled,
-                    pressed && { opacity: 0.85 },
                   ]}
+                  pressedScale={0.94}
                 >
                   {decidingId === request.id ? (
                     <ActivityIndicator color={Colors.text} />
                   ) : (
                     <Text style={styles.ApproveText}>Approve</Text>
                   )}
-                </Pressable>
+                </SquishyPressable>
 
-                <Pressable
+                <SquishyPressable
                   disabled={decidingId !== null}
                   onPress={() => decide(request, "denied")}
                   accessibilityRole="button"
                   accessibilityLabel={`Deny ${request.displayName}'s registration request`}
-                  style={({ pressed }) => [
+                  style={[
                     styles.DenyButton,
                     decidingId !== null && styles.ButtonDisabled,
-                    pressed && { opacity: 0.8 },
                   ]}
+                  pressedScale={0.94}
                 >
                   <Text style={styles.DenyText}>Deny</Text>
-                </Pressable>
+                </SquishyPressable>
               </View>
             </View>
           ))
@@ -433,21 +425,22 @@ export default function AdmitScreen({ navigation }: Props) {
           />
         )}
 
-        <Pressable
+        <MorphButton
           disabled={makingGrant}
           onPress={() => setPickerOpen(true)}
+          label={
+            makingGrant
+              ? "Making a code…"
+              : grant
+              ? "Make a code for someone else"
+              : "Choose a person"
+          }
           accessibilityRole="button"
           accessibilityLabel="Open the sign-in code recipient picker"
-          style={({ pressed }) => [
-            styles.PrimaryButton,
-            makingGrant && styles.ButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Text style={styles.PrimaryButtonText}>
-            {makingGrant ? "Making a code…" : grant ? "Make a code for someone else" : "Choose a person"}
-          </Text>
-        </Pressable>
+          style={[styles.PrimaryButton, makingGrant && styles.ButtonDisabled]}
+          textStyle={styles.PrimaryButtonText}
+          morphWidth={false}
+        />
       </ScrollView>
 
       <Modal
@@ -484,14 +477,14 @@ export default function AdmitScreen({ navigation }: Props) {
               ))}
             </ScrollView>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setPickerOpen(false)}
               accessibilityRole="button"
               accessibilityLabel="Cancel and close the recipient picker"
-              style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
+              style={styles.GhostButton}
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
-            </Pressable>
+            </SquishyPressable>
           </Pressable>
         </Pressable>
       </Modal>

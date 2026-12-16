@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -108,16 +109,17 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                     )}
                   </View>
 
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => requestProjectAccess(project.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`Submit a request to join ${project.name}`}
-                    style={({ pressed }) => [styles.RequestButton, pressed && { opacity: 0.75 }]}
+                    style={styles.RequestButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.RequestButtonText}>
                       {denied ? "Ask again" : "Request to join"}
                     </Text>
-                  </Pressable>
+                  </SquishyPressable>
                 </View>
               );
             })}
@@ -142,15 +144,16 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                     <Text style={styles.PendingChipText}>Pending</Text>
                   </View>
 
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => cancelProjectAccessRequest(project.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`Cancel your pending request to join ${project.name}`}
                     hitSlop={8}
-                    style={({ pressed }) => [styles.RecallButton, pressed && { opacity: 0.7 }]}
+                    style={styles.RecallButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.RecallText}>Cancel</Text>
-                  </Pressable>
+                  </SquishyPressable>
                 </View>
               </View>
             ))}

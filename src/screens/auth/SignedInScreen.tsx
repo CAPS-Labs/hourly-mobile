@@ -1,6 +1,7 @@
 import React from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 
+import SquishyPressable from "../../components/SquishyPressable";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
 
@@ -32,32 +33,23 @@ export default function SignedInScreen() {
           code.
         </Text>
 
-        <Pressable
+        <SquishyPressable
           onPress={dismissActivation}
           accessibilityRole="button"
           accessibilityLabel="Dismiss activation notice and continue"
-          style={({ pressed }) => [
-            styles.Button,
-            styles.ButtonPrimary,
-            styles.NoticeButton,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.Button, styles.ButtonPrimary, styles.NoticeButton]}
         >
           <Text style={styles.ButtonText}>Continue</Text>
-        </Pressable>
+        </SquishyPressable>
 
-        <Pressable
+        <SquishyPressable
           onPress={signOut}
           accessibilityRole="button"
           accessibilityLabel="Sign out of Hourly"
-          style={({ pressed }) => [
-            styles.Button,
-            styles.GhostButton,
-            pressed && { opacity: 0.8 },
-          ]}
+          style={[styles.Button, styles.GhostButton]}
         >
           <Text style={styles.GhostButtonText}>Sign out</Text>
-        </Pressable>
+        </SquishyPressable>
       </ScrollView>
     </View>
   );

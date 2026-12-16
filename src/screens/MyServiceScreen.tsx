@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
@@ -35,15 +36,14 @@ export default function MyServiceScreen() {
           <Text style={styles.HoursLabel}>Your Hours</Text>
         </View>
 
-        <Pressable
+        <SquishyPressable
           onPress={() => setSubmitVisible(true)}
-          style={({ pressed }) => [
-            styles.SubmitButton,
-            pressed && styles.ButtonPressed,
-          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Submit hours"
+          style={styles.SubmitButton}
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
-        </Pressable>
+        </SquishyPressable>
 
         {hoursByProject.length > 0 && (
           <>
@@ -143,10 +143,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
     letterSpacing: 0.3,
-  },
-  ButtonPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.97 }],
   },
   SectionTitle: {
     color: Colors.text,

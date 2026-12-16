@@ -1,7 +1,8 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { Colors, FontSize, Spacing } from "../constants/colors";
+import SquishyPressable from "./SquishyPressable";
 
 type EmptyStateProps = {
   /** Short line that names what is missing. */
@@ -30,14 +31,15 @@ export default function EmptyState({
       <Text style={styles.Message}>{message}</Text>
 
       {!!actionLabel && !!onAction && (
-        <Pressable
+        <SquishyPressable
           onPress={onAction}
           accessibilityRole="button"
           accessibilityLabel={actionLabel}
-          style={({ pressed }) => [styles.Action, pressed && { opacity: 0.75 }]}
+          style={styles.Action}
+          pressedScale={0.94}
         >
           <Text style={styles.ActionText}>{actionLabel}</Text>
-        </Pressable>
+        </SquishyPressable>
       )}
     </View>
   );

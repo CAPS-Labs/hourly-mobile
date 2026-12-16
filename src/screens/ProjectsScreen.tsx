@@ -1,8 +1,9 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -53,14 +54,15 @@ export default function ProjectsScreen({ navigation }: Props) {
           <Text style={styles.Title}>Projects</Text>
 
           {admin && (
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("ProjectEditor", {})}
               accessibilityRole="button"
               accessibilityLabel="Create a new project"
-              style={({ pressed }) => [styles.NewButton, pressed && { opacity: 0.75 }]}
+              style={styles.NewButton}
+              pressedScale={0.94}
             >
               <Text style={styles.NewButtonText}>＋ New</Text>
-            </Pressable>
+            </SquishyPressable>
           )}
         </View>
 
@@ -108,11 +110,12 @@ export default function ProjectsScreen({ navigation }: Props) {
 
           return (
             <View key={project.id} style={styles.ProjectCard}>
-              <Pressable
+              <SquishyPressable
                 onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
                 accessibilityRole="button"
                 accessibilityLabel={`Open project ${project.name}`}
-                style={({ pressed }) => [styles.ProjectMain, pressed && styles.CardPressed]}
+                style={styles.ProjectMain}
+                pressedScale={0.985}
               >
                 <View style={styles.ProjectInfo}>
                   <Text style={styles.ProjectName}>{project.name}</Text>
@@ -128,7 +131,7 @@ export default function ProjectsScreen({ navigation }: Props) {
                 </View>
 
                 <Text style={styles.Chevron}>›</Text>
-              </Pressable>
+              </SquishyPressable>
 
               {canManage && (
                 <View style={styles.AccessRow}>
@@ -138,35 +141,38 @@ export default function ProjectsScreen({ navigation }: Props) {
 
                   <View style={styles.AdminActions}>
                     {pendingCount > 0 && (
-                      <Pressable
+                      <SquishyPressable
                         onPress={() => navigation.navigate("Requests")}
                         accessibilityRole="button"
                         accessibilityLabel={`Review ${pendingCount} pending requests for ${project.name}`}
-                        style={({ pressed }) => [styles.PendingChip, pressed && { opacity: 0.75 }]}
+                        style={styles.PendingChip}
+                        pressedScale={0.94}
                       >
                         <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
-                      </Pressable>
+                      </SquishyPressable>
                     )}
 
-                    <Pressable
+                    <SquishyPressable
                       onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
                       accessibilityRole="button"
                       accessibilityLabel={`Open member management for ${project.name}`}
-                      style={({ pressed }) => [styles.EditButton, pressed && { opacity: 0.75 }]}
+                      style={styles.EditButton}
+                      pressedScale={0.94}
                     >
                       <Text style={styles.EditButtonText}>Members</Text>
-                    </Pressable>
+                    </SquishyPressable>
 
-                    <Pressable
+                    <SquishyPressable
                       onPress={() =>
                         navigation.navigate("ProjectEditor", { projectId: project.id })
                       }
                       accessibilityRole="button"
                       accessibilityLabel={`Edit project ${project.name}`}
-                      style={({ pressed }) => [styles.EditButton, pressed && { opacity: 0.75 }]}
+                      style={styles.EditButton}
+                      pressedScale={0.94}
                     >
                       <Text style={styles.EditButtonText}>Edit</Text>
-                    </Pressable>
+                    </SquishyPressable>
                   </View>
                 </View>
               )}
@@ -175,11 +181,12 @@ export default function ProjectsScreen({ navigation }: Props) {
         })}
 
         {!admin && joinable.length > 0 && (
-          <Pressable
+          <SquishyPressable
             onPress={() => navigation.navigate("JoinProjects")}
             accessibilityRole="button"
             accessibilityLabel="Open the list of projects available to join"
-            style={({ pressed }) => [styles.JoinCard, pressed && styles.CardPressed]}
+            style={styles.JoinCard}
+            pressedScale={0.98}
           >
             <View style={styles.ProjectInfo}>
               <Text style={styles.JoinTitle}>Explore other projects</Text>
@@ -191,7 +198,7 @@ export default function ProjectsScreen({ navigation }: Props) {
             </View>
 
             <Text style={styles.Chevron}>›</Text>
-          </Pressable>
+          </SquishyPressable>
         )}
       </ScrollView>
     </View>
@@ -246,9 +253,6 @@ const styles = StyleSheet.create({
   ProjectMain: {
     flexDirection: "row",
     alignItems: "center",
-  },
-  CardPressed: {
-    opacity: 0.8,
   },
   ProjectInfo: {
     flex: 1,

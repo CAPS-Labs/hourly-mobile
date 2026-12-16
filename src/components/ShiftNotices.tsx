@@ -1,7 +1,8 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SquishyPressable from "./SquishyPressable";
 import { useAppState } from "../context/AppStateContext";
 import { loggedAtLabel } from "../domain/dates";
 
@@ -24,15 +25,15 @@ export default function ShiftNotices() {
       <View style={styles.Header}>
         <Text style={styles.Title}>Shift updates</Text>
 
-        <Pressable
+        <SquishyPressable
           onPress={() => dismissShiftNotices(shown.map((notice) => notice.id))}
           accessibilityRole="button"
           accessibilityLabel="Dismiss all shift updates"
           hitSlop={10}
-          style={({ pressed }) => pressed && { opacity: 0.7 }}
+          pressedScale={0.92}
         >
           <Text style={styles.Dismiss}>Dismiss</Text>
-        </Pressable>
+        </SquishyPressable>
       </View>
 
       {shown.map((notice) => (

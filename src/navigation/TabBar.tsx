@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Platform, StyleSheet, Text, View } from "react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors, FontSize } from "../constants/colors";
 
 /** Width of the active underline marker in pixels. */
@@ -82,7 +83,7 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
           };
 
           return (
-            <Pressable
+            <SquishyPressable
               key={route.key}
               onPress={onPress}
               accessibilityRole="tab"
@@ -91,12 +92,13 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
                 options.tabBarAccessibilityLabel ??
                 (typeof label === "string" ? label : route.name)
               }
-              style={({ pressed }) => [styles.Tab, pressed && !focused && { opacity: 0.7 }]}
+              style={styles.Tab}
+              pressedScale={0.94}
             >
               <Text style={[styles.Label, focused ? styles.LabelActive : styles.LabelInactive]}>
                 {label}
               </Text>
-            </Pressable>
+            </SquishyPressable>
           );
         })}
       </View>

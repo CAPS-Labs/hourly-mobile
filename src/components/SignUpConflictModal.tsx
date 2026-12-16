@@ -1,7 +1,8 @@
 import React from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SquishyPressable from "./SquishyPressable";
 import { eventWhenLabel } from "../domain/dates";
 import type { Opportunity } from "../types/models";
 
@@ -45,23 +46,23 @@ export default function SignUpConflictModal({
             </View>
           ))}
 
-          <Pressable
+          <SquishyPressable
             onPress={onConfirm}
             accessibilityRole="button"
             accessibilityLabel={`Sign up for ${joining} despite the schedule conflict`}
-            style={({ pressed }) => [styles.Confirm, pressed && { opacity: 0.85 }]}
+            style={styles.Confirm}
           >
             <Text style={styles.ConfirmText}>Sign up anyway</Text>
-          </Pressable>
+          </SquishyPressable>
 
-          <Pressable
+          <SquishyPressable
             onPress={onCancel}
             accessibilityRole="button"
             accessibilityLabel="Cancel sign-up and keep my current schedule"
-            style={({ pressed }) => [styles.Cancel, pressed && { opacity: 0.85 }]}
+            style={styles.Cancel}
           >
             <Text style={styles.CancelText}>Keep my schedule</Text>
-          </Pressable>
+          </SquishyPressable>
         </View>
       </View>
     </Modal>

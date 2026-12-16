@@ -4,6 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import CalendarMonth, { CalendarMark } from "./CalendarMonth";
+import SquishyPressable from "./SquishyPressable";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -114,14 +115,15 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
         <Text style={styles.CardTitle}>Calendar</Text>
 
         {onCreateEvent && (
-          <Pressable
+          <SquishyPressable
             onPress={onCreateEvent}
             accessibilityRole="button"
             accessibilityLabel="Create a new event"
-            style={({ pressed }) => [styles.CreateButton, pressed && { opacity: 0.75 }]}
+            style={styles.CreateButton}
+            pressedScale={0.94}
           >
             <Text style={styles.CreateText}>＋ Event</Text>
-          </Pressable>
+          </SquishyPressable>
         )}
       </View>
 

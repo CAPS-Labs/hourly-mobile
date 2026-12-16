@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import MorphButton from "../components/MorphButton";
 import SignUpConflictModal from "../components/SignUpConflictModal";
+import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
@@ -187,53 +189,49 @@ function EventDetailBody({
               <Text style={styles.FullButtonText}>Full · 0 spots left</Text>
             </View>
           ) : (
-            <Pressable
+            <MorphButton
               onPress={() => (signedUp ? toggleOpportunitySignUp(event.id) : startSignUp())}
+              label={signedUp ? "Signed Up ✓" : "Sign Up"}
+              active={signedUp}
               accessibilityRole="button"
               accessibilityLabel={signedUp ? `Withdraw from ${event.title}` : `Sign up for ${event.title}`}
-              style={({ pressed }) => [
-                styles.PrimaryButton,
-                signedUp && styles.PrimaryButtonActive,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={[styles.PrimaryText, signedUp && styles.PrimaryTextActive]}>
-                {signedUp ? "Signed Up ✓" : "Sign Up"}
-              </Text>
-            </Pressable>
+              style={styles.PrimaryButton}
+              textStyle={styles.PrimaryText}
+              morphWidth={false}
+            />
           )
         )}
 
         {ended && canLogHours && (
-          <Pressable
+          <SquishyPressable
             onPress={() => setSubmitVisible(true)}
             accessibilityRole="button"
             accessibilityLabel={`Open the hours form for ${event.title}`}
-            style={({ pressed }) => [styles.PrimaryButton, pressed && { opacity: 0.85 }]}
+            style={styles.PrimaryButton}
           >
             <Text style={styles.PrimaryText}>Log hours for this</Text>
-          </Pressable>
+          </SquishyPressable>
         )}
 
         {canManage && (
           <View style={styles.ManageRow}>
-            <Pressable
+            <SquishyPressable
               onPress={onEdit}
               accessibilityRole="button"
               accessibilityLabel={`Edit the ${event.title} event`}
-              style={({ pressed }) => [styles.ManageButton, pressed && { opacity: 0.75 }]}
+              style={styles.ManageButton}
             >
               <Text style={styles.ManageButtonText}>Edit event</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setCancelVisible(true)}
               accessibilityRole="button"
               accessibilityLabel={`Open cancellation confirmation for ${event.title}`}
-              style={({ pressed }) => [styles.CancelButton, pressed && { opacity: 0.75 }]}
+              style={styles.CancelButton}
             >
               <Text style={styles.CancelButtonText}>Cancel event</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
       </ScrollView>
@@ -252,7 +250,7 @@ function EventDetailBody({
               it. This cannot be undone.
             </Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => {
                 cancelOpportunity(event.id);
                 setCancelVisible(false);
@@ -260,27 +258,19 @@ function EventDetailBody({
               }}
               accessibilityRole="button"
               accessibilityLabel="Confirm cancellation of this event"
-              style={({ pressed }) => [
-                styles.ModalButton,
-                styles.ModalDanger,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.ModalButton, styles.ModalDanger]}
             >
               <Text style={styles.ModalButtonText}>Cancel event</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setCancelVisible(false)}
               accessibilityRole="button"
               accessibilityLabel="Keep this event and close cancellation confirmation"
-              style={({ pressed }) => [
-                styles.ModalButton,
-                styles.ModalKeep,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.ModalButton, styles.ModalKeep]}
             >
               <Text style={styles.ModalKeepText}>Keep event</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         </View>
       </Modal>
@@ -376,19 +366,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 20,
   },
-  PrimaryButtonActive: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
   PrimaryText: {
     color: Colors.text,
     fontSize: 16,
     fontWeight: "600",
     letterSpacing: 0.3,
-  },
-  PrimaryTextActive: {
-    color: Colors.secondaryText,
   },
   FullButton: {
     borderRadius: 999,

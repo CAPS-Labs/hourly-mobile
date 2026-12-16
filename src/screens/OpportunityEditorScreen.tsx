@@ -6,6 +6,7 @@ import type { RouteProp } from "@react-navigation/native";
 import CalendarMonth from "../components/CalendarMonth";
 import TimeField from "../components/TimeField";
 import type { TimeValue } from "../components/TimeField";
+import SquishyPressable from "../components/SquishyPressable";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
@@ -191,32 +192,26 @@ export default function OpportunityEditorScreen() {
           <>
             <Text style={styles.FieldLabel}>Who sees it</Text>
             <View style={styles.PillRow}>
-              <Pressable
+              <SquishyPressable
                 onPress={() => setProjectId(null)}
                 accessibilityRole="button"
                 accessibilityLabel="Set the opportunity audience to the whole organization"
-                style={({ pressed }) => [
-                  styles.Pill,
-                  organizationWide && styles.PillActive,
-                  pressed && { opacity: 0.8 },
-                ]}
+                style={[styles.Pill, organizationWide && styles.PillActive]}
+                pressedScale={0.94}
               >
                 <Text style={[styles.PillText, organizationWide && styles.PillTextActive]}>
                   Everyone
                 </Text>
-              </Pressable>
+              </SquishyPressable>
 
               {projects.map((entry) => (
-                <Pressable
+                <SquishyPressable
                   key={entry.id}
                   onPress={() => setProjectId(entry.id)}
                   accessibilityRole="button"
                   accessibilityLabel={`Set the opportunity audience to ${entry.name}`}
-                  style={({ pressed }) => [
-                    styles.Pill,
-                    projectId === entry.id && styles.PillActive,
-                    pressed && { opacity: 0.8 },
-                  ]}
+                  style={[styles.Pill, projectId === entry.id && styles.PillActive]}
+                  pressedScale={0.94}
                 >
                   <Text
                     style={[
@@ -226,7 +221,7 @@ export default function OpportunityEditorScreen() {
                   >
                     {entry.name}
                   </Text>
-                </Pressable>
+                </SquishyPressable>
               ))}
             </View>
           </>
@@ -288,21 +283,17 @@ export default function OpportunityEditorScreen() {
           </>
         )}
 
-        <Pressable
+        <SquishyPressable
           disabled={!canSave}
           onPress={save}
           accessibilityRole="button"
           accessibilityLabel={editing ? "Save changes to this opportunity" : "Publish this event"}
-          style={({ pressed }) => [
-            styles.SaveButton,
-            !canSave && styles.SaveButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.SaveButton, !canSave && styles.SaveButtonDisabled]}
         >
           <Text style={styles.SaveButtonText}>
             {editing ? "Save changes" : organizationWide ? "Post event" : "Create opportunity"}
           </Text>
-        </Pressable>
+        </SquishyPressable>
 
         {!canSave && (
           <Text style={styles.Hint}>

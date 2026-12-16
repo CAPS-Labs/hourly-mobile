@@ -3,6 +3,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
+import MorphButton from "../components/MorphButton";
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -14,6 +16,18 @@ import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "MemberDetail">;
+
+/** Soft toggle colours used by the coordinator and administrator switches. */
+const TOGGLE_PALETTE = {
+  idle: { background: Colors.surfaceSoft, border: Colors.borderStrong, text: Colors.text },
+  active: { background: Colors.successSoft, border: Colors.successBorder, text: Colors.success },
+};
+
+/** The sign-in code button does not change colour, only its label. */
+const CODE_BUTTON_PALETTE = {
+  idle: { background: Colors.surfaceBold, border: Colors.border, text: Colors.text },
+  active: { background: Colors.surfaceBold, border: Colors.border, text: Colors.text },
+};
 
 /**
  * One volunteer from the roster: their hours by project, what they logged
@@ -207,8 +221,10 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <View key={project.id} style={styles.ActionRow}>
               <Text style={styles.ActionLabel}>{project.name}</Text>
 
-              <Pressable
+              <MorphButton
                 onPress={() => setCoordinator(project.id, member.id, !coordinates)}
+                label={coordinates ? "Stop coordinating" : "Make coordinator"}
+                active={coordinates}
                 accessibilityRole="button"
                 accessibilityState={{ selected: coordinates }}
                 accessibilityLabel={
@@ -216,16 +232,12 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                     ? `Remove ${member.name} as coordinator of ${project.name}`
                     : `Set ${member.name} as coordinator of ${project.name}`
                 }
-                style={({ pressed }) => [
-                  styles.ToggleButton,
-                  coordinates && styles.ToggleButtonOn,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Text style={[styles.ToggleText, coordinates && styles.ToggleTextOn]}>
-                  {coordinates ? "Stop coordinating" : "Make coordinator"}
-                </Text>
-              </Pressable>
+                style={styles.ToggleButton}
+                textStyle={styles.ToggleText}
+                palette={TOGGLE_PALETTE}
+                borderWidth={{ idle: 1, active: 1 }}
+                pressedScale={0.94}
+              />
             </View>
           );
         })}
@@ -252,25 +264,28 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
           />
         )}
 
-        <Pressable
+        <MorphButton
           disabled={creatingGrant}
           onPress={createGrant}
+          label={
+            creatingGrant
+              ? "Making a code…"
+              : grant
+              ? "Create a new code"
+              : "Create sign-in code"
+          }
           accessibilityRole="button"
           accessibilityLabel={
             grant
               ? `Create a new sign-in code for ${member.name}`
               : `Create a sign-in code for ${member.name}`
           }
-          style={({ pressed }) => [
-            styles.CreateCodeButton,
-            creatingGrant && styles.CreateCodeButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Text style={styles.CreateCodeText}>
-            {creatingGrant ? "Making a code…" : grant ? "Create a new code" : "Create sign-in code"}
-          </Text>
-        </Pressable>
+          style={[styles.CreateCodeButton, creatingGrant && styles.CreateCodeButtonDisabled]}
+          textStyle={styles.CreateCodeText}
+          palette={CODE_BUTTON_PALETTE}
+          borderWidth={{ idle: 1, active: 1 }}
+          morphWidth={false}
+        />
 
         {!isSelf && (
           <>
@@ -279,10 +294,12 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <View style={styles.ActionRow}>
               <Text style={styles.ActionLabel}>Administrator</Text>
 
-              <Pressable
+              <MorphButton
                 onPress={() =>
                   setMemberRole(member.id, member.role === "admin" ? "member" : "admin")
                 }
+                label={member.role === "admin" ? "Remove administrator" : "Make administrator"}
+                active={member.role === "admin"}
                 accessibilityRole="button"
                 accessibilityState={{ selected: member.role === "admin" }}
                 accessibilityLabel={
@@ -290,28 +307,22 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                     ? `Remove ${member.name} as administrator`
                     : `Make ${member.name} an administrator`
                 }
-                style={({ pressed }) => [
-                  styles.ToggleButton,
-                  member.role === "admin" && styles.ToggleButtonOn,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Text
-                  style={[styles.ToggleText, member.role === "admin" && styles.ToggleTextOn]}
-                >
-                  {member.role === "admin" ? "Remove administrator" : "Make administrator"}
-                </Text>
-              </Pressable>
+                style={styles.ToggleButton}
+                textStyle={styles.ToggleText}
+                palette={TOGGLE_PALETTE}
+                borderWidth={{ idle: 1, active: 1 }}
+                pressedScale={0.94}
+              />
             </View>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setRemoveOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${member.name} from the organization`}
-              style={({ pressed }) => [styles.DangerRow, pressed && { opacity: 0.8 }]}
+              style={styles.DangerRow}
             >
               <Text style={styles.DangerText}>Remove from organization</Text>
-            </Pressable>
+            </SquishyPressable>
           </>
         )}
 
@@ -351,7 +362,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
             {removeError && <Text style={styles.ModalError}>{removeError}</Text>}
 
-            <Pressable
+            <SquishyPressable
               disabled={!canRemove}
               onPress={async () => {
                 const error = await removeMember(member.id);
@@ -369,28 +380,23 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               }}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${member.name} from ${organization.name}`}
-              style={({ pressed }) => [
+              style={[
                 styles.ModalButton,
                 styles.ModalDangerButton,
                 !canRemove && styles.ModalButtonDisabled,
-                pressed && { opacity: 0.85 },
               ]}
             >
               <Text style={styles.ModalDangerText}>Remove</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={closeRemove}
               accessibilityRole="button"
               accessibilityLabel="Cancel removal and keep this member"
-              style={({ pressed }) => [
-                styles.ModalButton,
-                styles.ModalCancelButton,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.ModalButton, styles.ModalCancelButton]}
             >
               <Text style={styles.ModalCancelText}>Cancel</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         </View>
       </Modal>
@@ -527,17 +533,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     flexShrink: 0,
   },
-  ToggleButtonOn: {
-    borderColor: Colors.successBorder,
-    backgroundColor: Colors.successSoft,
-  },
   ToggleText: {
-    color: Colors.text,
     fontSize: 13,
     fontWeight: "600",
-  },
-  ToggleTextOn: {
-    color: Colors.success,
   },
   CodeError: {
     color: Colors.danger,

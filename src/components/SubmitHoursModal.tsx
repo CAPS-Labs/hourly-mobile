@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import MorphButton from "./MorphButton";
+import SquishyPressable from "./SquishyPressable";
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
@@ -150,14 +152,17 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         />
 
         <Text style={styles.FieldLabel}>Project</Text>
-        <Pressable
+        <SquishyPressable
           onPress={() => setPickerVisible(true)}
-          style={({ pressed }) => [styles.SelectInput, pressed && { opacity: 0.8 }]}
+          accessibilityRole="button"
+          accessibilityLabel="Choose a project"
+          style={styles.SelectInput}
+          pressedScale={0.98}
         >
           <Text style={selectorLabel ? styles.SelectValue : styles.SelectPlaceholder}>
             {selectorLabel ?? "Choose a project"}
           </Text>
-        </Pressable>
+        </SquishyPressable>
 
         {unpostedSelected && (
           <>
@@ -188,29 +193,29 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
 
         {!!submitError && <Text style={styles.ErrorText}>{submitError}</Text>}
 
-        <Pressable
+        <MorphButton
           disabled={!canSubmit || submitting}
           onPress={handleSubmit}
-          style={({ pressed }) => [
+          label={submitting ? "Submitting…" : "Submit Hours"}
+          accessibilityRole="button"
+          accessibilityLabel="Submit hours"
+          style={[
             styles.Button,
             styles.ButtonPrimary,
             (!canSubmit || submitting) && styles.ButtonDisabled,
-            pressed && { opacity: 0.8 },
           ]}
-        >
-          <Text style={styles.ButtonText}>{submitting ? "Submitting…" : "Submit Hours"}</Text>
-        </Pressable>
+          textStyle={styles.ButtonText}
+          morphWidth={false}
+        />
 
-        <Pressable
+        <SquishyPressable
           onPress={close}
-          style={({ pressed }) => [
-            styles.Button,
-            styles.ButtonGhost,
-            pressed && { opacity: 0.8 },
-          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel and close the hours form"
+          style={[styles.Button, styles.ButtonGhost]}
         >
           <Text style={styles.ButtonGhostText}>Cancel</Text>
-        </Pressable>
+        </SquishyPressable>
       </View>
 
       <Modal
@@ -267,15 +272,14 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
               </Text>
             </Pressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setPickerVisible(false)}
-              style={({ pressed }) => [
-                styles.PickerCancel,
-                pressed && { opacity: 0.8 },
-              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Close the project picker"
+              style={styles.PickerCancel}
             >
               <Text style={styles.PickerCancelText}>Cancel</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         </View>
       </Modal>

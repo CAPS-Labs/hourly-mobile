@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect } from "react";
-import { AppState, Pressable, ScrollView, Text, View } from "react-native";
+import { AppState, ScrollView, Text, View } from "react-native";
 
+import SquishyPressable from "../../components/SquishyPressable";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
 
@@ -73,32 +74,23 @@ export default function WaitingScreen() {
           <Text style={styles.StatusText}>Waiting</Text>
         </View>
 
-        <Pressable
+        <SquishyPressable
           onPress={poll}
           accessibilityRole="button"
           accessibilityLabel="Check registration approval again"
-          style={({ pressed }) => [
-            styles.Button,
-            styles.ButtonPrimary,
-            styles.NoticeButton,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.Button, styles.ButtonPrimary, styles.NoticeButton]}
         >
           <Text style={styles.ButtonText}>Check again</Text>
-        </Pressable>
+        </SquishyPressable>
 
-        <Pressable
+        <SquishyPressable
           onPress={abandonPending}
           accessibilityRole="button"
           accessibilityLabel="Enter a different code"
-          style={({ pressed }) => [
-            styles.Button,
-            styles.GhostButton,
-            pressed && { opacity: 0.8 },
-          ]}
+          style={[styles.Button, styles.GhostButton]}
         >
           <Text style={styles.GhostButtonText}>Use a different code</Text>
-        </Pressable>
+        </SquishyPressable>
       </ScrollView>
     </View>
   );

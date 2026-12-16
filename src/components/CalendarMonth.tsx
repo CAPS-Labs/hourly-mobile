@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SquishyPressable from "./SquishyPressable";
 import {
   addMonths,
   dateKeyOf,
@@ -60,39 +61,42 @@ export default function CalendarMonth({
   return (
     <View>
       <View style={styles.Header}>
-        <Pressable
+        <SquishyPressable
           onPress={() => onChangeMonth(addMonths(month, -1))}
           accessibilityRole="button"
           accessibilityLabel="Show the previous month"
           hitSlop={10}
-          style={({ pressed }) => [styles.Arrow, pressed && { opacity: 0.6 }]}
+          style={styles.Arrow}
+          pressedScale={0.9}
         >
           <Text style={styles.ArrowText}>‹</Text>
-        </Pressable>
+        </SquishyPressable>
 
         <Text style={styles.MonthLabel}>{monthLabel(month)}</Text>
 
         <View style={styles.HeaderRight}>
           {!viewingThisMonth && (
-            <Pressable
+            <SquishyPressable
               onPress={() => onChangeMonth(startOfMonth(new Date()))}
               accessibilityRole="button"
               accessibilityLabel="Return to the current month"
-              style={({ pressed }) => [styles.TodayPill, pressed && { opacity: 0.7 }]}
+              style={styles.TodayPill}
+              pressedScale={0.94}
             >
               <Text style={styles.TodayPillText}>Today</Text>
-            </Pressable>
+            </SquishyPressable>
           )}
 
-          <Pressable
+          <SquishyPressable
             onPress={() => onChangeMonth(addMonths(month, 1))}
             accessibilityRole="button"
             accessibilityLabel="Show the next month"
             hitSlop={10}
-            style={({ pressed }) => [styles.Arrow, pressed && { opacity: 0.6 }]}
+            style={styles.Arrow}
+            pressedScale={0.9}
           >
             <Text style={styles.ArrowText}>›</Text>
-          </Pressable>
+          </SquishyPressable>
         </View>
       </View>
 

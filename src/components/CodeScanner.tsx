@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SquishyPressable from "./SquishyPressable";
 
 type CodeScannerProps = {
   visible: boolean;
@@ -58,18 +59,14 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
                 Point the camera at the QR code your coordinator or administrator is showing.
               </Text>
 
-              <Pressable
+              <SquishyPressable
                 onPress={onClose}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel QR code scanning"
-                style={({ pressed }) => [
-                  styles.Button,
-                  styles.ButtonGhost,
-                  pressed && { opacity: 0.8 },
-                ]}
+                style={[styles.Button, styles.ButtonGhost]}
               >
                 <Text style={styles.ButtonGhostText}>Cancel</Text>
-              </Pressable>
+              </SquishyPressable>
             </View>
           </>
         ) : (
@@ -81,32 +78,24 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
             </Text>
 
             {!!permission?.canAskAgain && (
-              <Pressable
+              <SquishyPressable
                 onPress={requestPermission}
                 accessibilityRole="button"
                 accessibilityLabel="Allow camera access for QR code scanning"
-                style={({ pressed }) => [
-                  styles.Button,
-                  styles.ButtonPrimary,
-                  pressed && { opacity: 0.85 },
-                ]}
+                style={[styles.Button, styles.ButtonPrimary]}
               >
                 <Text style={styles.ButtonText}>Allow camera</Text>
-              </Pressable>
+              </SquishyPressable>
             )}
 
-            <Pressable
+            <SquishyPressable
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close scanner and enter the code manually"
-              style={({ pressed }) => [
-                styles.Button,
-                styles.ButtonGhost,
-                pressed && { opacity: 0.8 },
-              ]}
+              style={[styles.Button, styles.ButtonGhost]}
             >
               <Text style={styles.ButtonGhostText}>Enter the code manually</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
       </View>

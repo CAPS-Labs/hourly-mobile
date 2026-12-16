@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -111,35 +112,38 @@ export default function RequestsScreen({ navigation }: Props) {
                 <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
 
                 <View style={styles.RowActions}>
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => setProjectMembership(project.id, entry.userId, "approved")}
                     accessibilityRole="button"
                     accessibilityLabel={`Approve ${memberName(entry.userId)} to join ${project.name}`}
-                    style={({ pressed }) => [styles.ApproveButton, pressed && { opacity: 0.75 }]}
+                    style={styles.ApproveButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.ApproveText}>Approve</Text>
-                  </Pressable>
+                  </SquishyPressable>
 
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
                     accessibilityRole="button"
                     accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
-                    style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
+                    style={styles.DenyButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.DenyText}>Deny</Text>
-                  </Pressable>
+                  </SquishyPressable>
                 </View>
               </View>
             ))}
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
               accessibilityLabel={`Open member management for ${project.name}`}
-              style={({ pressed }) => [styles.ManageLink, pressed && { opacity: 0.7 }]}
+              style={styles.ManageLink}
+              pressedScale={0.96}
             >
               <Text style={styles.ManageLinkText}>Manage {project.name} members ›</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         ))}
       </ScrollView>

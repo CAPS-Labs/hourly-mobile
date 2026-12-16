@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
@@ -162,17 +163,14 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           const selected = option.value === access;
 
           return (
-            <Pressable
+            <SquishyPressable
               key={option.value}
               onPress={() => setAccess(option.value)}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               accessibilityLabel={`Set project access to ${option.label}`}
-              style={({ pressed }) => [
-                styles.AccessOption,
-                selected && styles.AccessOptionSelected,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.AccessOption, selected && styles.AccessOptionSelected]}
+              pressedScale={0.98}
             >
               <View style={styles.AccessOptionHeader}>
                 <Text style={[styles.AccessOptionLabel, selected && styles.AccessOptionLabelOn]}>
@@ -181,7 +179,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
                 {selected && <Text style={styles.AccessCheck}>✓</Text>}
               </View>
               <Text style={styles.AccessOptionDetail}>{option.detail}</Text>
-            </Pressable>
+            </SquishyPressable>
           );
         })}
 
@@ -207,14 +205,14 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
                   } you added can see this project.`}
             </Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
               accessibilityLabel={`Open member management for ${project.name}`}
-              style={({ pressed }) => [styles.ManageButton, pressed && { opacity: 0.75 }]}
+              style={styles.ManageButton}
             >
               <Text style={styles.ManageButtonText}>Manage members</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         ) : (
           access !== "open" && (
@@ -225,21 +223,17 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           )
         )}
 
-        <Pressable
+        <SquishyPressable
           disabled={!canSave}
           onPress={save}
           accessibilityRole="button"
           accessibilityLabel={project ? `Save changes to ${project.name}` : "Create this project"}
-          style={({ pressed }) => [
-            styles.SaveButton,
-            !canSave && styles.SaveButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.SaveButton, !canSave && styles.SaveButtonDisabled]}
         >
           <Text style={styles.SaveButtonText}>
             {project ? "Save changes" : "Create project"}
           </Text>
-        </Pressable>
+        </SquishyPressable>
 
         {!canSave && <Text style={styles.Hint}>Give the project a name to save it.</Text>}
       </ScrollView>

@@ -3,6 +3,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
+import MorphButton from "../components/MorphButton";
+import SquishyPressable from "../components/SquishyPressable";
 import SignUpConflictModal from "../components/SignUpConflictModal";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
@@ -117,25 +119,25 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
 
         {canManage && (
           <View style={styles.AdminActions}>
-            <Pressable
+            <SquishyPressable
               onPress={() =>
                 navigation.navigate("OpportunityEditor", { projectId: project.id })
               }
               accessibilityRole="button"
               accessibilityLabel={`Create an opportunity for ${project.name}`}
-              style={({ pressed }) => [styles.NewOpportunityButton, pressed && { opacity: 0.8 }]}
+              style={styles.NewOpportunityButton}
             >
               <Text style={styles.NewOpportunityText}>＋ New opportunity</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
               accessibilityLabel={`Open member management for ${project.name}`}
-              style={({ pressed }) => [styles.MembersButton, pressed && { opacity: 0.75 }]}
+              style={styles.MembersButton}
             >
               <Text style={styles.MembersButtonText}>Members</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
 
@@ -150,14 +152,14 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                 : "This project is limited to its members. Request access and an admin will approve or deny it."}
             </Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("JoinProjects")}
               accessibilityRole="button"
               accessibilityLabel="Open the list of projects available to join"
-              style={({ pressed }) => [styles.AccessButton, pressed && { opacity: 0.75 }]}
+              style={styles.AccessButton}
             >
               <Text style={styles.AccessButtonText}>Browse projects to join</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
 
@@ -230,24 +232,20 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                     <Text style={styles.LockedChipText}>Full</Text>
                   </View>
                 ) : (
-                  <Pressable
+                  <MorphButton
                     onPress={() => startSignUp(opportunity)}
-                    accessibilityRole="button"
+                    label={signedUp ? "Signed Up ✓" : "Sign Up"}
+                    active={signedUp}
                     accessibilityLabel={
                       signedUp
                         ? `Withdraw from ${opportunity.title}`
                         : `Sign up for ${opportunity.title}`
                     }
-                    style={({ pressed }) => [
-                      styles.SignUpButton,
-                      signedUp && styles.SignUpButtonActive,
-                      pressed && { opacity: 0.8 },
-                    ]}
-                  >
-                    <Text style={[styles.SignUpText, signedUp && styles.SignUpTextActive]}>
-                      {signedUp ? "Signed Up ✓" : "Sign Up"}
-                    </Text>
-                  </Pressable>
+                    accessibilityRole="button"
+                    style={styles.SignUpButton}
+                    textStyle={styles.SignUpText}
+                    pressedScale={0.94}
+                  />
                 )}
               </View>
             );
@@ -447,23 +445,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   SignUpButton: {
-    backgroundColor: Colors.primary,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 999,
   },
-  SignUpButtonActive: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
   SignUpText: {
-    color: Colors.text,
     fontSize: 13,
     fontWeight: "600",
-  },
-  SignUpTextActive: {
-    color: Colors.secondaryText,
   },
   LockedChip: {
     backgroundColor: Colors.borderFaint,
