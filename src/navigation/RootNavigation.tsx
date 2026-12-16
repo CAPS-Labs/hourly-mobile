@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { NavigationContainer } from "@react-navigation/native";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
 import LoadingScreen from "../components/LoadingScreen";
 import { Colors } from "../constants/colors";
@@ -30,7 +30,11 @@ export default function RootNavigation() {
         // resume on the Register screen it came from, and a signed-out one
         // must not resume Waiting.
         <NavigationContainer key={status}>
-          <View style={{ flex: 1, backgroundColor: Colors.background }}>
+          <View 
+            aria-hidden={!loadingDone}
+            style={{ flex: 1, backgroundColor: Colors.background }}
+            {...Platform.OS === "web" ? {inert: !loadingDone} : null}>
+
             {status === "active" ? (
               justActivated && session ? (
                 <SignedInScreen />
