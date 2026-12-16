@@ -13,6 +13,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -138,6 +139,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -259,6 +261,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
         {!canSave && <Text style={styles.Hint}>Give the project a name to save it.</Text>}
       </ScrollView>
+      <KeyboardDismissBar />
     </KeyboardAvoidingView>
   );
 }

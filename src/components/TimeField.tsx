@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 
+import KeyboardDismissBar from "./KeyboardDismissBar";
 import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 
@@ -257,6 +258,8 @@ export default function TimeField({ value, onChange, label }: Props) {
                   ref={(node) => {
                     hourScroll.current = node as unknown as Scrollable | null;
                   }}
+                  keyboardDismissMode="on-drag"
+                  keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                   style={styles.ColumnList}
                 >
@@ -292,6 +295,8 @@ export default function TimeField({ value, onChange, label }: Props) {
                   ref={(node) => {
                     minuteScroll.current = node as unknown as Scrollable | null;
                   }}
+                  keyboardDismissMode="on-drag"
+                  keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                   style={styles.ColumnList}
                 >
@@ -398,6 +403,7 @@ export default function TimeField({ value, onChange, label }: Props) {
             </Pressable>
             </Pressable>
           </Pressable>
+          <KeyboardDismissBar />
         </KeyboardAvoidingView>
       </Modal>
     </>

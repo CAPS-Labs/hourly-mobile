@@ -19,6 +19,7 @@ import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
@@ -334,10 +335,11 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         onRequestClose={closeRemove}
       >
         <KeyboardAvoidingView
-          style={styles.ModalBackdrop}
+          style={styles.ModalRoot}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
         >
+          <View style={styles.ModalBackdrop}>
           <View style={styles.ModalCard}>
             <Text style={styles.ModalTitle}>Remove from organization?</Text>
             <Text style={styles.ModalBody}>
@@ -401,6 +403,8 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               <Text style={styles.ModalCancelText}>Cancel</Text>
             </Pressable>
           </View>
+          </View>
+          <KeyboardDismissBar />
         </KeyboardAvoidingView>
       </Modal>
     </View>
@@ -576,6 +580,9 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 15,
     fontWeight: "600",
+  },
+  ModalRoot: {
+    flex: 1,
   },
   ModalBackdrop: {
     flex: 1,

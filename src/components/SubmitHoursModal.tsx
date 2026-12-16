@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 
+import KeyboardDismissBar from "./KeyboardDismissBar";
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
@@ -148,6 +149,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       >
         <ScrollView
           contentContainerStyle={styles.Content}
+          keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -232,6 +234,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
           <Text style={styles.ButtonGhostText}>Cancel</Text>
         </Pressable>
         </ScrollView>
+        <KeyboardDismissBar />
       </KeyboardAvoidingView>
 
       <Modal

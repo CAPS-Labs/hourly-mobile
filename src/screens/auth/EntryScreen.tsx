@@ -11,6 +11,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
@@ -126,6 +127,7 @@ export default function EntryScreen({ navigation }: Props) {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -261,6 +263,7 @@ export default function EntryScreen({ navigation }: Props) {
           </>
         )}
       </ScrollView>
+      <KeyboardDismissBar />
 
       <CodeScanner
         visible={scanVisible}

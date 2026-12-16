@@ -14,6 +14,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
@@ -232,6 +233,8 @@ export default function AdmitScreen({ navigation }: Props) {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <Pressable
@@ -451,6 +454,7 @@ export default function AdmitScreen({ navigation }: Props) {
           </Text>
         </Pressable>
       </ScrollView>
+      <KeyboardDismissBar />
 
       <Modal
         visible={pickerOpen}

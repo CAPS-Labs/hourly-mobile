@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import { normalizeHostInput } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
@@ -72,6 +73,7 @@ export default function ConnectScreen({ navigation }: Props) {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -178,6 +180,7 @@ export default function ConnectScreen({ navigation }: Props) {
           </>
         )}
       </ScrollView>
+      <KeyboardDismissBar />
     </KeyboardAvoidingView>
   );
 }

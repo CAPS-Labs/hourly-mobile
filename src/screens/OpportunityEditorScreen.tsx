@@ -13,6 +13,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 
 import CalendarMonth from "../components/CalendarMonth";
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import TimeField from "../components/TimeField";
 import type { TimeValue } from "../components/TimeField";
 import { useToast } from "../components/Toast";
@@ -185,6 +186,7 @@ export default function OpportunityEditorScreen() {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -333,6 +335,7 @@ export default function OpportunityEditorScreen() {
           </Text>
         )}
       </ScrollView>
+      <KeyboardDismissBar />
     </KeyboardAvoidingView>
   );
 }

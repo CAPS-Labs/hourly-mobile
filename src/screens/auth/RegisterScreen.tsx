@@ -11,6 +11,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
@@ -75,6 +76,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -161,6 +163,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
       </ScrollView>
+      <KeyboardDismissBar />
     </KeyboardAvoidingView>
   );
 }
