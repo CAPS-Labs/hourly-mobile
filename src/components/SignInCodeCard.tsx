@@ -7,6 +7,8 @@ import { formatCode } from "../domain/codes";
 
 type Props = {
   code: string;
+  /** The person this code signs in, shown on the card so the admin can check it. */
+  personName: string;
   /** The organization host for the QR payload. Without one, only the typed code is shown. */
   host?: string;
   /** One line about how long the code works. */
@@ -20,11 +22,15 @@ type Props = {
  * the phone knows its organization host, the same code is also shown as a QR
  * that a signed-out phone can scan.
  */
-export default function SignInCodeCard({ code, host, meta, hint }: Props) {
+export default function SignInCodeCard({ code, personName, host, meta, hint }: Props) {
   const qrHost = host?.trim() ?? "";
 
   return (
     <View style={styles.Card}>
+      <View style={styles.PersonPill}>
+        <Text style={styles.PersonText}>Sign-in code for {personName}</Text>
+      </View>
+
       {!!qrHost && (
         <View style={styles.QRWrap}>
           <QRCode
@@ -57,6 +63,21 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 10,
     alignItems: "center",
+  },
+  PersonPill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(143, 208, 138, 0.45)",
+    backgroundColor: "rgba(143, 208, 138, 0.14)",
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    marginBottom: 14,
+  },
+  PersonText: {
+    color: "#8FD08A",
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
   },
   QRWrap: {
     backgroundColor: "#ffffff",

@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
 import SignInCodeCard from "../components/SignInCodeCard";
+import { useToast } from "../components/Toast";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
@@ -34,6 +35,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
   } = useAppState();
 
   const { host, session, issueEnrollmentGrant } = useAuth();
+  const { showToast } = useToast();
 
   const [removeOpen, setRemoveOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -121,6 +123,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
       });
 
       setGrant(issued);
+      showToast(`Sign-in code made for ${member.name}`);
     } catch {
       setGrantError("The code couldn't be made. Try again.");
     } finally {
@@ -237,6 +240,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         {!!grant && (
           <SignInCodeCard
             code={grant.code}
+            personName={member.name}
             host={siteHost}
             meta="One use only · expires an hour after it was made"
             hint={
