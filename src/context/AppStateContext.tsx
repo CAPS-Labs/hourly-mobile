@@ -320,12 +320,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // The roster outlives the app process too: role changes and the people an
   // admin approved have to be there after a relaunch. A failed read leaves the
   // seeded roster unwritten, so it cannot erase what is on the phone.
-  useEffect(() => {
-    let stopped = false;
 
     // Nothing the admin changes is saved until the roster is read, so a read
     // that failed once is worth two more tries before the app gives up on it.
-    async function readRoster(attempt: number): Promise<Member[] | null> {
+    async function readRoster(attempt: number = 0): Promise<Member[] | null> {
       try {
         return await rosterRepository.load();
       } catch (error: unknown) {
@@ -338,26 +336,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    readRoster(0)
+    // A saved roster is the whole roster, deletions included. Only someone who
+    // joined on this phone while the read was running is kept.
+    function mergeStoredRoster(stored: Member[], current: Member[]): Member[] {
+      const saved = new Set(stored.map((member) => member.id));
+      const joined = current.filter(
+        (member) => !saved.has(member.id) && !SEEDED_MEMBER_IDS.has(member.id)
+      );
+    
+      return [...stored, ...joined];
+    }
+
+
+  useEffect(() => {
+    let stopped = false;
+
+    readRoster()
       .then((stored) => {
         if (stopped) {
           return;
         }
 
         if (stored) {
-          setRosterMembers((current) => {
-            const saved = new Map(stored.map((member) => [member.id, member]));
-            // A saved roster is the whole roster, deletions included. Only
-            // someone who joined on this phone while the read was running is
-            // kept, so a removed seeded member stays removed.
-            const joined = current.filter(
-              (member) => !saved.has(member.id) && !SEEDED_MEMBER_IDS.has(member.id)
-            );
-
-            return [...stored, ...joined];
-          });
+          setRosterMembers((current) => mergeStoredRoster(stored, current));
         }
-
         setRosterHydrated(true);
       })
       .catch(() => undefined);
@@ -366,15 +368,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       stopped = true;
     };
   }, []);
-
-  // Only after a successful read, so an empty start cannot erase the roster.
-  useEffect(() => {
-    if (!rosterHydrated) {
-      return;
-    }
-
-    void rosterRepository.save(rosterMembers).catch(() => undefined);
-  }, [rosterHydrated, rosterMembers]);
 
   // Shifts, who is on them and the projects made here all have to outlive the
   // app process, and each is kept with the people it belongs to: a project's
