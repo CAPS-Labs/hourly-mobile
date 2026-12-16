@@ -13,8 +13,9 @@ import ProjectsStack, { ProjectsStackParamList } from "./ProjectsStack";
 import RosterStack, { RosterStackParamList } from "./RosterStack";
 
 /**
- * The signed-in tabs. The first one is the roster for an admin and My Service
- * for everyone else: an admin manages and views rather than logging hours.
+ * The signed-in tabs. Home opens first for everyone. The first tab item is the
+ * roster for an admin and My Service for everyone else: an admin manages and
+ * views rather than logging hours.
  */
 export type AppTabsParamList = {
   MyService: NavigatorScreenParams<RosterStackParamList> | undefined;
@@ -68,6 +69,7 @@ export default function AppTabs() {
       {calendarReady && (
         <Tab.Navigator
           key={admin ? "admin" : "member"}
+          initialRouteName="Home"
           screenOptions={{
             // Bottom Tab Bar
             tabBarStyle: {
@@ -76,12 +78,13 @@ export default function AppTabs() {
             },
             tabBarActiveTintColor: "#ffffff",
             tabBarInactiveTintColor: "#686868",
-            // No icons on purpose: the labels carry the bar. Without an icon the
-            // navigator would draw a placeholder glyph above every label and push
-            // the label against the bottom edge, so the label sits beside (in
-            // practice: centred on) the empty icon slot instead.
+            // No icons on purpose: the labels carry the bar. Hide the empty
+            // icon slot and reset its label margins, so each label centers in its
+            // equal-width tab instead of shifting beside a blank icon.
             tabBarIcon: () => null,
+            tabBarIconStyle: { display: "none" },
             tabBarLabelPosition: "beside-icon",
+            tabBarLabelStyle: { marginStart: 0, marginEnd: 0 },
   
             // Header
             headerShown: false,
