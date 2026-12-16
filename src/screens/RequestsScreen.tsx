@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
@@ -23,6 +24,7 @@ export default function RequestsScreen({ navigation }: Props) {
     setProjectMembership,
     projectMemberships,
   } = useAppState();
+  const { showToast } = useToast();
 
   // The back link always goes to the Projects list. Opened from Home, the
   // Projects stack may hold no screen or a project behind Requests, so going
@@ -71,6 +73,21 @@ export default function RequestsScreen({ navigation }: Props) {
 
   const total = groups.reduce((sum, group) => sum + group.pending.length, 0);
 
+  const decideRequest = (
+    projectId: number,
+    projectName: string,
+    userId: string,
+    status: "approved" | "denied"
+  ) => {
+    const name = memberName(userId);
+
+    setProjectMembership(projectId, userId, status);
+    showToast(`${name} ${status === "approved" ? "approved for" : "denied for"} ${projectName}`, "success", {
+      label: "Undo",
+      onPress: () => setProjectMembership(projectId, userId, "pending"),
+    });
+  };
+
   return (
     <View style={styles.Screen}>
       <ScrollView
@@ -108,7 +125,7 @@ export default function RequestsScreen({ navigation }: Props) {
 
                 <View style={styles.RowActions}>
                   <Pressable
-                    onPress={() => setProjectMembership(project.id, entry.userId, "approved")}
+                    onPress={() => decideRequest(project.id, project.name, entry.userId, "approved")}
                     accessibilityRole="button"
                     accessibilityLabel={`Approve ${memberName(entry.userId)} to join ${project.name}`}
                     style={({ pressed }) => [styles.ApproveButton, pressed && { opacity: 0.75 }]}
@@ -117,7 +134,7 @@ export default function RequestsScreen({ navigation }: Props) {
                   </Pressable>
 
                   <Pressable
-                    onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
+                    onPress={() => decideRequest(project.id, project.name, entry.userId, "denied")}
                     accessibilityRole="button"
                     accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
                     style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}

@@ -1,8 +1,10 @@
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import ListFilters from "../components/ListFilters";
+import type { FilterOption } from "../components/ListFilters";
 import { useAppState } from "../context/AppStateContext";
 import {
   accessLabel,
@@ -32,6 +34,8 @@ export default function ProjectsScreen({ navigation }: Props) {
     viewerId,
     membershipsFor,
   } = useAppState();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
 
   const admin = isAdmin(viewerRole);
 
@@ -41,53 +45,153 @@ export default function ProjectsScreen({ navigation }: Props) {
   const listed = joinedProjects(projects, projectMemberships, viewerRole);
   const joinable = joinableProjects(projects, projectMemberships, viewerRole);
 
-  return (
-    <View style={styles.Screen}>
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.Header}>
-          <Text style={styles.Title}>Projects</Text>
+  // Finished shifts live in the project's archive, so each row counts and marks
+  // only what can still be joined.
+  const rows = listed.map((project) => {
+    const upcoming = opportunitiesInProject(project.id).filter(
+      (opportunity) => !hasEnded(opportunity)
+    );
+    const inProject = upcoming.some((opportunity) =>
+      opportunity.signedUpIds.includes(viewerId)
+    );
+    const canManage = canManageProject(project.id, projectMemberships, viewerRole);
+    const pendingCount = canManage
+      ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
+      : 0;
 
-          {admin && (
-            <Pressable
-              onPress={() => navigation.navigate("ProjectEditor", {})}
-              accessibilityRole="button"
-              accessibilityLabel="Create a new project"
-              style={({ pressed }) => [styles.NewButton, pressed && { opacity: 0.75 }]}
-            >
-              <Text style={styles.NewButtonText}>＋ New</Text>
-            </Pressable>
-          )}
+    return { project, upcoming, inProject, canManage, pendingCount };
+  });
+
+  const managesAny = rows.some((row) => row.canManage);
+  const filterOptions: FilterOption[] = [
+    { value: "all", label: "All" },
+    { value: "upcoming", label: "Upcoming" },
+    ...(managesAny ? [{ value: "pending", label: "Pending" }] : []),
+    { value: "open", label: "Open" },
+  ];
+
+  const search = query.trim().toLowerCase();
+  const filteredRows = rows.filter((row) => {
+    if (
+      search &&
+      !`${row.project.name} ${row.project.description}`.toLowerCase().includes(search)
+    ) {
+      return false;
+    }
+
+    if (filter === "upcoming") {
+      return row.upcoming.length > 0;
+    }
+
+    if (filter === "pending") {
+      return row.pendingCount > 0;
+    }
+
+    if (filter === "open") {
+      return row.project.access === "open";
+    }
+
+    return true;
+  });
+
+  const hasFilters = search.length > 0 || filter !== "all";
+
+  const clearFilters = () => {
+    setQuery("");
+    setFilter("all");
+  };
+
+  const header = (
+    <>
+      <View style={styles.Header}>
+        <Text style={styles.Title}>Projects</Text>
+
+        {admin && (
+          <Pressable
+            onPress={() => navigation.navigate("ProjectEditor", {})}
+            accessibilityRole="button"
+            accessibilityLabel="Create a new project"
+            style={({ pressed }) => [styles.NewButton, pressed && { opacity: 0.75 }]}
+          >
+            <Text style={styles.NewButtonText}>＋ New</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <Text style={styles.Subtitle}>
+        Browse opportunities with {organization.name} by project. Open a project to see its
+        shifts and sign up.
+      </Text>
+
+      <ListFilters
+        query={query}
+        onChangeQuery={setQuery}
+        placeholder="Search projects"
+        accessibilityLabel="Search projects by name or description"
+        options={filterOptions}
+        selected={filter}
+        onSelect={setFilter}
+        style={styles.Filters}
+      />
+    </>
+  );
+
+  const footer =
+    !admin && joinable.length > 0 ? (
+      <Pressable
+        onPress={() => navigation.navigate("JoinProjects")}
+        accessibilityRole="button"
+        accessibilityLabel="Open the list of projects available to join"
+        style={({ pressed }) => [styles.JoinCard, pressed && styles.CardPressed]}
+      >
+        <View style={styles.ProjectInfo}>
+          <Text style={styles.JoinTitle}>Explore other projects</Text>
+          <Text style={styles.JoinBody}>
+            {joinable.length === 1
+              ? "1 project open to requests"
+              : `${joinable.length} projects open to requests`}
+          </Text>
         </View>
 
-        <Text style={styles.Subtitle}>
-          Browse opportunities with {organization.name} by project. Open a project to see its
-          shifts and sign up.
-        </Text>
+        <Text style={styles.Chevron}>›</Text>
+      </Pressable>
+    ) : undefined;
 
-        {listed.length === 0 && (
-          <Text style={styles.Empty}>You are not in any projects yet.</Text>
-        )}
+  return (
+    <View style={styles.Screen}>
+      <FlatList
+        style={styles.List}
+        contentContainerStyle={styles.Content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        data={filteredRows}
+        keyExtractor={(row) => String(row.project.id)}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <View>
+            <Text style={styles.Empty}>
+              {listed.length === 0
+                ? "You are not in any projects yet."
+                : "No projects match your search and filters."}
+            </Text>
 
-        {listed.map((project) => {
-          // Finished shifts live in the project's archive, so the card counts
-          // and marks only what can still be joined.
-          const upcoming = opportunitiesInProject(project.id).filter(
-            (opportunity) => !hasEnded(opportunity)
-          );
-          const inProject = upcoming.some((opportunity) =>
-            opportunity.signedUpIds.includes(viewerId)
-          );
-          const canManage = canManageProject(project.id, projectMemberships, viewerRole);
-          const pendingCount = canManage
-            ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
-            : 0;
+            {listed.length > 0 && hasFilters && (
+              <Pressable
+                onPress={clearFilters}
+                accessibilityRole="button"
+                accessibilityLabel="Clear project search and filters"
+                style={({ pressed }) => [styles.ClearButton, pressed && { opacity: 0.75 }]}
+              >
+                <Text style={styles.ClearButtonText}>Clear filters</Text>
+              </Pressable>
+            )}
+          </View>
+        }
+        renderItem={({ item: row }) => {
+          const { project, upcoming, inProject, canManage, pendingCount } = row;
 
           return (
-            <View key={project.id} style={styles.ProjectCard}>
+            <View style={styles.ProjectCard}>
               <Pressable
                 onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
                 accessibilityRole="button"
@@ -152,28 +256,9 @@ export default function ProjectsScreen({ navigation }: Props) {
               )}
             </View>
           );
-        })}
-
-        {!admin && joinable.length > 0 && (
-          <Pressable
-            onPress={() => navigation.navigate("JoinProjects")}
-            accessibilityRole="button"
-            accessibilityLabel="Open the list of projects available to join"
-            style={({ pressed }) => [styles.JoinCard, pressed && styles.CardPressed]}
-          >
-            <View style={styles.ProjectInfo}>
-              <Text style={styles.JoinTitle}>Explore other projects</Text>
-              <Text style={styles.JoinBody}>
-                {joinable.length === 1
-                  ? "1 project open to requests"
-                  : `${joinable.length} projects open to requests`}
-              </Text>
-            </View>
-
-            <Text style={styles.Chevron}>›</Text>
-          </Pressable>
-        )}
-      </ScrollView>
+        }}
+        ListFooterComponent={footer}
+      />
     </View>
   );
 }
@@ -182,6 +267,9 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  List: {
+    flex: 1,
   },
   Content: {
     paddingHorizontal: 20,
@@ -215,12 +303,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 8,
-    marginBottom: 22,
+    marginBottom: 18,
+  },
+  Filters: {
+    marginBottom: 18,
   },
   Empty: {
     color: Colors.secondaryText,
     fontSize: 14,
     lineHeight: 20,
+  },
+  ClearButton: {
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    marginTop: 12,
+  },
+  ClearButtonText: {
+    color: Colors.text,
+    fontSize: 12,
+    fontWeight: "600",
   },
   ProjectCard: {
     backgroundColor: Colors.card,

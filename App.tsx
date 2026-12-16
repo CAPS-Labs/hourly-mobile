@@ -1,5 +1,6 @@
 import { StatusBar } from "expo-status-bar";
 
+import ErrorBoundary from "./src/components/ErrorBoundary";
 import { ToastProvider } from "./src/components/Toast";
 import { AppStateProvider } from "./src/context/AppStateContext";
 import { AuthProvider } from "./src/context/AuthContext";
@@ -13,14 +14,16 @@ import RootNavigation from "./src/navigation/RootNavigation";
  */
 export default function App() {
   return (
-    <AuthProvider>
-      <AppStateProvider>
-        <ToastProvider>
-          {/* The app is always dark, so keep the status-bar text light. */}
-          <StatusBar style="light" />
-          <RootNavigation />
-        </ToastProvider>
-      </AppStateProvider>
-    </AuthProvider>
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppStateProvider>
+          <ToastProvider>
+            {/* The app is always dark, so keep the status-bar text light. */}
+            <StatusBar style="light" />
+            <RootNavigation />
+          </ToastProvider>
+        </AppStateProvider>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
