@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { AppState as DeviceAppState } from "react-native";
@@ -320,42 +321,46 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // The roster outlives the app process too: role changes and the people an
   // admin approved have to be there after a relaunch. A failed read leaves the
   // seeded roster unwritten, so it cannot erase what is on the phone.
-  useEffect(() => {
-    let stopped = false;
 
     // Nothing the admin changes is saved until the roster is read, so a read
     // that failed once is worth two more tries before the app gives up on it.
-    const read = (attempt: number): Promise<Member[] | null> =>
-      rosterRepository.load().catch((error: unknown) => {
+    async function readRoster(attempt: number = 0): Promise<Member[] | null> {
+      try {
+        return await rosterRepository.load();
+      } catch (error: unknown) {
         if (attempt >= 2) {
           throw error;
         }
 
-        return new Promise<null>((resolve) => setTimeout(() => resolve(null), 500)).then(() =>
-          read(attempt + 1)
-        );
-      });
+        await new Promise<null>((resolve) => setTimeout(resolve, 500));
+        return readRoster(attempt + 1);
+      }
+    }
 
-    read(0)
+    // A saved roster is the whole roster, deletions included. Only someone who
+    // joined on this phone while the read was running is kept.
+    function mergeStoredRoster(stored: Member[], current: Member[]): Member[] {
+      const saved = new Set(stored.map((member) => member.id));
+      const joined = current.filter(
+        (member) => !saved.has(member.id) && !SEEDED_MEMBER_IDS.has(member.id)
+      );
+    
+      return [...stored, ...joined];
+    }
+
+
+  useEffect(() => {
+    let stopped = false;
+
+    readRoster()
       .then((stored) => {
         if (stopped) {
           return;
         }
 
         if (stored) {
-          setRosterMembers((current) => {
-            const saved = new Map(stored.map((member) => [member.id, member]));
-            // A saved roster is the whole roster, deletions included. Only
-            // someone who joined on this phone while the read was running is
-            // kept, so a removed seeded member stays removed.
-            const joined = current.filter(
-              (member) => !saved.has(member.id) && !SEEDED_MEMBER_IDS.has(member.id)
-            );
-
-            return [...stored, ...joined];
-          });
+          setRosterMembers((current) => mergeStoredRoster(stored, current));
         }
-
         setRosterHydrated(true);
       })
       .catch(() => undefined);
@@ -365,20 +370,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Only after a successful read, so an empty start cannot erase the roster.
-  useEffect(() => {
-    if (!rosterHydrated) {
-      return;
-    }
-
-    void rosterRepository.save(rosterMembers).catch(() => undefined);
-  }, [rosterHydrated, rosterMembers]);
-
   // Shifts, who is on them and the projects made here all have to outlive the
   // app process, and each is kept with the people it belongs to: a project's
   // shifts with the project, organization-wide ones with the organization.
   // Only the account's notices are its own.
   const retryCalendar = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
+
+    // The list on screen, for a callback whose state may be one render old.
+  const rosterRef = useRef<Member[]>(MEMBERS);
+
+  useEffect(() => {
+    rosterRef.current = rosterMembers;
+  }, [rosterMembers]);
+
+  /**
+   * The roster again, for a save that found no good read. Resolves to the
+   * merged list, or null when every read failed. The flag follows the result,
+   * so the screens stop reporting a failure after a good read.
+   */
+  const retryRoster = useCallback(async (): Promise<Member[] | null> => {
+    const stored = await readRoster().catch(() => null);
+
+    if (stored) {
+      const merged = mergeStoredRoster(stored, rosterRef.current);
+
+      setRosterMembers(merged);
+      setRosterHydrated(true);
+
+      return merged;
+    }
+
+    setRosterHydrated(false);
+    return null;
+  }, []);
 
   useEffect(() => {
     let stopped = false;
@@ -873,31 +897,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const addMember = useCallback(
     async (member: { id: string; name: string; role: OrganizationRole }): Promise<string | null> => {
-      const listed = rosterMembers.some((entry) => entry.id === member.id);
-      const next = listed ? rosterMembers : [...rosterMembers, member];
+      // A failed read leaves the seeds in `rosterMembers`. Saving them would
+      // replace the stored roster, so read again and save on top of the answer.
+      const base = rosterHydrated ? rosterMembers : await retryRoster();
 
-      // The store goes first: if the save fails, nothing has changed, so the
-      // screen still shows the request and approving again tries the same save.
-      // The roster is saved even when the member is already listed, so a retry
-      // after a failed save really writes this time.
-      if (rosterHydrated){
-        try {
-            await rosterRepository.save(next);
-        } catch {
-          return "The roster did not save. Try again.";
-        }
-      } else {
-        return "Roster failed to load. Please try again."
+      if (!base) {
+        return "The roster did not load. Try again in a moment.";
       }
 
-      // Only now does the roster on screen gain the member.
+      const listed = base.some((entry) => entry.id === member.id);
+      const next = listed ? base : [...base, member];
+
+      try {
+        await rosterRepository.save(next);
+      } catch {
+        return "The roster did not save. Try again.";
+      }
+
       setRosterMembers((current) =>
         current.some((entry) => entry.id === member.id) ? current : [...current, member]
       );
 
       return null;
     },
-    [rosterMembers, rosterHydrated]
+    [rosterHydrated, rosterMembers, retryRoster]
   );
 
   const removeMember = useCallback(
