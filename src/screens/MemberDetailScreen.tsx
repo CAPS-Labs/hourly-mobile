@@ -1,5 +1,15 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
@@ -322,7 +332,10 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         animationType="fade"
         onRequestClose={closeRemove}
       >
-        <View style={styles.ModalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.ModalBackdrop}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
           <View style={styles.ModalCard}>
             <Text style={styles.ModalTitle}>Remove from organization?</Text>
             <Text style={styles.ModalBody}>
@@ -336,6 +349,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               onChangeText={setConfirmText}
               placeholder="Confirm"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel="Type 'Confirm' to enable removing this member"
@@ -385,7 +399,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               <Text style={styles.ModalCancelText}>Cancel</Text>
             </Pressable>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );

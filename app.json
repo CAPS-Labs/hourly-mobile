@@ -1,19 +1,21 @@
 {
   "expo": {
-    "name": "hourly-mobile",
+    "name": "Hourly",
     "slug": "hourly-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/Hourly-App-Icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#161616",
     "ios": {
       "supportsTablet": true
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/Hourly-App-Icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/Hourly-App-Icon_Empty.png",
+        "backgroundColor": "#161616"
       },
+      "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false
     },
     "web": {

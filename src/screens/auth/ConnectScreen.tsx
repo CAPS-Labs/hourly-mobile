@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { normalizeHostInput } from "../../domain/codes";
@@ -55,7 +63,10 @@ export default function ConnectScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -136,6 +147,7 @@ export default function ConnectScreen({ navigation }: Props) {
               onChangeText={setAddress}
               placeholder="pantry.example"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
@@ -164,6 +176,6 @@ export default function ConnectScreen({ navigation }: Props) {
           </>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

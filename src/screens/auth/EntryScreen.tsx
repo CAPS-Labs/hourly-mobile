@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
@@ -109,7 +117,10 @@ export default function EntryScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -217,6 +228,7 @@ export default function EntryScreen({ navigation }: Props) {
               onChangeText={setCodeInput}
               placeholder="ABCD-EFGH-IJKL"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="go"
@@ -256,6 +268,6 @@ export default function EntryScreen({ navigation }: Props) {
           void route(data, true);
         }}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }

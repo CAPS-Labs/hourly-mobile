@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -221,7 +223,10 @@ export default function AdmitScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -284,6 +289,7 @@ export default function AdmitScreen({ navigation }: Props) {
               onChangeText={setPlacesInput}
               placeholder="20"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               keyboardType="numeric"
               accessibilityLabel="Enter the number of places in this room"
               style={styles.FieldInput}
@@ -482,7 +488,7 @@ export default function AdmitScreen({ navigation }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

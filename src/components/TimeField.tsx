@@ -1,6 +1,8 @@
 import React, { useRef, useState } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -237,8 +239,12 @@ export default function TimeField({ value, onChange, label }: Props) {
       </Pressable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.Backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.Sheet} onPress={() => undefined}>
+        <KeyboardAvoidingView
+          style={styles.ModalRoot}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <Pressable style={styles.Backdrop} onPress={() => setOpen(false)}>
+            <Pressable style={styles.Sheet} onPress={() => undefined}>
             <Text style={styles.SheetTitle}>{label}</Text>
             <Text style={styles.SheetValue}>{sheetTime}</Text>
 
@@ -358,6 +364,7 @@ export default function TimeField({ value, onChange, label }: Props) {
               onSubmitEditing={() => changeTyped(typed, true)}
               placeholder={sheetTime}
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               accessibilityLabel={`Type a ${label.toLowerCase()}`}
               autoCorrect={false}
               autoCapitalize="none"
@@ -387,8 +394,9 @@ export default function TimeField({ value, onChange, label }: Props) {
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
             </Pressable>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
     </>
   );
@@ -413,6 +421,9 @@ const styles = StyleSheet.create({
   FieldHint: {
     color: Colors.secondaryText,
     fontSize: 12,
+  },
+  ModalRoot: {
+    flex: 1,
   },
   Backdrop: {
     flex: 1,

@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
@@ -130,7 +140,15 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       transparent={false}
       onRequestClose={close}
     >
-      <View style={styles.Screen}>
+      <KeyboardAvoidingView
+        style={styles.Screen}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.Content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <Text style={styles.Title}>Submit Hours</Text>
         <Text style={styles.Subtitle}>
           Log time served with {organization.name}.
@@ -142,6 +160,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
           onChangeText={setHoursInput}
           placeholder="Number of hours"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           keyboardType="numeric"
           style={styles.FieldInput}
         />
@@ -164,6 +183,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
               onChangeText={setProjectNameInput}
               placeholder="e.g. Shelter bake sale"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="words"
               autoCorrect={false}
               accessibilityLabel="Enter project name"
@@ -180,6 +200,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
             unpostedSelected ? "What the work was" : "Anything worth recording (optional)"
           }
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           style={[styles.FieldInput, styles.NotesInput]}
         />
 
@@ -208,7 +229,8 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         >
           <Text style={styles.ButtonGhostText}>Cancel</Text>
         </Pressable>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal
         visible={pickerVisible}
@@ -284,6 +306,9 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  Content: {
+    flexGrow: 1,
     padding: 20,
     paddingTop: 60,
   },

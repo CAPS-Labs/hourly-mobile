@@ -1,5 +1,14 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 
@@ -167,7 +176,10 @@ export default function OpportunityEditorScreen() {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -238,6 +250,7 @@ export default function OpportunityEditorScreen() {
           onChangeText={setTitle}
           placeholder={organizationWide ? "e.g. Fall Volunteer Meeting" : "e.g. Saturday Morning Shift"}
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCorrect={false}
           style={styles.FieldInput}
         />
@@ -271,6 +284,7 @@ export default function OpportunityEditorScreen() {
           onChangeText={setWhere}
           placeholder="Community Center Lobby"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           style={styles.FieldInput}
         />
 
@@ -282,6 +296,7 @@ export default function OpportunityEditorScreen() {
               onChangeText={setSpotsInput}
               placeholder="Number of members needed"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               keyboardType="numeric"
               style={styles.FieldInput}
             />
@@ -316,7 +331,7 @@ export default function OpportunityEditorScreen() {
           </Text>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

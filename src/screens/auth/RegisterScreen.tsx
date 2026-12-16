@@ -1,5 +1,13 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { AuthStackParamList } from "../../navigation/AuthStack";
@@ -58,7 +66,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -92,6 +103,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           onChangeText={setFirstName}
           placeholder="Dee"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -105,6 +117,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           onChangeText={setLastName}
           placeholder="Okafor"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -119,6 +132,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           onChangeText={setDeviceLabel}
           placeholder="Dee's phone"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCorrect={false}
           accessibilityLabel="Enter device name"
           style={styles.FieldInput}
@@ -145,6 +159,6 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

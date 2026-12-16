@@ -1,5 +1,14 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
@@ -120,7 +129,10 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -142,6 +154,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           onChangeText={setName}
           placeholder="e.g. Sports Events"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCorrect={false}
           style={styles.FieldInput}
         />
@@ -152,6 +165,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           onChangeText={setDescription}
           placeholder="What members do in this project"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           multiline
           style={[styles.FieldInput, styles.DescriptionInput]}
         />
@@ -243,7 +257,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
         {!canSave && <Text style={styles.Hint}>Give the project a name to save it.</Text>}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
