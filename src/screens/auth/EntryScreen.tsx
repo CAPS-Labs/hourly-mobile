@@ -25,7 +25,7 @@ type ConnectConfirm =
  * code from another server is confirmed before the app connects to it.
  */
 export default function EntryScreen({ navigation }: Props) {
-  const { host, connect, resolveCode, enroll } = useAuth();
+  const { host, connect, resolveCode, enroll, notice, dismissNotice } = useAuth();
 
   const [codeInput, setCodeInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -37,9 +37,10 @@ export default function EntryScreen({ navigation }: Props) {
   // the first one is still being spent.
   const [busy, setBusy] = useState(false);
 
-  const route = (raw: string, fromScan: boolean) => {
+  const route = async (raw: string, fromScan: boolean) => {
+    dismissNotice();
     setError(null);
-    const resolved = resolveCode(raw);
+    const resolved = await resolveCode(raw);
 
     if (resolved.kind === "invalid") {
       setError(
@@ -121,17 +122,22 @@ export default function EntryScreen({ navigation }: Props) {
           <Pressable
             onPress={() => navigation.navigate("Connect")}
             accessibilityRole="button"
-            accessibilityLabel="Change server"
+            accessibilityLabel="Change the server address"
             hitSlop={8}
           >
             <Text style={styles.LinkText}>Change</Text>
           </Pressable>
         </View>
 
-        <Text style={styles.Title}>Hourly</Text>
-        <Text style={styles.Subtitle}>
-          Track the hours your community actually shows up for.
-        </Text>
+        <Text style={styles.Title}>Get started</Text>
+        <Text style={styles.Subtitle}>Sign in with your code, or scan one.</Text>
+
+        {!!notice && (
+          <View style={styles.NoticeCard}>
+            <Text style={styles.NoticeTitle}>Request denied</Text>
+            <Text style={styles.NoticeBody}>{notice}</Text>
+          </View>
+        )}
 
         {!!error && (
           <View style={styles.ErrorBox}>
@@ -146,8 +152,8 @@ export default function EntryScreen({ navigation }: Props) {
             </Text>
             <Text style={styles.NoticeBody}>
               {confirm.kind === "enroll"
-                ? "Only continue if your organization gave you this code. It signs this phone in."
-                : "Only continue if this ticket is from your organization. The code is single use."}
+                ? "Only continue if your organization gave you this code."
+                : "Only continue if your organization gave you this ticket."}
             </Text>
 
             <Pressable
@@ -155,7 +161,7 @@ export default function EntryScreen({ navigation }: Props) {
               onPress={confirmConnect}
               accessibilityRole="button"
               accessibilityLabel={
-                confirm.host ? `Connect to ${confirm.host} and continue` : "Continue"
+                confirm.host ? `Connect to ${confirm.host} and continue` : "Continue to sign in"
               }
               style={({ pressed }) => [
                 styles.Button,
@@ -177,7 +183,7 @@ export default function EntryScreen({ navigation }: Props) {
             <Pressable
               onPress={() => setConfirm(null)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel"
+              accessibilityLabel="Cancel server connection"
               style={({ pressed }) => [
                 styles.Button,
                 styles.GhostButton,
@@ -193,7 +199,7 @@ export default function EntryScreen({ navigation }: Props) {
             <Pressable
               onPress={() => setScanVisible(true)}
               accessibilityRole="button"
-              accessibilityLabel="Scan a code"
+              accessibilityLabel="Open QR code scanner"
               style={({ pressed }) => [styles.ScanButton, pressed && { opacity: 0.85 }]}
             >
               <Text style={styles.ScanButtonText}>Scan a code</Text>
@@ -214,16 +220,16 @@ export default function EntryScreen({ navigation }: Props) {
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="go"
-              onSubmitEditing={() => route(codeInput, false)}
-              accessibilityLabel="Twelve-character code"
+              onSubmitEditing={() => void route(codeInput, false)}
+              accessibilityLabel="Enter the twelve-character code"
               style={styles.FieldInput}
             />
 
             <Pressable
               disabled={!codeInput.trim()}
-              onPress={() => route(codeInput, false)}
+              onPress={() => void route(codeInput, false)}
               accessibilityRole="button"
-              accessibilityLabel="Continue with code"
+              accessibilityLabel="Continue with the code you entered"
               style={({ pressed }) => [
                 styles.Button,
                 styles.ButtonPrimary,
@@ -235,8 +241,8 @@ export default function EntryScreen({ navigation }: Props) {
             </Pressable>
 
             <Text style={styles.HintText}>
-              Your code signs this phone in. A code is issued for one phone, so after signing
-              out, ask an administrator of this organization for a new one.
+              Type the code provided to you by your administrator to register. If you need to sign
+              back in, ask your administrator for a sign-in code.
             </Text>
           </>
         )}
@@ -247,7 +253,7 @@ export default function EntryScreen({ navigation }: Props) {
         onClose={() => setScanVisible(false)}
         onScanned={(data) => {
           setScanVisible(false);
-          route(data, true);
+          void route(data, true);
         }}
       />
     </View>

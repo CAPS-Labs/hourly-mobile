@@ -16,7 +16,7 @@ export default function WaitingScreen() {
   const { pending, pollPending, abandonPending } = useAuth();
 
   const poll = useCallback(() => {
-    pollPending();
+    void pollPending();
   }, [pollPending]);
 
   useEffect(() => {
@@ -54,8 +54,8 @@ export default function WaitingScreen() {
       >
         <Text style={styles.Title}>You're on the list</Text>
         <Text style={styles.Subtitle}>
-          An administrator in the room still has to approve you. This screen updates on its own;
-          you can close the app.
+          An admin must approve you. If you enabled notifications, we'll let you know when you get
+          a response.
         </Text>
 
         <View style={styles.TicketCard}>
@@ -76,7 +76,7 @@ export default function WaitingScreen() {
         <Pressable
           onPress={poll}
           accessibilityRole="button"
-          accessibilityLabel="Check again"
+          accessibilityLabel="Check registration approval again"
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
@@ -90,7 +90,7 @@ export default function WaitingScreen() {
         <Pressable
           onPress={abandonPending}
           accessibilityRole="button"
-          accessibilityLabel="Use a different code"
+          accessibilityLabel="Enter a different code"
           style={({ pressed }) => [
             styles.Button,
             styles.GhostButton,

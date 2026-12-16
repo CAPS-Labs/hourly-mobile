@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { AppState as DeviceAppState } from "react-native";
@@ -17,6 +18,7 @@ import {
   OPPORTUNITIES,
 } from "../data/mockData";
 import { hourRepository, NewHourEntry } from "../data/hourRepository";
+import { rosterRepository } from "../data/rosterRepository";
 import { signUpRepository } from "../data/signUpRepository";
 import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
@@ -137,6 +139,14 @@ type AppState = {
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
   /**
+   * Adds an approved registration to the roster: the roster is saved first and
+   * the member appears only after the save works. Resolves to an error message
+   * when the roster could not be saved, and null on success.
+   */
+  addMember: (member: { id: string; name: string; role: OrganizationRole }) => Promise<
+    string | null
+  >;
+  /**
    * Remove someone and everything they were part of. Resolves to an error
    * message when their hours could not be removed, and changes nothing then.
    */
@@ -157,6 +167,9 @@ type AppState = {
 const AppStateContext = createContext<AppState | null>(null);
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** The seeded roster, by id: kept apart from whoever joins later. */
+const SEEDED_MEMBER_IDS = new Set(MEMBERS.map((member) => member.id));
 
 /** The two seeded Coffee Bar shifts every account starts out signed up for. */
 const SEEDED_VIEWER_SIGN_UPS = [6, 9];
@@ -236,6 +249,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const viewerKey = session?.userId ?? null;
 
   const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
+  const [rosterHydrated, setRosterHydrated] = useState(false);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
   const [notices, setNotices] = useState<ShiftNotice[]>([]);
@@ -304,11 +318,91 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   }, [session?.userId, session?.displayName, session?.role]);
 
+  // The roster outlives the app process too: role changes and the people an
+  // admin approved have to be there after a relaunch. A failed read leaves the
+  // seeded roster unwritten, so it cannot erase what is on the phone.
+
+    // Nothing the admin changes is saved until the roster is read, so a read
+    // that failed once is worth two more tries before the app gives up on it.
+    async function readRoster(attempt: number = 0): Promise<Member[] | null> {
+      try {
+        return await rosterRepository.load();
+      } catch (error: unknown) {
+        if (attempt >= 2) {
+          throw error;
+        }
+
+        await new Promise<null>((resolve) => setTimeout(resolve, 500));
+        return readRoster(attempt + 1);
+      }
+    }
+
+    // A saved roster is the whole roster, deletions included. Only someone who
+    // joined on this phone while the read was running is kept.
+    function mergeStoredRoster(stored: Member[], current: Member[]): Member[] {
+      const saved = new Set(stored.map((member) => member.id));
+      const joined = current.filter(
+        (member) => !saved.has(member.id) && !SEEDED_MEMBER_IDS.has(member.id)
+      );
+    
+      return [...stored, ...joined];
+    }
+
+
+  useEffect(() => {
+    let stopped = false;
+
+    readRoster()
+      .then((stored) => {
+        if (stopped) {
+          return;
+        }
+
+        if (stored) {
+          setRosterMembers((current) => mergeStoredRoster(stored, current));
+        }
+        setRosterHydrated(true);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      stopped = true;
+    };
+  }, []);
+
   // Shifts, who is on them and the projects made here all have to outlive the
   // app process, and each is kept with the people it belongs to: a project's
   // shifts with the project, organization-wide ones with the organization.
   // Only the account's notices are its own.
   const retryCalendar = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
+
+    // The list on screen, for a callback whose state may be one render old.
+  const rosterRef = useRef<Member[]>(MEMBERS);
+
+  useEffect(() => {
+    rosterRef.current = rosterMembers;
+  }, [rosterMembers]);
+
+  /**
+   * The roster again, for a save that found no good read. Resolves to the
+   * merged list, or null when every read failed. The flag follows the result,
+   * so the screens stop reporting a failure after a good read.
+   */
+  const retryRoster = useCallback(async (): Promise<Member[] | null> => {
+    const stored = await readRoster().catch(() => null);
+
+    if (stored) {
+      const merged = mergeStoredRoster(stored, rosterRef.current);
+
+      setRosterMembers(merged);
+      setRosterHydrated(true);
+
+      return merged;
+    }
+
+    setRosterHydrated(false);
+    return null;
+  }, []);
 
   useEffect(() => {
     let stopped = false;
@@ -801,6 +895,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [members]
   );
 
+  const addMember = useCallback(
+    async (member: { id: string; name: string; role: OrganizationRole }): Promise<string | null> => {
+      // A failed read leaves the seeds in `rosterMembers`. Saving them would
+      // replace the stored roster, so read again and save on top of the answer.
+      const base = rosterHydrated ? rosterMembers : await retryRoster();
+
+      if (!base) {
+        return "The roster did not load. Try again in a moment.";
+      }
+
+      const listed = base.some((entry) => entry.id === member.id);
+      const next = listed ? base : [...base, member];
+
+      try {
+        await rosterRepository.save(next);
+      } catch {
+        return "The roster did not save. Try again.";
+      }
+
+      setRosterMembers((current) =>
+        current.some((entry) => entry.id === member.id) ? current : [...current, member]
+      );
+
+      return null;
+    },
+    [rosterHydrated, rosterMembers, retryRoster]
+  );
+
   const removeMember = useCallback(
     async (userId: string): Promise<string | null> => {
       // The hours go first: if the store refuses, nothing has changed yet and
@@ -1142,6 +1264,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setProjectMembership,
     setCoordinator,
     setMemberRole,
+    addMember,
     removeMember,
     submissions,
     hoursByProject,

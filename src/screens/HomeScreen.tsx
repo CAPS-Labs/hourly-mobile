@@ -159,7 +159,7 @@ function AdminDashboard() {
             <Pressable
               onPress={() => tabs?.navigate("Projects", { screen: "Requests" })}
               accessibilityRole="button"
-              accessibilityLabel="Review requests"
+              accessibilityLabel="Open pending project requests"
               style={({ pressed }) => [styles.AttentionButton, pressed && { opacity: 0.8 }]}
             >
               <Text style={styles.AttentionButtonText}>Review requests</Text>

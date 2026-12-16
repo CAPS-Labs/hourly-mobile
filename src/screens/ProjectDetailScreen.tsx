@@ -58,7 +58,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back to projects"
+      accessibilityLabel="Return to projects"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -121,7 +121,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                 navigation.navigate("OpportunityEditor", { projectId: project.id })
               }
               accessibilityRole="button"
-              accessibilityLabel={`Add an opportunity to ${project.name}`}
+              accessibilityLabel={`Create an opportunity for ${project.name}`}
               style={({ pressed }) => [styles.NewOpportunityButton, pressed && { opacity: 0.8 }]}
             >
               <Text style={styles.NewOpportunityText}>＋ New opportunity</Text>
@@ -130,7 +130,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
             <Pressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
-              accessibilityLabel={`Manage members of ${project.name}`}
+              accessibilityLabel={`Open member management for ${project.name}`}
               style={({ pressed }) => [styles.MembersButton, pressed && { opacity: 0.75 }]}
             >
               <Text style={styles.MembersButtonText}>Members</Text>
@@ -152,7 +152,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
             <Pressable
               onPress={() => navigation.navigate("JoinProjects")}
               accessibilityRole="button"
-              accessibilityLabel="Browse projects to join"
+              accessibilityLabel="Open the list of projects available to join"
               style={({ pressed }) => [styles.AccessButton, pressed && { opacity: 0.75 }]}
             >
               <Text style={styles.AccessButtonText}>Browse projects to join</Text>
@@ -202,7 +202,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                         navigation.navigate("OpportunityEditor", { eventId: opportunity.id })
                       }
                       accessibilityRole="button"
-                      accessibilityLabel={`Edit shift ${opportunity.title}`}
+                      accessibilityLabel={`Edit opportunity ${opportunity.title}`}
                       hitSlop={8}
                       style={({ pressed }) => [styles.EditLink, pressed && { opacity: 0.7 }]}
                     >

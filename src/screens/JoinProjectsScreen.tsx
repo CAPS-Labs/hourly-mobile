@@ -32,7 +32,7 @@ export default function JoinProjectsScreen({ navigation }: Props) {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back to projects"
+      accessibilityLabel="Return to projects"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -107,7 +107,7 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                   <Pressable
                     onPress={() => requestProjectAccess(project.id)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Request to join ${project.name}`}
+                    accessibilityLabel={`Submit a request to join ${project.name}`}
                     style={({ pressed }) => [styles.RequestButton, pressed && { opacity: 0.75 }]}
                   >
                     <Text style={styles.RequestButtonText}>
@@ -141,7 +141,7 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                   <Pressable
                     onPress={() => cancelProjectAccessRequest(project.id)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Cancel your request to join ${project.name}`}
+                    accessibilityLabel={`Cancel your pending request to join ${project.name}`}
                     hitSlop={8}
                     style={({ pressed }) => [styles.RecallButton, pressed && { opacity: 0.7 }]}
                   >

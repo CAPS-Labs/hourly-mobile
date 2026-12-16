@@ -28,13 +28,14 @@ export default function SignedInScreen() {
         <Text style={styles.Subtitle}>at {session.host}</Text>
 
         <Text style={styles.HintText}>
-          If this isn't you, sign out and ask an administrator of this organization for a code.
+          If this isn't you, sign out and ask an administrator of this organization for another
+          code.
         </Text>
 
         <Pressable
           onPress={dismissActivation}
           accessibilityRole="button"
-          accessibilityLabel="Continue into the app"
+          accessibilityLabel="Dismiss activation notice and continue"
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonPrimary,
@@ -48,7 +49,7 @@ export default function SignedInScreen() {
         <Pressable
           onPress={signOut}
           accessibilityRole="button"
-          accessibilityLabel="Sign out"
+          accessibilityLabel="Sign out of Hourly"
           style={({ pressed }) => [
             styles.Button,
             styles.GhostButton,

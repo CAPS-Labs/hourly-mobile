@@ -77,7 +77,7 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
         key={event.id}
         onPress={() => navigation.navigate("EventDetail", { eventId: event.id })}
         accessibilityRole="button"
-        accessibilityLabel={`${event.title}, ${dayHeading(
+        accessibilityLabel={`Open ${event.title}, ${dayHeading(
           dateKeyOf(event.startsAt)
         )}, ${clockLabel(event.startsAt)}`}
         style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
@@ -117,7 +117,7 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
           <Pressable
             onPress={onCreateEvent}
             accessibilityRole="button"
-            accessibilityLabel="Post an event"
+            accessibilityLabel="Create a new event"
             style={({ pressed }) => [styles.CreateButton, pressed && { opacity: 0.75 }]}
           >
             <Text style={styles.CreateText}>＋ Event</Text>

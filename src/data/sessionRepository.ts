@@ -60,6 +60,8 @@ function isPending(value: unknown): value is PendingWait {
 
   return Boolean(
     wait &&
+      typeof wait.requestId === "string" &&
+      wait.requestId &&
       typeof wait.userId === "string" &&
       wait.userId &&
       typeof wait.displayName === "string" &&

@@ -24,11 +24,14 @@ export default function RequestsScreen({ navigation }: Props) {
     projectMemberships,
   } = useAppState();
 
+  // The back link always goes to the Projects list. Opened from Home, the
+  // Projects stack may hold no screen or a project behind Requests, so going
+  // back would leave the tab or land on that project instead of the list.
   const back = (
     <Pressable
-      onPress={() => navigation.goBack()}
+      onPress={() => navigation.navigate("ProjectsHome")}
       accessibilityRole="button"
-      accessibilityLabel="Back to projects"
+      accessibilityLabel="Return to projects"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -107,7 +110,7 @@ export default function RequestsScreen({ navigation }: Props) {
                   <Pressable
                     onPress={() => setProjectMembership(project.id, entry.userId, "approved")}
                     accessibilityRole="button"
-                    accessibilityLabel={`Approve ${memberName(entry.userId)} for ${project.name}`}
+                    accessibilityLabel={`Approve ${memberName(entry.userId)} to join ${project.name}`}
                     style={({ pressed }) => [styles.ApproveButton, pressed && { opacity: 0.75 }]}
                   >
                     <Text style={styles.ApproveText}>Approve</Text>
@@ -116,7 +119,7 @@ export default function RequestsScreen({ navigation }: Props) {
                   <Pressable
                     onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
                     accessibilityRole="button"
-                    accessibilityLabel={`Deny ${memberName(entry.userId)} for ${project.name}`}
+                    accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
                     style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
                   >
                     <Text style={styles.DenyText}>Deny</Text>
@@ -128,7 +131,7 @@ export default function RequestsScreen({ navigation }: Props) {
             <Pressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
-              accessibilityLabel={`Manage ${project.name} members`}
+              accessibilityLabel={`Open member management for ${project.name}`}
               style={({ pressed }) => [styles.ManageLink, pressed && { opacity: 0.7 }]}
             >
               <Text style={styles.ManageLinkText}>Manage {project.name} members ›</Text>

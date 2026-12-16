@@ -49,7 +49,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`Account for ${session.displayName}`}
+        accessibilityLabel={`Open account menu for ${session.displayName}`}
         hitSlop={8}
         style={({ pressed }) => [
           styles.Avatar,
@@ -71,7 +71,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
             style={StyleSheet.absoluteFill}
             onPress={() => setOpen(false)}
             accessibilityRole="button"
-            accessibilityLabel="Close account"
+            accessibilityLabel="Close account menu"
           />
 
           <View style={styles.Card} accessibilityViewIsModal>
@@ -88,7 +88,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
             <Pressable
               onPress={signOut}
               accessibilityRole="button"
-              accessibilityLabel="Sign out"
+              accessibilityLabel="Sign out of Hourly"
               style={({ pressed }) => [
                 styles.Button,
                 styles.SignOutButton,
@@ -101,7 +101,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
             <Pressable
               onPress={() => setOpen(false)}
               accessibilityRole="button"
-              accessibilityLabel="Cancel"
+              accessibilityLabel="Close account menu"
               style={({ pressed }) => [
                 styles.Button,
                 styles.CancelButton,

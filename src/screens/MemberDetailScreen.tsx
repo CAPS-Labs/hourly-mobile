@@ -8,7 +8,7 @@ import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
-import { formatCode } from "../domain/codes";
+import SignInCodeCard from "../components/SignInCodeCard";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
@@ -54,7 +54,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
     <Pressable
       onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Back to roster"
+      accessibilityLabel="Return to the roster"
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
@@ -138,8 +138,13 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
         <Text style={styles.Title}>{member.name}</Text>
         <Text style={styles.Subtitle}>
-          {member.role === "admin" ? "Administrator" : "Volunteer"} · {totalHours} hrs logged
+          {member.role === "admin" ? "Administrator" : "Volunteer"}
         </Text>
+
+        <View style={styles.HoursCard}>
+          <Text style={styles.HoursValue}>{totalHours}</Text>
+          <Text style={styles.HoursLabel}>Hours logged</Text>
+        </View>
 
         <Text style={styles.SectionLabel}>Hours by project</Text>
 
@@ -201,8 +206,8 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                 accessibilityState={{ selected: coordinates }}
                 accessibilityLabel={
                   coordinates
-                    ? `Stop ${member.name} coordinating ${project.name}`
-                    : `Make ${member.name} coordinator of ${project.name}`
+                    ? `Remove ${member.name} as coordinator of ${project.name}`
+                    : `Set ${member.name} as coordinator of ${project.name}`
                 }
                 style={({ pressed }) => [
                   styles.ToggleButton,
@@ -229,15 +234,15 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         {!!grantError && <Text style={styles.CodeError}>{grantError}</Text>}
 
         {!!grant && (
-          <View style={styles.Card}>
-            <Text style={styles.CodeValue}>{formatCode(grant.code)}</Text>
-            <Text style={styles.CodeMeta}>One use only · expires an hour after it was made</Text>
-            <Text style={styles.CodeHint}>
-              {isSelf
+          <SignInCodeCard
+            code={grant.code}
+            meta="One use only · expires an hour after it was made"
+            hint={
+              isSelf
                 ? "Type it on this phone. Making another code replaces this one."
-                : `Read it aloud to ${member.name}, who enters it on this phone. Making another code replaces this one.`}
-            </Text>
-          </View>
+                : `Read it aloud to ${member.name}, who enters it on this phone. Making another code replaces this one.`
+            }
+          />
         )}
 
         <Pressable
@@ -274,7 +279,9 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: member.role === "admin" }}
                 accessibilityLabel={
-                  member.role === "admin" ? "Remove administrator" : "Make administrator"
+                  member.role === "admin"
+                    ? `Remove ${member.name} as administrator`
+                    : `Make ${member.name} an administrator`
                 }
                 style={({ pressed }) => [
                   styles.ToggleButton,
@@ -331,7 +338,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               placeholderTextColor="#777"
               autoCapitalize="none"
               autoCorrect={false}
-              accessibilityLabel="Type Confirm to remove"
+              accessibilityLabel="Type 'Confirm' to enable removing this member"
               style={styles.ModalInput}
             />
 
@@ -368,7 +375,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <Pressable
               onPress={closeRemove}
               accessibilityRole="button"
-              accessibilityLabel="Cancel removal"
+              accessibilityLabel="Cancel removal and keep this member"
               style={({ pressed }) => [
                 styles.ModalButton,
                 styles.ModalCancelButton,
@@ -414,6 +421,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 8,
+  },
+  HoursCard: {
+    alignSelf: "flex-start",
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    marginTop: 18,
+  },
+  HoursValue: {
+    color: Colors.text,
+    fontSize: 34,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  HoursLabel: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    marginTop: 2,
   },
   SectionLabel: {
     color: Colors.secondaryText,
@@ -508,24 +537,6 @@ const styles = StyleSheet.create({
   ToggleTextOn: {
     color: "#8FD08A",
   },
-  CodeValue: {
-    color: Colors.text,
-    fontSize: 26,
-    fontWeight: "700",
-    letterSpacing: 2,
-    paddingVertical: 4,
-  },
-  CodeMeta: {
-    color: Colors.secondaryText,
-    fontSize: 12,
-    marginTop: 6,
-  },
-  CodeHint: {
-    color: Colors.secondaryText,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 8,
-  },
   CodeError: {
     color: "#F0B4B4",
     fontSize: 13,
@@ -540,6 +551,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
     marginBottom: 10,
+    marginTop: 10,
   },
   CreateCodeButtonDisabled: {
     opacity: 0.5,
