@@ -14,6 +14,7 @@ import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Register">;
@@ -29,6 +30,7 @@ const DEVICE_LABEL =
 export default function RegisterScreen({ navigation, route }: Props) {
   const { ticket } = route.params;
   const { beginRegistration } = useAuth();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -74,6 +76,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardDismissMode="on-drag"
@@ -105,6 +108,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={firstName}
           onChangeText={setFirstName}
+          onFocus={handleInputFocus}
           placeholder="Dee"
           placeholderTextColor="#777"
           keyboardAppearance="dark"
@@ -119,6 +123,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={lastName}
           onChangeText={setLastName}
+          onFocus={handleInputFocus}
           placeholder="Okafor"
           placeholderTextColor="#777"
           keyboardAppearance="dark"
@@ -134,6 +139,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={deviceLabel}
           onChangeText={setDeviceLabel}
+          onFocus={handleInputFocus}
           placeholder="Dee's phone"
           placeholderTextColor="#777"
           keyboardAppearance="dark"

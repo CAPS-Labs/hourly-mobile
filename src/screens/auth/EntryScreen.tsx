@@ -16,6 +16,7 @@ import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Entry">;
@@ -36,6 +37,7 @@ type ConnectConfirm =
  */
 export default function EntryScreen({ navigation }: Props) {
   const { host, connect, resolveCode, enroll, notice, dismissNotice } = useAuth();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [codeInput, setCodeInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +127,7 @@ export default function EntryScreen({ navigation }: Props) {
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardDismissMode="on-drag"
@@ -230,6 +233,7 @@ export default function EntryScreen({ navigation }: Props) {
             <TextInput
               value={codeInput}
               onChangeText={setCodeInput}
+              onFocus={handleInputFocus}
               placeholder="ABCD-EFGH-IJKL"
               placeholderTextColor="#777"
               keyboardAppearance="dark"

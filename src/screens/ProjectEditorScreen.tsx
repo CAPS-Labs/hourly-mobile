@@ -17,6 +17,7 @@ import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import { ProjectAccess } from "../types/models";
@@ -56,6 +57,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
     projectMemberships,
   } = useAppState();
   const { showToast } = useToast();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const projectId = route.params?.projectId;
   const project = projects.find((entry) => entry.id === projectId);
@@ -137,6 +139,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardDismissMode="on-drag"
@@ -156,6 +159,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         <TextInput
           value={name}
           onChangeText={setName}
+          onFocus={handleInputFocus}
           placeholder="e.g. Sports Events"
           placeholderTextColor="#777"
           keyboardAppearance="dark"
@@ -167,6 +171,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         <TextInput
           value={description}
           onChangeText={setDescription}
+          onFocus={handleInputFocus}
           placeholder="What members do in this project"
           placeholderTextColor="#777"
           keyboardAppearance="dark"

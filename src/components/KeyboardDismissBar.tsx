@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import { KEYBOARD_DISMISS_BAR_HEIGHT, KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 
 /**
- * A compact bar with a thumb-sized button that closes the keyboard. It only
+ * A compact bar with a small Close button that closes the keyboard. It only
  * renders while the keyboard is open, so layouts do not move when it is closed.
  */
 export default function KeyboardDismissBar() {
@@ -38,10 +39,10 @@ export default function KeyboardDismissBar() {
         onPress={() => Keyboard.dismiss()}
         accessibilityRole="button"
         accessibilityLabel="Close keyboard"
-        hitSlop={8}
+        hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
         style={({ pressed }) => [styles.Button, pressed && styles.ButtonPressed]}
       >
-        <Text style={styles.Icon}>×</Text>
+        <Text style={styles.Label}>Close</Text>
       </Pressable>
     </View>
   );
@@ -49,31 +50,29 @@ export default function KeyboardDismissBar() {
 
 const styles = StyleSheet.create({
   Bar: {
+    height: KEYBOARD_DISMISS_BAR_HEIGHT,
     alignItems: "flex-end",
     justifyContent: "center",
     paddingHorizontal: 12,
-    paddingVertical: 4,
     backgroundColor: Colors.background,
     borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.06)",
+    borderTopColor: "rgba(255, 255, 255, 0.08)",
+    // The keyboard avoidance adds an extra gap above the keyboard; pull the
+    // bar into that gap so it sits flush on the keyboard edge on iOS.
+    marginBottom: Platform.OS === "ios" ? -KEYBOARD_EXTRA_INSET : 0,
   },
   Button: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.card,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
-    alignItems: "center",
-    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
   ButtonPressed: {
-    opacity: 0.75,
+    opacity: 0.6,
   },
-  Icon: {
-    color: Colors.text,
-    fontSize: 22,
-    lineHeight: 24,
+  Label: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 16,
     fontWeight: "600",
   },
 });

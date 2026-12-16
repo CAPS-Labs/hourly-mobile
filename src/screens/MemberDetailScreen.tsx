@@ -17,6 +17,7 @@ import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
 import KeyboardDismissBar from "../components/KeyboardDismissBar";
@@ -46,6 +47,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
   } = useAppState();
 
   const { issueEnrollmentGrant } = useAuth();
+  const { handleInputFocus } = useScrollToFocusedInput();
 
   const [removeOpen, setRemoveOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -351,6 +353,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <TextInput
               value={confirmText}
               onChangeText={setConfirmText}
+              onFocus={handleInputFocus}
               placeholder="Confirm"
               placeholderTextColor="#777"
               keyboardAppearance="dark"

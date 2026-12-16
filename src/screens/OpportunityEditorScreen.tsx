@@ -21,6 +21,7 @@ import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { canManageProject, isAdmin } from "../domain/access";
 import { combineDateAndTime, dateKeyOf, startOfMonth } from "../domain/dates";
 import type { Opportunity } from "../types/models";
@@ -59,6 +60,7 @@ export default function OpportunityEditorScreen() {
   const navigation = useNavigation();
   const route = useRoute<EditorRoute>();
   const { showToast } = useToast();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const editing: Opportunity | null =
     opportunities.find((entry) => entry.id === route.params?.eventId) ?? null;
@@ -184,6 +186,7 @@ export default function OpportunityEditorScreen() {
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardDismissMode="on-drag"
@@ -252,6 +255,7 @@ export default function OpportunityEditorScreen() {
         <TextInput
           value={title}
           onChangeText={setTitle}
+          onFocus={handleInputFocus}
           placeholder={organizationWide ? "e.g. Fall Volunteer Meeting" : "e.g. Saturday Morning Shift"}
           placeholderTextColor="#777"
           keyboardAppearance="dark"
@@ -286,6 +290,7 @@ export default function OpportunityEditorScreen() {
         <TextInput
           value={where}
           onChangeText={setWhere}
+          onFocus={handleInputFocus}
           placeholder="Community Center Lobby"
           placeholderTextColor="#777"
           keyboardAppearance="dark"
@@ -298,6 +303,7 @@ export default function OpportunityEditorScreen() {
             <TextInput
               value={spotsInput}
               onChangeText={setSpotsInput}
+              onFocus={handleInputFocus}
               placeholder="Number of members needed"
               placeholderTextColor="#777"
               keyboardAppearance="dark"

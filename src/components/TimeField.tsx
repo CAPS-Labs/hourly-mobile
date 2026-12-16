@@ -14,6 +14,7 @@ import {
 import KeyboardDismissBar from "./KeyboardDismissBar";
 import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 
 export type TimeValue = {
   /** 0 to 23, so midnight is 0. */
@@ -151,6 +152,7 @@ function scrollToEntry(handle: ScrollHandle, offsets: OffsetMap, entry: number) 
  * and both write the same selected time.
  */
 export default function TimeField({ value, onChange, label }: Props) {
+  const { handleInputFocus } = useScrollToFocusedInput();
   const [open, setOpen] = useState(false);
   const [hour, setHour] = useState(value.hour);
   const [minute, setMinute] = useState(value.minute);
@@ -367,6 +369,7 @@ export default function TimeField({ value, onChange, label }: Props) {
             <TextInput
               value={typed}
               onChangeText={(text) => changeTyped(text, false)}
+              onFocus={handleInputFocus}
               onBlur={() => changeTyped(typed, true)}
               onSubmitEditing={() => changeTyped(typed, true)}
               placeholder={sheetTime}
