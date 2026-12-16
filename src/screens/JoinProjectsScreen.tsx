@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -80,9 +81,12 @@ export default function JoinProjectsScreen({ navigation }: Props) {
         </Text>
 
         {available.length === 0 && waiting.length === 0 && (
-          <Text style={styles.Empty}>
-            Nothing is open to join right now. An admin can add you to a project directly.
-          </Text>
+          <EmptyState
+            title="Nothing to join right now"
+            message="New projects open to requests will show up here. An admin can also add you to a project directly."
+            actionLabel="Back to projects"
+            onAction={() => navigation.navigate("ProjectsHome")}
+          />
         )}
 
         {available.length > 0 && (
@@ -189,11 +193,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 22,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   SectionTitle: {
     color: Colors.secondaryText,
     fontSize: 12,
@@ -249,19 +248,19 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
   },
   PendingChip: {
-    backgroundColor: "rgba(74, 144, 226, 0.18)",
+    backgroundColor: Colors.accentBlueSoft,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
   PendingChipText: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 11,
     fontWeight: "600",
   },
   RecallButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,

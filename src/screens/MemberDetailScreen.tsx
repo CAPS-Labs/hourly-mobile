@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -149,7 +150,10 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         <Text style={styles.SectionLabel}>Hours by project</Text>
 
         {byProject.length === 0 ? (
-          <Text style={styles.Empty}>No hours logged yet.</Text>
+          <EmptyState
+            title="No hours yet"
+            message="Hours they submit will show up here, grouped by project."
+          />
         ) : (
           <View style={styles.Card}>
             {byProject.map((row) => (
@@ -164,7 +168,10 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         <Text style={styles.SectionLabel}>Recent submissions</Text>
 
         {entries.length === 0 ? (
-          <Text style={styles.Empty}>Nothing submitted yet.</Text>
+          <EmptyState
+            title="No submissions yet"
+            message="New hours from this volunteer will appear here."
+          />
         ) : (
           entries.slice(0, 6).map((entry) => {
             const label =
@@ -335,7 +342,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               value={confirmText}
               onChangeText={setConfirmText}
               placeholder="Confirm"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel="Type 'Confirm' to enable removing this member"
@@ -453,11 +460,6 @@ const styles = StyleSheet.create({
     marginTop: 28,
     marginBottom: 10,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   Card: {
     backgroundColor: Colors.card,
     borderRadius: 14,
@@ -519,15 +521,15 @@ const styles = StyleSheet.create({
   ToggleButton: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderColor: Colors.borderStrong,
+    backgroundColor: Colors.surfaceSoft,
     paddingVertical: 9,
     paddingHorizontal: 14,
     flexShrink: 0,
   },
   ToggleButtonOn: {
-    borderColor: "rgba(143, 208, 138, 0.6)",
-    backgroundColor: "rgba(143, 208, 138, 0.14)",
+    borderColor: Colors.successBorder,
+    backgroundColor: Colors.successSoft,
   },
   ToggleText: {
     color: Colors.text,
@@ -535,19 +537,19 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   ToggleTextOn: {
-    color: "#8FD08A",
+    color: Colors.success,
   },
   CodeError: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 10,
   },
   CreateCodeButton: {
     borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: Colors.surfaceBold,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
     paddingVertical: 14,
     alignItems: "center",
     marginBottom: 10,
@@ -564,11 +566,11 @@ const styles = StyleSheet.create({
   ModalBackdrop: {
     flex: 1,
     justifyContent: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    backgroundColor: Colors.backdropHeavy,
     padding: 20,
   },
   ModalCard: {
-    backgroundColor: "#1F1F1F",
+    backgroundColor: Colors.surfaceRaised,
     borderRadius: 20,
     padding: 20,
   },
@@ -600,10 +602,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: Colors.borderSubtle,
   },
   ModalError: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 13,
     lineHeight: 18,
     marginTop: 12,
@@ -615,7 +617,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   ModalDangerButton: {
-    backgroundColor: "#8E2F2F",
+    backgroundColor: Colors.dangerButtonStrong,
     marginTop: 16,
   },
   ModalButtonDisabled: {
@@ -623,10 +625,10 @@ const styles = StyleSheet.create({
   },
   ModalCancelButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ModalDangerText: {
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 15,
     fontWeight: "700",
   },
@@ -638,13 +640,13 @@ const styles = StyleSheet.create({
   DangerRow: {
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(214, 92, 92, 0.5)",
+    borderColor: Colors.dangerBorder,
     paddingVertical: 15,
     alignItems: "center",
     marginTop: 6,
   },
   DangerText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 14,
     fontWeight: "600",
   },

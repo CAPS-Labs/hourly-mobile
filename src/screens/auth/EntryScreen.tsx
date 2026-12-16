@@ -3,6 +3,7 @@ import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-na
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
+import { Colors } from "../../constants/colors";
 import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
@@ -216,7 +217,7 @@ export default function EntryScreen({ navigation }: Props) {
               value={codeInput}
               onChangeText={setCodeInput}
               placeholder="ABCD-EFGH-IJKL"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="go"

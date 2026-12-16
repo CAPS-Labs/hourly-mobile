@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -119,7 +120,10 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                 </Text>
 
                 {pendingRequests.length === 0 ? (
-                  <Text style={styles.Hint}>No pending requests.</Text>
+                  <EmptyState
+                    title="No pending requests"
+                    message={`Nobody is waiting to join ${project.name} right now.`}
+                  />
                 ) : (
                   pendingRequests.map((entry) => (
                     <View key={entry.userId} style={styles.MemberRow}>
@@ -160,11 +164,14 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
             </Text>
 
             {approvedMembers.length === 0 ? (
-              <Text style={styles.Hint}>
-                {project.access === "invite"
-                  ? "Nobody yet. Add someone below and only they will see this project."
-                  : "Nobody has been approved yet."}
-              </Text>
+              <EmptyState
+                title="No one has access yet"
+                message={
+                  project.access === "invite"
+                    ? "Add someone below and only they will see this project."
+                    : "Approve a request above, or add someone below, to give them access."
+                }
+              />
             ) : (
               approvedMembers.map((entry) => (
                 <View key={entry.userId} style={styles.MemberRow}>
@@ -278,12 +285,6 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 10,
   },
-  Hint: {
-    color: Colors.secondaryText,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 2,
-  },
   MemberRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -318,7 +319,7 @@ const styles = StyleSheet.create({
   },
   DenyButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,

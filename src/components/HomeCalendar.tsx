@@ -145,7 +145,11 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
       <Text style={styles.AgendaTitle}>{dayHeading(selectedKey)}</Text>
 
       {dayEvents.length === 0 ? (
-        <Text style={styles.Empty}>Nothing scheduled this day.</Text>
+        <Text style={styles.Empty}>
+          {ordered.length === 0
+            ? "No events on the calendar yet. New events will show up here."
+            : "Nothing scheduled this day."}
+        </Text>
       ) : (
         dayEvents.map(renderRow)
       )}
@@ -181,7 +185,7 @@ const styles = StyleSheet.create({
   },
   CreateButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderColor: Colors.borderStrong,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,
@@ -208,7 +212,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   DotSignup: {
-    backgroundColor: "#8FD08A",
+    backgroundColor: Colors.success,
   },
   DotOrg: {
     borderWidth: 1,
@@ -229,7 +233,7 @@ const styles = StyleSheet.create({
   Row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    backgroundColor: Colors.surfaceFaint,
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
@@ -268,11 +272,11 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   YouAreIn: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontWeight: "600",
   },
   RowSpots: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontSize: 12,
     fontWeight: "600",
   },

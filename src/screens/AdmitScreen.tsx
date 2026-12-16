@@ -12,6 +12,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
+import EmptyState from "../components/EmptyState";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
@@ -283,7 +284,7 @@ export default function AdmitScreen({ navigation }: Props) {
               value={placesInput}
               onChangeText={setPlacesInput}
               placeholder="20"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               keyboardType="numeric"
               accessibilityLabel="Enter the number of places in this room"
               style={styles.FieldInput}
@@ -317,8 +318,8 @@ export default function AdmitScreen({ navigation }: Props) {
               <QRCode
                 value={`hourly-join:1?code=${roomCode.code}&host=${encodeURIComponent(siteHost)}`}
                 size={168}
-                backgroundColor="#ffffff"
-                color="#000000"
+                backgroundColor={Colors.white}
+                color={Colors.black}
               />
             </View>
 
@@ -363,7 +364,12 @@ export default function AdmitScreen({ navigation }: Props) {
         <Text style={styles.SectionLabel}>Waiting on you</Text>
 
         {waiting.length === 0 ? (
-          <Text style={styles.SectionHint}>No one is waiting.</Text>
+          <View style={styles.EmptyWrap}>
+            <EmptyState
+              title="No one is waiting"
+              message="Share the room code so people can register. New requests will show up here."
+            />
+          </View>
         ) : (
           waiting.map((request) => (
             <View key={request.id} style={styles.RequestRow}>
@@ -455,6 +461,13 @@ export default function AdmitScreen({ navigation }: Props) {
             <Text style={styles.SheetTitle}>Sign in which person?</Text>
 
             <ScrollView style={styles.SheetList} showsVerticalScrollIndicator={false}>
+              {members.length === 0 && (
+                <EmptyState
+                  title="No one on the roster yet"
+                  message="Approve someone from the waiting list first, then make them a sign-in code."
+                />
+              )}
+
               {members.map((member) => (
                 <Pressable
                   key={member.id}
@@ -550,9 +563,9 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   FieldInput: {
-    backgroundColor: "#1f1f1f",
+    backgroundColor: Colors.surfaceField,
     borderWidth: 1,
-    borderColor: "#3a3a3a",
+    borderColor: Colors.fieldBorder,
     borderRadius: 10,
     color: Colors.text,
     fontSize: 16,
@@ -566,7 +579,7 @@ const styles = StyleSheet.create({
   Pill: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "#3a3a3a",
+    borderColor: Colors.fieldBorder,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -583,7 +596,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   Error: {
-    color: "#e28888",
+    color: Colors.dangerStrong,
     fontSize: 13,
     marginTop: 12,
   },
@@ -625,7 +638,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   QRWrap: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.white,
     padding: 12,
     borderRadius: 12,
   },
@@ -692,7 +705,7 @@ const styles = StyleSheet.create({
   },
   DenyButton: {
     borderWidth: 1,
-    borderColor: "#4a4a4a",
+    borderColor: Colors.fieldBorderMuted,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 9,
@@ -704,10 +717,10 @@ const styles = StyleSheet.create({
   Backdrop: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: Colors.backdrop,
   },
   Sheet: {
-    backgroundColor: "#1b1b1b",
+    backgroundColor: Colors.surfaceSheet,
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
     paddingHorizontal: 20,
@@ -720,6 +733,9 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
   },
+  EmptyWrap: {
+    marginTop: 10,
+  },
   SheetList: {
     marginTop: 12,
   },
@@ -729,7 +745,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#2b2b2b",
+    borderBottomColor: Colors.divider,
   },
   MemberName: {
     color: Colors.text,

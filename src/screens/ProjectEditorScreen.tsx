@@ -141,7 +141,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           value={name}
           onChangeText={setName}
           placeholder="e.g. Sports Events"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCorrect={false}
           style={styles.FieldInput}
         />
@@ -151,7 +151,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           value={description}
           onChangeText={setDescription}
           placeholder="What members do in this project"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           multiline
           style={[styles.FieldInput, styles.DescriptionInput]}
         />
@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     marginBottom: 20,
   },
   DescriptionInput: {
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     padding: 14,
     marginBottom: 10,
   },
@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   AccessOptionLabelOn: {
-    color: "#9BD89B",
+    color: Colors.successBright,
   },
   AccessOptionDetail: {
     color: Colors.secondaryText,
@@ -333,15 +333,15 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   AccessCheck: {
-    color: "#9BD89B",
+    color: Colors.successBright,
     fontSize: 15,
     fontWeight: "700",
   },
   ModeCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    backgroundColor: Colors.surfaceFaint,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: Colors.borderSubtle,
     padding: 16,
     marginTop: 14,
   },

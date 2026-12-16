@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
+import EmptyState from "../components/EmptyState";
 import HomeCalendar from "../components/HomeCalendar";
 import ShiftNotices from "../components/ShiftNotices";
 import SubmitHoursModal from "../components/SubmitHoursModal";
@@ -174,7 +175,10 @@ function AdminDashboard() {
         <Text style={styles.SectionTitle}>Where hours happen</Text>
 
         {topProjects.length === 0 ? (
-          <Text style={styles.Empty}>No hours logged yet.</Text>
+          <EmptyState
+            title="No hours logged yet"
+            message="Hours volunteers submit will show up here, grouped by project."
+          />
         ) : (
           <View style={styles.BreakdownCard}>
             {topProjects.map((row) => (
@@ -203,7 +207,10 @@ function AdminDashboard() {
         <Text style={styles.SectionTitle}>Recent activity</Text>
 
         {recentHours.length === 0 ? (
-          <Text style={styles.Empty}>Nothing submitted yet.</Text>
+          <EmptyState
+            title="Nothing submitted yet"
+            message="When volunteers log hours, the newest entries will appear here."
+          />
         ) : (
           recentHours.map((entry) => (
             <View key={entry.id} style={styles.ActivityCard}>
@@ -290,7 +297,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 20,
-    shadowColor: "#000",
+    shadowColor: Colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -343,11 +350,6 @@ const styles = StyleSheet.create({
     marginTop: 30,
     marginBottom: 12,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   BreakdownCard: {
     backgroundColor: Colors.card,
     borderRadius: 14,
@@ -376,7 +378,7 @@ const styles = StyleSheet.create({
   BarTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: "rgba(255, 255, 255, 0.07)",
+    backgroundColor: Colors.surfaceTrack,
     marginTop: 8,
     overflow: "hidden",
   },

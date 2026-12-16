@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -79,6 +80,15 @@ export default function RosterScreen({ navigation }: Props) {
             <Text style={styles.SummaryLabel}>Hours logged</Text>
           </View>
         </View>
+
+        {roster.length === 0 && (
+          <EmptyState
+            title="No volunteers yet"
+            message="Open Admission and share a room code to add the first volunteer to the roster."
+            actionLabel="Open admission"
+            onAction={() => navigation.navigate("Admit")}
+          />
+        )}
 
         {roster.map((member) => (
           <Pressable
@@ -211,14 +221,14 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   AdminBadge: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontSize: 11,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.4,
   },
   CoordinatorBadge: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 11,
     fontWeight: "600",
     textTransform: "uppercase",

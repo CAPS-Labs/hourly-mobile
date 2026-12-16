@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.12)",
+    borderColor: Colors.borderLight,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 10,
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   },
   Backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    backgroundColor: Colors.backdropStrong,
     alignItems: "center",
     justifyContent: "center",
     padding: 24,
@@ -154,10 +154,10 @@ const styles = StyleSheet.create({
   Card: {
     width: "100%",
     maxWidth: 340,
-    backgroundColor: "#211F1F",
+    backgroundColor: Colors.surfaceMenu,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: Colors.borderSubtle,
     padding: 22,
   },
   CardLabel: {
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   },
   Divider: {
     height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: Colors.surfaceBold,
     marginVertical: 16,
   },
   Button: {
@@ -193,11 +193,11 @@ const styles = StyleSheet.create({
   SignOutButton: {
     marginTop: 20,
     borderWidth: 1,
-    borderColor: "rgba(214, 92, 92, 0.5)",
-    backgroundColor: "rgba(214, 92, 92, 0.12)",
+    borderColor: Colors.dangerBorder,
+    backgroundColor: Colors.dangerSoftFaint,
   },
   SignOutText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 16,
     fontWeight: "600",
     letterSpacing: 0.3,
@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   CancelButton: {
     marginTop: 10,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   CancelText: {
     color: Colors.secondaryText,

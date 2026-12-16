@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import EmptyState from "../components/EmptyState";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
@@ -62,9 +63,10 @@ export default function MyServiceScreen() {
         <Text style={styles.SectionTitle}>Your Submissions</Text>
 
         {submissions.length === 0 ? (
-          <Text style={styles.EmptyText}>
-            No hours submitted yet. Tap Submit Hours after a shift.
-          </Text>
+          <EmptyState
+            title="No hours yet"
+            message="Tap Submit Hours after a shift to add your first entry."
+          />
         ) : (
           submissions.map((entry) => (
             <View key={entry.id} style={styles.SubmissionCard}>
@@ -130,7 +132,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 20,
-    shadowColor: "#000",
+    shadowColor: Colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -152,11 +154,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginTop: 32,
     marginBottom: 14,
-  },
-  EmptyText: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
   },
   BreakdownCard: {
     backgroundColor: Colors.card,

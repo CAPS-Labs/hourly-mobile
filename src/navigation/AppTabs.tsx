@@ -1,16 +1,19 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
 import AccountMenu from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
+import { hapticTick } from "../utils/haptics";
 import MyServiceScreen from "../screens/MyServiceScreen";
 import HomeStack, { HomeStackParamList } from "./HomeStack";
 import ProjectsStack, { ProjectsStackParamList } from "./ProjectsStack";
 import RosterStack, { RosterStackParamList } from "./RosterStack";
+import TabBar from "./TabBar";
 
 /**
  * The signed-in tabs. Home opens first for everyone. The first tab item is the
@@ -25,6 +28,8 @@ export type AppTabsParamList = {
 
 const Tab = createBottomTabNavigator<AppTabsParamList>();
 
+const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
+
 /**
  * Bottom-tab shell of the signed-in app. It is only mounted by RootNavigation
  * once a session is active, and remounts when the viewer's role changes so the
@@ -37,6 +42,15 @@ export default function AppTabs() {
   // would cover the calendar's last column. The shell keeps the floating one
   // for the other tabs.
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
+  // Tick on a real tab switch, not on the first focus when the shell mounts.
+  const lastFocusedTab = useRef<string | null>(null);
+  const trackFocus = (name: string) => {
+    if (lastFocusedTab.current !== null && lastFocusedTab.current !== name) {
+      void hapticTick();
+    }
+    lastFocusedTab.current = name;
+    setFocusedTab(name);
+  };
 
   return (
     <View style={{ flex: 1 }}>
@@ -71,22 +85,8 @@ export default function AppTabs() {
           key={admin ? "admin" : "member"}
           initialRouteName="Home"
           backBehavior="initialRoute"
+          tabBar={renderTabBar}
           screenOptions={{
-            // Bottom Tab Bar
-            tabBarStyle: {
-              backgroundColor: "#161616",
-              borderTopWidth: 0,
-            },
-            tabBarActiveTintColor: "#ffffff",
-            tabBarInactiveTintColor: "#686868",
-            // No icons on purpose: the labels carry the bar. Hide the empty
-            // icon slot and reset its label margins, so each label centers in its
-            // equal-width tab instead of shifting beside a blank icon.
-            tabBarIcon: () => null,
-            tabBarIconStyle: { display: "none" },
-            tabBarLabelPosition: "beside-icon",
-            tabBarLabelStyle: { marginStart: 0, marginEnd: 0 },
-  
             // Header
             headerShown: false,
           }}
@@ -94,7 +94,7 @@ export default function AppTabs() {
           <Tab.Screen
             name="MyService"
             options={{ tabBarLabel: admin ? "Roster" : "My Service" }}
-            listeners={{ focus: () => setFocusedTab("MyService") }}
+            listeners={{ focus: () => trackFocus("MyService") }}
           >
             {() => (admin ? <RosterStack /> : <MyServiceScreen />)}
           </Tab.Screen>
@@ -102,13 +102,13 @@ export default function AppTabs() {
           <Tab.Screen
             name="Home"
             component={HomeStack}
-            listeners={{ focus: () => setFocusedTab("Home") }}
+            listeners={{ focus: () => trackFocus("Home") }}
           />
   
           <Tab.Screen
             name="Projects"
             component={ProjectsStack}
-            listeners={{ focus: () => setFocusedTab("Projects") }}
+            listeners={{ focus: () => trackFocus("Projects") }}
           />
         </Tab.Navigator>
       )}
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.16)",
+    borderColor: Colors.borderMedium,
   },
   GateButtonText: {
     color: Colors.text,

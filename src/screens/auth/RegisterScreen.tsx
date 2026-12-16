@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import { Colors } from "../../constants/colors";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
@@ -91,7 +92,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           value={firstName}
           onChangeText={setFirstName}
           placeholder="Dee"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -104,7 +105,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           value={lastName}
           onChangeText={setLastName}
           placeholder="Okafor"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -118,7 +119,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
           value={deviceLabel}
           onChangeText={setDeviceLabel}
           placeholder="Dee's phone"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCorrect={false}
           accessibilityLabel="Enter device name"
           style={styles.FieldInput}

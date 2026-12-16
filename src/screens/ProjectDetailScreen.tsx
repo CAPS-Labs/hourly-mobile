@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
 import SignUpConflictModal from "../components/SignUpConflictModal";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
@@ -161,13 +162,22 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
         )}
 
         {upcoming.length === 0 ? (
-          <Text style={styles.Empty}>
-            {archived.length > 0
-              ? "Nothing coming up in this project. Past shifts are in the archive below."
-              : canManage
-              ? "No opportunities in this project yet. Tap New opportunity to add the first shift."
-              : "No opportunities in this project yet. Check back soon."}
-          </Text>
+          <EmptyState
+            title={archived.length > 0 ? "No upcoming shifts" : "No shifts yet"}
+            message={
+              archived.length > 0
+                ? "Past shifts are in the archive below. Add a new opportunity to fill the calendar again."
+                : canManage
+                ? "Tap New opportunity to add the first shift to this project."
+                : "Nothing is scheduled yet. Check back soon for new shifts."
+            }
+            actionLabel={canManage ? "New opportunity" : undefined}
+            onAction={
+              canManage
+                ? () => navigation.navigate("OpportunityEditor", { projectId: project.id })
+                : undefined
+            }
+          />
         ) : (
           upcoming.map((opportunity) => {
             const signedUp = isSignedUp(opportunity.id);
@@ -328,11 +338,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 22,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   AdminActions: {
     flexDirection: "row",
     alignItems: "center",
@@ -352,7 +357,7 @@ const styles = StyleSheet.create({
   },
   MembersButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 9,
     paddingHorizontal: 16,
@@ -365,7 +370,7 @@ const styles = StyleSheet.create({
   AccessCard: {
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: "rgba(176, 176, 176, 0.35)",
+    borderColor: Colors.borderMuted,
     borderRadius: 14,
     padding: 16,
     marginBottom: 20,
@@ -418,7 +423,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   OpportunitySpots: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 12,
     marginTop: 6,
   },
@@ -429,7 +434,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   YouAreIn: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontWeight: "600",
   },
   EditLink: {
@@ -437,7 +442,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   EditLinkText: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 12,
     fontWeight: "600",
   },
@@ -453,7 +458,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   SignUpText: {
-    color: "white",
+    color: Colors.text,
     fontSize: 13,
     fontWeight: "600",
   },
@@ -461,7 +466,7 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
   },
   LockedChip: {
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    backgroundColor: Colors.borderFaint,
     borderRadius: 999,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -496,9 +501,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   ArchiveRow: {
-    backgroundColor: "rgba(255, 255, 255, 0.03)",
+    backgroundColor: Colors.surfaceTint,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.07)",
+    borderColor: Colors.borderSubtle,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 14,

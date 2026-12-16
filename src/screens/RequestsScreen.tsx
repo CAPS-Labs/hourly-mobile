@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -88,9 +89,12 @@ export default function RequestsScreen({ navigation }: Props) {
         </Text>
 
         {groups.length === 0 && (
-          <Text style={styles.Empty}>
-            No pending requests. Nothing needs your attention right now.
-          </Text>
+          <EmptyState
+            title="No pending requests"
+            message="When someone asks to join a project, they will show up here for you to approve or deny."
+            actionLabel="View projects"
+            onAction={() => navigation.navigate("ProjectsHome")}
+          />
         )}
 
         {groups.map(({ project, pending }) => (
@@ -175,11 +179,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 22,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   Group: {
     marginBottom: 24,
   },
@@ -194,14 +193,14 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   GroupCount: {
-    backgroundColor: "rgba(74, 144, 226, 0.18)",
+    backgroundColor: Colors.accentBlueSoft,
     borderRadius: 999,
     paddingVertical: 3,
     paddingHorizontal: 8,
     marginLeft: 8,
   },
   GroupCountText: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 11,
     fontWeight: "600",
   },
@@ -239,7 +238,7 @@ const styles = StyleSheet.create({
   },
   DenyButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,

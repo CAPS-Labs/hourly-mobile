@@ -17,6 +17,7 @@
     "expo": "~58.1.1",
     "expo-camera": "~58.0.14",
     "expo-crypto": "~58.0.9",
+    "expo-haptics": "~58.0.8",
     "expo-linear-gradient": "~58.0.4",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",

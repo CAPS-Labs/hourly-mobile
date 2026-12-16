@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import { Colors } from "../../constants/colors";
 import { normalizeHostInput } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
@@ -135,7 +136,7 @@ export default function ConnectScreen({ navigation }: Props) {
               value={address}
               onChangeText={setAddress}
               placeholder="pantry.example"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"

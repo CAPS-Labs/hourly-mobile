@@ -117,14 +117,14 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
 const styles = StyleSheet.create({
   Screen: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: Colors.black,
   },
   Overlay: {
     position: "absolute",
     left: 20,
     right: 20,
     bottom: 48,
-    backgroundColor: "rgba(22, 22, 22, 0.92)",
+    backgroundColor: Colors.scannerOverlay,
     borderRadius: 20,
     padding: 20,
   },
@@ -172,7 +172,7 @@ const styles = StyleSheet.create({
   ButtonGhost: {
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ButtonText: {
     color: Colors.text,

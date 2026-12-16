@@ -140,12 +140,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   Success: {
-    backgroundColor: "#22301f",
+    backgroundColor: Colors.toastSuccess,
     borderColor: Colors.primary,
   },
   Error: {
-    backgroundColor: "#3a1f1f",
-    borderColor: "#a04a4a",
+    backgroundColor: Colors.toastError,
+    borderColor: Colors.toastErrorBorder,
   },
   Text: {
     color: Colors.text,

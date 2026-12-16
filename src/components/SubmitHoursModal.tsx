@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
+import { hapticError, hapticSuccess } from "../utils/haptics";
 import { memberProjects } from "../domain/access";
 
 /** The selector row for work that never became a posted project. */
@@ -114,11 +115,13 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
 
     if (message) {
       // Keep the form filled in so the person can retry what they typed.
+      void hapticError();
       setSubmitting(false);
       setSubmitError(message);
       return;
     }
 
+    void hapticSuccess();
     showToast("Hours submitted");
     close();
   };
@@ -141,7 +144,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
           value={hoursInput}
           onChangeText={setHoursInput}
           placeholder="Number of hours"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardType="numeric"
           style={styles.FieldInput}
         />
@@ -163,7 +166,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
               value={projectNameInput}
               onChangeText={setProjectNameInput}
               placeholder="e.g. Shelter bake sale"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               autoCapitalize="words"
               autoCorrect={false}
               accessibilityLabel="Enter project name"
@@ -179,7 +182,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
           placeholder={
             unpostedSelected ? "What the work was" : "Anything worth recording (optional)"
           }
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           style={[styles.FieldInput, styles.NotesInput]}
         />
 
@@ -316,14 +319,14 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     marginBottom: 20,
   },
   NotesInput: {
     marginBottom: 26,
   },
   ErrorText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 16,
@@ -334,7 +337,7 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     marginBottom: 20,
   },
   SelectValue: {
@@ -342,7 +345,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   SelectPlaceholder: {
-    color: "#777",
+    color: Colors.textMuted,
     fontSize: 15,
   },
   Button: {
@@ -353,7 +356,7 @@ const styles = StyleSheet.create({
   },
   ButtonPrimary: {
     backgroundColor: Colors.primary,
-    shadowColor: "#000",
+    shadowColor: Colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -373,7 +376,7 @@ const styles = StyleSheet.create({
   ButtonGhost: {
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ButtonGhostText: {
     color: Colors.secondaryText,
@@ -384,10 +387,10 @@ const styles = StyleSheet.create({
   PickerBackdrop: {
     flex: 1,
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: Colors.backdrop,
   },
   PickerSheet: {
-    backgroundColor: "#1F1F1F",
+    backgroundColor: Colors.surfaceRaised,
     padding: 20,
     paddingBottom: 32,
     borderTopLeftRadius: 20,
@@ -413,7 +416,7 @@ const styles = StyleSheet.create({
   },
   PickerOptionSelected: {
     // Lighter tint of Colors.primary so the selected row stays readable on the dark sheet.
-    color: "#8FD08A",
+    color: Colors.success,
     fontWeight: "600",
   },
   PickerEmpty: {
@@ -426,7 +429,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     padding: 14,
     borderRadius: 999,
-    backgroundColor: "#333",
+    backgroundColor: Colors.buttonNeutral,
   },
   PickerCancelText: {
     color: Colors.text,

@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   Kind: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.6,
@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 20,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   FullButtonText: {
     color: Colors.secondaryText,
@@ -412,7 +412,7 @@ const styles = StyleSheet.create({
   ManageButton: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 13,
     alignItems: "center",
@@ -425,24 +425,24 @@ const styles = StyleSheet.create({
   CancelButton: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "rgba(240, 180, 180, 0.35)",
+    borderColor: Colors.dangerBorderSoft,
     borderRadius: 999,
     paddingVertical: 13,
     alignItems: "center",
   },
   CancelButtonText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 14,
     fontWeight: "600",
   },
   ModalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    backgroundColor: Colors.backdropStrong,
     padding: 24,
     justifyContent: "center",
   },
   ModalCard: {
-    backgroundColor: "#1F1F1F",
+    backgroundColor: Colors.surfaceRaised,
     borderRadius: 20,
     padding: 20,
   },
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   ModalDanger: {
-    backgroundColor: "#7A2F2F",
+    backgroundColor: Colors.dangerButton,
   },
   ModalButtonText: {
     color: Colors.text,
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
   ModalKeep: {
     marginTop: 8,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ModalKeepText: {
     color: Colors.secondaryText,

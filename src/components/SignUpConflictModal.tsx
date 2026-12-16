@@ -71,12 +71,12 @@ export default function SignUpConflictModal({
 const styles = StyleSheet.create({
   Backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    backgroundColor: Colors.backdropStrong,
     padding: 24,
     justifyContent: "center",
   },
   Card: {
-    backgroundColor: "#1F1F1F",
+    backgroundColor: Colors.surfaceRaised,
     borderRadius: 20,
     padding: 20,
   },
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   Conflict: {
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    backgroundColor: Colors.surfaceSoft,
     borderRadius: 12,
     padding: 12,
     marginBottom: 8,
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 8,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   CancelText: {
     color: Colors.secondaryText,

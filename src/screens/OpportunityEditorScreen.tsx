@@ -237,7 +237,7 @@ export default function OpportunityEditorScreen() {
           value={title}
           onChangeText={setTitle}
           placeholder={organizationWide ? "e.g. Fall Volunteer Meeting" : "e.g. Saturday Morning Shift"}
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCorrect={false}
           style={styles.FieldInput}
         />
@@ -270,7 +270,7 @@ export default function OpportunityEditorScreen() {
           value={where}
           onChangeText={setWhere}
           placeholder="Community Center Lobby"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           style={styles.FieldInput}
         />
 
@@ -281,7 +281,7 @@ export default function OpportunityEditorScreen() {
               value={spotsInput}
               onChangeText={setSpotsInput}
               placeholder="Number of members needed"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               keyboardType="numeric"
               style={styles.FieldInput}
             />
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     marginBottom: 20,
   },
   PillRow: {
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   },
   Pill: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 8,
     paddingHorizontal: 14,
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     paddingHorizontal: 12,
     paddingVertical: 14,
     marginBottom: 22,

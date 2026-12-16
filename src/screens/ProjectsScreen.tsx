@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -69,7 +70,26 @@ export default function ProjectsScreen({ navigation }: Props) {
         </Text>
 
         {listed.length === 0 && (
-          <Text style={styles.Empty}>You are not in any projects yet.</Text>
+          <EmptyState
+            title="No projects yet"
+            message={
+              admin
+                ? "Create a project to start adding shifts and members."
+                : joinable.length > 0
+                ? "Explore projects open to requests, or ask an admin to add you to one."
+                : "Ask an admin to add you to a project."
+            }
+            actionLabel={
+              admin ? "New project" : joinable.length > 0 ? "Explore projects" : undefined
+            }
+            onAction={
+              admin
+                ? () => navigation.navigate("ProjectEditor", {})
+                : joinable.length > 0
+                ? () => navigation.navigate("JoinProjects")
+                : undefined
+            }
+          />
         )}
 
         {listed.map((project) => {
@@ -217,11 +237,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 22,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   ProjectCard: {
     backgroundColor: Colors.card,
     borderRadius: 14,
@@ -251,12 +266,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   ProjectMeta: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 12,
     marginTop: 8,
   },
   YouAreIn: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontWeight: "600",
   },
   Chevron: {
@@ -272,7 +287,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   LockChip: {
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    backgroundColor: Colors.borderFaint,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 10,
@@ -287,20 +302,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   PendingChip: {
-    backgroundColor: "rgba(74, 144, 226, 0.18)",
+    backgroundColor: Colors.accentBlueSoft,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 10,
     marginRight: 8,
   },
   PendingChipText: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 11,
     fontWeight: "600",
   },
   EditButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,
@@ -314,9 +329,9 @@ const styles = StyleSheet.create({
   JoinCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.03)",
+    backgroundColor: Colors.surfaceTint,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
     borderRadius: 14,
     padding: 16,
     marginTop: 4,
