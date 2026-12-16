@@ -70,6 +70,7 @@ export default function AppTabs() {
         <Tab.Navigator
           key={admin ? "admin" : "member"}
           initialRouteName="Home"
+          backBehavior="initialRoute"
           screenOptions={{
             // Bottom Tab Bar
             tabBarStyle: {
