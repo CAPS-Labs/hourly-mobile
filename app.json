@@ -30,9 +30,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/Hourly-Logo-Banner.png",
+          "image": "./assets/Hourly-Logo-Banner-Light.png",
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#161616"
         }
       ]
     ]
