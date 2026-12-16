@@ -897,31 +897,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const addMember = useCallback(
     async (member: { id: string; name: string; role: OrganizationRole }): Promise<string | null> => {
-      const listed = rosterMembers.some((entry) => entry.id === member.id);
-      const next = listed ? rosterMembers : [...rosterMembers, member];
+      // A failed read leaves the seeds in `rosterMembers`. Saving them would
+      // replace the stored roster, so read again and save on top of the answer.
+      const base = rosterHydrated ? rosterMembers : await retryRoster();
 
-      // The store goes first: if the save fails, nothing has changed, so the
-      // screen still shows the request and approving again tries the same save.
-      // The roster is saved even when the member is already listed, so a retry
-      // after a failed save really writes this time.
-      if (rosterHydrated){
-        try {
-            await rosterRepository.save(next);
-        } catch {
-          return "The roster did not save. Try again.";
-        }
-      } else {
-        return "Roster failed to load. Please try again."
+      if (!base) {
+        return "The roster did not load. Try again in a moment.";
       }
 
-      // Only now does the roster on screen gain the member.
+      const listed = base.some((entry) => entry.id === member.id);
+      const next = listed ? base : [...base, member];
+
+      try {
+        await rosterRepository.save(next);
+      } catch {
+        return "The roster did not save. Try again.";
+      }
+
       setRosterMembers((current) =>
         current.some((entry) => entry.id === member.id) ? current : [...current, member]
       );
 
       return null;
     },
-    [rosterMembers, rosterHydrated]
+    [rosterHydrated, rosterMembers, retryRoster]
   );
 
   const removeMember = useCallback(
