@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { AppState as DeviceAppState } from "react-native";
@@ -374,6 +375,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // shifts with the project, organization-wide ones with the organization.
   // Only the account's notices are its own.
   const retryCalendar = useCallback(() => setLoadAttempt((attempt) => attempt + 1), []);
+
+    // The list on screen, for a callback whose state may be one render old.
+  const rosterRef = useRef<Member[]>(MEMBERS);
+
+  useEffect(() => {
+    rosterRef.current = rosterMembers;
+  }, [rosterMembers]);
+
+  /**
+   * The roster again, for a save that found no good read. Resolves to the
+   * merged list, or null when every read failed. The flag follows the result,
+   * so the screens stop reporting a failure after a good read.
+   */
+  const retryRoster = useCallback(async (): Promise<Member[] | null> => {
+    const stored = await readRoster().catch(() => null);
+
+    if (stored) {
+      const merged = mergeStoredRoster(stored, rosterRef.current);
+
+      setRosterMembers(merged);
+      setRosterHydrated(true);
+
+      return merged;
+    }
+
+    setRosterHydrated(false);
+    return null;
+  }, []);
 
   useEffect(() => {
     let stopped = false;
