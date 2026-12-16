@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { NavigationContainer } from "@react-navigation/native";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 
+import LoadingScreen from "../components/LoadingScreen";
 import { Colors } from "../constants/colors";
 import { useAuth } from "../context/AuthContext";
 import AppTabs from "./AppTabs";
@@ -15,31 +16,43 @@ import SignedInScreen from "../screens/auth/SignedInScreen";
  */
 export default function RootNavigation() {
   const { status, host, session, justActivated, restoring } = useAuth();
+  // The loading screen stays mounted after the session read finishes so it can
+  // cover the first app render, not only the blank gate before it.
+  const [loadingDone, setLoadingDone] = useState(false);
 
-  // The phone's stored session has not been read yet. Deciding now would show
-  // the signed-out entry screen at every launch, then replace it.
-  if (restoring) {
-    return <View style={{ flex: 1, backgroundColor: Colors.background }} />;
-  }
-
-  // The container is keyed by the auth state so its saved route history can
-  // never leak across a gate change — a pending session must not resume on the
-  // Register screen it came from, and a signed-out one must not resume Waiting.
   return (
-    <NavigationContainer key={status}>
-      <View style={{ flex: 1, backgroundColor: Colors.background }}>
-        {status === "active" ? (
-          justActivated && session ? (
-            <SignedInScreen />
-          ) : (
-            <AppTabs />
-          )
-        ) : (
-          <AuthStack
-            initialRoute={status === "pending" ? "Waiting" : host ? "Entry" : "Connect"}
-          />
-        )}
-      </View>
-    </NavigationContainer>
+    <View style={{ flex: 1, backgroundColor: Colors.background }}>
+      {/* The phone's stored session has not been read yet. The gate waits
+          behind the loading screen so the signed-out entry never flashes. */}
+      {!restoring && (
+        // The container is keyed by the auth state so its saved route history
+        // can never leak across a gate change — a pending session must not
+        // resume on the Register screen it came from, and a signed-out one
+        // must not resume Waiting.
+        <NavigationContainer key={status}>
+          <View 
+            aria-hidden={!loadingDone}
+            style={{ flex: 1, backgroundColor: Colors.background }}
+            {...Platform.OS === "web" ? {inert: !loadingDone} : null}>
+
+            {status === "active" ? (
+              justActivated && session ? (
+                <SignedInScreen />
+              ) : (
+                <AppTabs />
+              )
+            ) : (
+              <AuthStack
+                initialRoute={status === "pending" ? "Waiting" : host ? "Entry" : "Connect"}
+              />
+            )}
+          </View>
+        </NavigationContainer>
+      )}
+
+      {!loadingDone && (
+        <LoadingScreen ready={!restoring} onDone={() => setLoadingDone(true)} />
+      )}
+    </View>
   );
 }

@@ -8,7 +8,7 @@ import OpportunityEditorScreen from "../screens/OpportunityEditorScreen";
 
 /** Screens reachable from the Home tab. */
 export type HomeStackParamList = {
-  Home: undefined;
+  HomeMain: undefined;
   EventDetail: { eventId: number };
   /**
    * Post from the calendar (`projectId` omitted means the whole organization)
@@ -31,7 +31,7 @@ export default function HomeStack() {
         contentStyle: { backgroundColor: Colors.background },
       }}
     >
-      <Stack.Screen name="Home" component={HomeScreen} />
+      <Stack.Screen name="HomeMain" component={HomeScreen} />
       <Stack.Screen name="EventDetail" component={EventDetailScreen} />
       <Stack.Screen name="OpportunityEditor" component={OpportunityEditorScreen} />
     </Stack.Navigator>
