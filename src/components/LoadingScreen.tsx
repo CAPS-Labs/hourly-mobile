@@ -15,8 +15,8 @@ import { Colors } from "../constants/colors";
 /** The loading animation picked on web with ?loading=1 or ?loading=2. */
 export type LoadingVariant = 1 | 2;
 
-/** The clean default when no query picks a variant. */
-const DEFAULT_LOADING_VARIANT: LoadingVariant = 1;
+/** Variant 2 is the default; on web, ?loading=1 still picks variant 1. */
+const DEFAULT_LOADING_VARIANT: LoadingVariant = 2;
 
 /** Minimum time the screen stays up, and the cap that ends it if something stalls. */
 const MIN_VISIBLE_MS = 1300;
@@ -45,6 +45,9 @@ const ASSETS = {
 function variantFromQuery(): LoadingVariant {
   if (Platform.OS === "web" && typeof window !== "undefined") {
     const query = new URLSearchParams(window.location.search).get("loading");
+    if (query === "1") {
+      return 1;
+    }
     if (query === "2") {
       return 2;
     }
