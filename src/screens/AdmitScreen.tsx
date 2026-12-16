@@ -17,6 +17,7 @@ import QRCode from "react-native-qrcode-svg";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
@@ -226,6 +227,7 @@ export default function AdmitScreen({ navigation }: Props) {
     <KeyboardAvoidingView
       style={styles.Screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
         style={{ flex: 1 }}

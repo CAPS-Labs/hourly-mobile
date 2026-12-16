@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 
 export type TimeValue = {
   /** 0 to 23, so midnight is 0. */
@@ -242,6 +243,7 @@ export default function TimeField({ value, onChange, label }: Props) {
         <KeyboardAvoidingView
           style={styles.ModalRoot}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
         >
           <Pressable style={styles.Backdrop} onPress={() => setOpen(false)}>
             <Pressable style={styles.Sheet} onPress={() => undefined}>

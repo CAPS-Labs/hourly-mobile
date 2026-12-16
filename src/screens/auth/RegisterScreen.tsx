@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
@@ -69,6 +70,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
     <KeyboardAvoidingView
       style={styles.Screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
         style={{ flex: 1 }}

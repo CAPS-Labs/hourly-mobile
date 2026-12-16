@@ -12,6 +12,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -132,6 +133,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
     <KeyboardAvoidingView
       style={styles.Screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
         style={{ flex: 1 }}

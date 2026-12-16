@@ -13,6 +13,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
@@ -335,6 +336,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         <KeyboardAvoidingView
           style={styles.ModalBackdrop}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
         >
           <View style={styles.ModalCard}>
             <Text style={styles.ModalTitle}>Remove from organization?</Text>

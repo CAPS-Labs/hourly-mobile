@@ -11,6 +11,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
@@ -120,6 +121,7 @@ export default function EntryScreen({ navigation }: Props) {
     <KeyboardAvoidingView
       style={styles.Screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
         style={{ flex: 1 }}

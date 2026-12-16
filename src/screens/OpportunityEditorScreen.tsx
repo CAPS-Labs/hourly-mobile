@@ -17,6 +17,7 @@ import TimeField from "../components/TimeField";
 import type { TimeValue } from "../components/TimeField";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
@@ -179,6 +180,7 @@ export default function OpportunityEditorScreen() {
     <KeyboardAvoidingView
       style={styles.Screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView
         style={{ flex: 1 }}

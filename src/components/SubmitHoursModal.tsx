@@ -13,6 +13,7 @@ import {
 
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import { useAppState } from "../context/AppStateContext";
 import { memberProjects } from "../domain/access";
 
@@ -143,6 +144,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       <KeyboardAvoidingView
         style={styles.Screen}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
       >
         <ScrollView
           contentContainerStyle={styles.Content}
