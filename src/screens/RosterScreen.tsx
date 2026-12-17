@@ -7,6 +7,7 @@ import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
 import SquishyPressable from "../components/SquishyPressable";
 import StaggerItem from "../components/StaggerItem";
+import YearEndSummaryCard from "../components/YearEndSummaryCard";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -101,7 +102,7 @@ export default function RosterScreen({ navigation }: Props) {
             <Text style={styles.AdmitTitle}>Year goal</Text>
             <Text style={styles.AdmitMeta}>{formatGoalDeadline(currentPeriod)}</Text>
           </View>
-          <Text style={styles.AdmitAction}>Edit</Text>
+          <Text style={styles.AdmitAction}>Edit goal</Text>
         </Pressable>
 
         <View style={styles.SummaryRow}>
@@ -138,6 +139,8 @@ export default function RosterScreen({ navigation }: Props) {
             </Text>
           </View>
         )}
+
+        <YearEndSummaryCard style={styles.YearEndCard} />
 
         {roster.length === 0 && (
           <EmptyState
@@ -273,7 +276,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 20,
+    marginBottom: 0,
+  },
+  YearEndCard: {
+    marginTop: 18,
+    marginBottom: 4,
   },
   FilterChip: {
     borderWidth: 1,

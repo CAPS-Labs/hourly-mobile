@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
@@ -14,9 +14,10 @@ import {
 
 /**
  * Admin-only year-end summary shown in the last two months of the period and
- * after it ends: who met the goal, who is close, and who is short.
+ * after it ends: who met the goal, who is close, and who is short. It lives on
+ * the Roster tab with the other admin goal tools.
  */
-export default function YearEndSummaryCard() {
+export default function YearEndSummaryCard({ style }: { style?: StyleProp<ViewStyle> }) {
   const { roster, viewerRole, viewerId } = useAppState();
   const { currentPeriod, progressFor } = useYearGoal();
 
@@ -48,7 +49,7 @@ export default function YearEndSummaryCard() {
       : `${viewerProgress.daysLeft} ${viewerProgress.daysLeft === 1 ? "day" : "days"} left`;
 
   return (
-    <View style={styles.Card}>
+    <View style={[styles.Card, style]}>
       <View style={styles.HeaderRow}>
         <View style={styles.HeaderText}>
           <Text style={styles.Title}>Year-end summary</Text>
