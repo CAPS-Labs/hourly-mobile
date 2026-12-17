@@ -276,11 +276,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 0,
+    marginBottom: 20,
   },
   YearEndCard: {
-    marginTop: 18,
-    marginBottom: 4,
+    marginTop: 0,
+    marginBottom: 16,
   },
   FilterChip: {
     borderWidth: 1,
