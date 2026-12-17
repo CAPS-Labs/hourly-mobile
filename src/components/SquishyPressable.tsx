@@ -3,10 +3,13 @@ import { Pressable, StyleProp, ViewStyle } from "react-native";
 import type { PressableProps } from "react-native";
 import Animated, {
   cancelAnimation,
+  Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withSequence,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -16,6 +19,8 @@ type SquishyPressableProps = Omit<PressableProps, "style" | "children"> & {
   children?: React.ReactNode;
   /** How far the button shrinks while held. */
   pressedScale?: number;
+  /** Increment to play a short confirm pop (scale to 1.05 and back). */
+  popKey?: number;
 };
 
 /**
@@ -30,10 +35,12 @@ export default function SquishyPressable({
   onPressIn,
   onPressOut,
   pressedScale = 0.96,
+  popKey,
   ...rest
 }: SquishyPressableProps) {
   const reduceMotion = useReducedMotion();
   const scale = useSharedValue(1);
+  const lastPopKey = React.useRef(popKey);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -45,6 +52,24 @@ export default function SquishyPressable({
       scale.value = 1;
     }
   }, [reduceMotion, scale]);
+
+  React.useEffect(() => {
+    if (popKey === undefined || popKey === lastPopKey.current) {
+      return;
+    }
+
+    lastPopKey.current = popKey;
+
+    if (reduceMotion) {
+      return;
+    }
+
+    cancelAnimation(scale);
+    scale.value = withSequence(
+      withTiming(1.05, { duration: 70, easing: Easing.out(Easing.quad) }),
+      withTiming(1, { duration: 90, easing: Easing.inOut(Easing.quad) })
+    );
+  }, [popKey, reduceMotion, scale]);
 
   React.useEffect(
     () => () => {

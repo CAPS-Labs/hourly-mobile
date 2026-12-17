@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import GlowInput from "../../components/GlowInput";
 import MorphButton from "../../components/MorphButton";
 import { Colors } from "../../constants/colors";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
@@ -89,7 +90,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         )}
 
         <Text style={styles.FieldLabel}>First name</Text>
-        <TextInput
+        <GlowInput
           value={firstName}
           onChangeText={setFirstName}
           placeholder="Dee"
@@ -102,7 +103,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         />
 
         <Text style={styles.FieldLabel}>Last name</Text>
-        <TextInput
+        <GlowInput
           value={lastName}
           onChangeText={setLastName}
           placeholder="Okafor"
@@ -116,7 +117,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <Text style={styles.FieldHint}>This name appears on the roster and on your hours.</Text>
 
         <Text style={styles.FieldLabel}>Device name</Text>
-        <TextInput
+        <GlowInput
           value={deviceLabel}
           onChangeText={setDeviceLabel}
           placeholder="Dee's phone"

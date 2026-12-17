@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SheetModal from "./SheetModal";
 import SquishyPressable from "./SquishyPressable";
 import { useAuth } from "../context/AuthContext";
 import { useAppState } from "../context/AppStateContext";
@@ -58,21 +59,15 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
         <Text style={styles.AvatarText}>{initialsFor(session.displayName)}</Text>
       </SquishyPressable>
 
-      <Modal
+      <SheetModal
         visible={open}
-        transparent
-        animationType="fade"
         onRequestClose={() => setOpen(false)}
+        onBackdropPress={() => setOpen(false)}
+        backdropAccessibilityLabel="Close account menu"
+        containerStyle={styles.Backdrop}
+        sheetStyle={styles.Card}
+        sheetAccessibilityViewIsModal
       >
-        <View style={styles.Backdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setOpen(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Close account menu"
-          />
-
-          <View style={styles.Card} accessibilityViewIsModal>
             <Text style={styles.CardLabel}>Signed in as</Text>
             <Text style={styles.Name}>{session.displayName}</Text>
             <Text style={styles.Meta}>
@@ -100,9 +95,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
             >
               <Text style={styles.CancelText}>Cancel</Text>
             </SquishyPressable>
-          </View>
-        </View>
-      </Modal>
+      </SheetModal>
     </>
   );
 }

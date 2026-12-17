@@ -1,9 +1,12 @@
-import React from "react";
-import { Modal, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
 import { Colors } from "../constants/colors";
+import SheetModal from "./SheetModal";
 import SquishyPressable from "./SquishyPressable";
 import { eventWhenLabel } from "../domain/dates";
+import { hapticSuccess } from "../utils/haptics";
 import type { Opportunity } from "../types/models";
 
 type Props = {
@@ -18,7 +21,8 @@ type Props = {
 /**
  * Two commitments at the same time is usually a mistake, not a decision. This
  * asks once, names what is in the way, and then does what the member says — the
- * app never refuses a sign-up over it.
+ * app never refuses a sign-up over it. The confirm button briefly pops and
+ * turns green before the dialog closes.
  */
 export default function SignUpConflictModal({
   conflicts,
@@ -26,46 +30,96 @@ export default function SignUpConflictModal({
   onCancel,
   onConfirm,
 }: Props) {
+  const reduceMotion = useReducedMotion();
+  const [shownConflicts, setShownConflicts] = useState<Opportunity[]>(conflicts ?? []);
+  const [confirmed, setConfirmed] = useState(false);
+  const [popKey, setPopKey] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (conflicts) {
+      setShownConflicts(conflicts);
+      setConfirmed(false);
+    }
+  }, [conflicts]);
+
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+    },
+    []
+  );
+
+  const visibleConflicts = conflicts ?? shownConflicts;
+
+  const handleConfirm = () => {
+    if (!conflicts || confirmed) {
+      return;
+    }
+
+    void hapticSuccess();
+
+    if (reduceMotion) {
+      onConfirm();
+      return;
+    }
+
+    setConfirmed(true);
+    setPopKey((key) => key + 1);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      onConfirm();
+    }, 160);
+  };
+
   return (
-    <Modal visible={!!conflicts} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.Backdrop}>
-        <View style={styles.Card}>
-          <Text style={styles.Title}>You are already busy then</Text>
-          <Text style={styles.Body}>
-            {`“${joining}” overlaps with ${
-              (conflicts?.length ?? 0) === 1 ? "a shift" : "shifts"
-            } you are already signed up for:`}
+    <SheetModal
+      visible={!!conflicts}
+      onRequestClose={onCancel}
+      containerStyle={styles.Backdrop}
+      sheetStyle={styles.Card}
+    >
+      <Text style={styles.Title}>You are already busy then</Text>
+      <Text style={styles.Body}>
+        {`“${joining}” overlaps with ${
+          visibleConflicts.length === 1 ? "a shift" : "shifts"
+        } you are already signed up for:`}
+      </Text>
+
+      {visibleConflicts.map((conflict) => (
+        <View key={conflict.id} style={styles.Conflict}>
+          <Text style={styles.ConflictTitle}>{conflict.title}</Text>
+          <Text style={styles.ConflictWhen}>
+            {eventWhenLabel(conflict.startsAt, conflict.endsAt)}
           </Text>
-
-          {(conflicts ?? []).map((conflict) => (
-            <View key={conflict.id} style={styles.Conflict}>
-              <Text style={styles.ConflictTitle}>{conflict.title}</Text>
-              <Text style={styles.ConflictWhen}>
-                {eventWhenLabel(conflict.startsAt, conflict.endsAt)}
-              </Text>
-            </View>
-          ))}
-
-          <SquishyPressable
-            onPress={onConfirm}
-            accessibilityRole="button"
-            accessibilityLabel={`Sign up for ${joining} despite the schedule conflict`}
-            style={styles.Confirm}
-          >
-            <Text style={styles.ConfirmText}>Sign up anyway</Text>
-          </SquishyPressable>
-
-          <SquishyPressable
-            onPress={onCancel}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel sign-up and keep my current schedule"
-            style={styles.Cancel}
-          >
-            <Text style={styles.CancelText}>Keep my schedule</Text>
-          </SquishyPressable>
         </View>
-      </View>
-    </Modal>
+      ))}
+
+      <SquishyPressable
+        disabled={confirmed}
+        onPress={handleConfirm}
+        accessibilityRole="button"
+        accessibilityLabel={`Sign up for ${joining} despite the schedule conflict`}
+        style={[styles.Confirm, confirmed && styles.ConfirmSuccess]}
+        popKey={popKey}
+      >
+        <Text style={[styles.ConfirmText, confirmed && styles.ConfirmSuccessText]}>
+          Sign up anyway
+        </Text>
+      </SquishyPressable>
+
+      <SquishyPressable
+        onPress={onCancel}
+        accessibilityRole="button"
+        accessibilityLabel="Cancel sign-up and keep my current schedule"
+        style={styles.Cancel}
+      >
+        <Text style={styles.CancelText}>Keep my schedule</Text>
+      </SquishyPressable>
+    </SheetModal>
   );
 }
 
@@ -116,10 +170,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 10,
   },
+  ConfirmSuccess: {
+    backgroundColor: Colors.success,
+  },
   ConfirmText: {
     color: Colors.text,
     fontSize: 15,
     fontWeight: "600",
+  },
+  ConfirmSuccessText: {
+    color: Colors.background,
   },
   Cancel: {
     borderRadius: 999,

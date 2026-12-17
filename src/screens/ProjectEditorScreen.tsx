@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import GlowInput from "../components/GlowInput";
 import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import { useToast } from "../components/Toast";
@@ -10,6 +11,7 @@ import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import { ProjectAccess } from "../types/models";
+import { hapticTick } from "../utils/haptics";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectEditor">;
 
@@ -138,7 +140,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         </Text>
 
         <Text style={styles.FieldLabel}>Name</Text>
-        <TextInput
+        <GlowInput
           value={name}
           onChangeText={setName}
           placeholder="e.g. Sports Events"
@@ -148,7 +150,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         />
 
         <Text style={styles.FieldLabel}>Description</Text>
-        <TextInput
+        <GlowInput
           value={description}
           onChangeText={setDescription}
           placeholder="What members do in this project"
@@ -165,7 +167,12 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           return (
             <SquishyPressable
               key={option.value}
-              onPress={() => setAccess(option.value)}
+              onPress={() => {
+                if (!selected) {
+                  void hapticTick();
+                  setAccess(option.value);
+                }
+              }}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               accessibilityLabel={`Set project access to ${option.label}`}

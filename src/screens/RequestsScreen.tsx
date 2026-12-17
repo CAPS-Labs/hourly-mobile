@@ -22,6 +22,7 @@ import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
+import { hapticSuccess } from "../utils/haptics";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "Requests">;
 
@@ -156,7 +157,18 @@ export default function RequestsScreen({ navigation }: Props) {
   const reduceMotion = useReducedMotion();
 
   const [exiting, setExiting] = useState<Record<string, "approved" | "denied">>({});
+  const [confirming, setConfirming] = useState<Record<string, "approved" | "denied">>({});
+  const [popKeys, setPopKeys] = useState<Record<string, number>>({});
   const [returning, setReturning] = useState<Record<string, true>>({});
+  const confirmTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  useEffect(
+    () => () => {
+      Object.values(confirmTimers.current).forEach((timer) => clearTimeout(timer));
+      confirmTimers.current = {};
+    },
+    []
+  );
 
   // The back link always goes to the Projects list. Opened from Home, the
   // Projects stack may hold no screen or a project behind Requests, so going
@@ -245,16 +257,37 @@ export default function RequestsScreen({ navigation }: Props) {
   ) => {
     const key = ROW_KEY(projectId, userId);
 
-    if (exiting[key]) {
+    if (exiting[key] || confirming[key] || confirmTimers.current[key]) {
       return;
     }
+
+    void hapticSuccess();
 
     if (reduceMotion) {
       finishDecision(projectId, projectName, userId, status);
       return;
     }
 
-    setExiting((current) => ({ ...current, [key]: status }));
+    // Pop and turn the pressed button green briefly before the row glides
+    // away. The pause is short so the queue still feels quick.
+    setConfirming((current) => ({ ...current, [key]: status }));
+    setPopKeys((current) => {
+      const popKey = `${key}:${status}`;
+      return { ...current, [popKey]: (current[popKey] ?? 0) + 1 };
+    });
+
+    confirmTimers.current[key] = setTimeout(() => {
+      delete confirmTimers.current[key];
+      setConfirming((current) => {
+        if (!(key in current)) {
+          return current;
+        }
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+      setExiting((current) => ({ ...current, [key]: status }));
+    }, 165);
   };
 
   const undoDecision = (projectId: number, userId: string) => {
@@ -316,6 +349,8 @@ export default function RequestsScreen({ navigation }: Props) {
                 const key = ROW_KEY(project.id, entry.userId);
                 const isExiting = exiting[key] != null;
                 const isReturning = returning[key] === true;
+                const confirmingStatus = confirming[key];
+                const isConfirming = confirmingStatus != null;
 
                 return (
                   <RequestRowMotion
@@ -336,29 +371,53 @@ export default function RequestsScreen({ navigation }: Props) {
 
                     <View style={styles.RowActions}>
                       <SquishyPressable
-                        disabled={isExiting}
+                        disabled={isExiting || isConfirming}
                         onPress={() =>
                           decideRequest(project.id, project.name, entry.userId, "approved")
                         }
                         accessibilityRole="button"
                         accessibilityLabel={`Approve ${memberName(entry.userId)} to join ${project.name}`}
-                        style={styles.ApproveButton}
+                        style={[
+                          styles.ApproveButton,
+                          isConfirming && confirmingStatus === "approved" && styles.ConfirmSuccess,
+                          isConfirming && confirmingStatus !== "approved" && styles.RowActionDimmed,
+                        ]}
                         pressedScale={0.94}
+                        popKey={popKeys[`${key}:approved`]}
                       >
-                        <Text style={styles.ApproveText}>Approve</Text>
+                        <Text
+                          style={[
+                            styles.ApproveText,
+                            isConfirming && confirmingStatus === "approved" && styles.ConfirmSuccessText,
+                          ]}
+                        >
+                          Approve
+                        </Text>
                       </SquishyPressable>
 
                       <SquishyPressable
-                        disabled={isExiting}
+                        disabled={isExiting || isConfirming}
                         onPress={() =>
                           decideRequest(project.id, project.name, entry.userId, "denied")
                         }
                         accessibilityRole="button"
                         accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
-                        style={styles.DenyButton}
+                        style={[
+                          styles.DenyButton,
+                          isConfirming && confirmingStatus === "denied" && styles.ConfirmSuccess,
+                          isConfirming && confirmingStatus !== "denied" && styles.RowActionDimmed,
+                        ]}
                         pressedScale={0.94}
+                        popKey={popKeys[`${key}:denied`]}
                       >
-                        <Text style={styles.DenyText}>Deny</Text>
+                        <Text
+                          style={[
+                            styles.DenyText,
+                            isConfirming && confirmingStatus === "denied" && styles.ConfirmSuccessText,
+                          ]}
+                        >
+                          Deny
+                        </Text>
                       </SquishyPressable>
                     </View>
                   </RequestRowMotion>
@@ -483,6 +542,16 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 12,
     fontWeight: "600",
+  },
+  ConfirmSuccess: {
+    backgroundColor: Colors.success,
+    borderColor: Colors.success,
+  },
+  ConfirmSuccessText: {
+    color: Colors.background,
+  },
+  RowActionDimmed: {
+    opacity: 0.45,
   },
   ManageLink: {
     alignSelf: "flex-start",

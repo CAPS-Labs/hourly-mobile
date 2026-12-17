@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 
 import CalendarMonth from "../components/CalendarMonth";
+import GlowInput from "../components/GlowInput";
 import TimeField from "../components/TimeField";
 import type { TimeValue } from "../components/TimeField";
 import SquishyPressable from "../components/SquishyPressable";
@@ -14,6 +15,7 @@ import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import { combineDateAndTime, dateKeyOf, startOfMonth } from "../domain/dates";
 import type { Opportunity } from "../types/models";
+import { hapticTick } from "../utils/haptics";
 
 /**
  * The form is reachable from the Projects tab and from the Home calendar, so it
@@ -193,7 +195,12 @@ export default function OpportunityEditorScreen() {
             <Text style={styles.FieldLabel}>Who sees it</Text>
             <View style={styles.PillRow}>
               <SquishyPressable
-                onPress={() => setProjectId(null)}
+                onPress={() => {
+                  if (!organizationWide) {
+                    void hapticTick();
+                    setProjectId(null);
+                  }
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Set the opportunity audience to the whole organization"
                 style={[styles.Pill, organizationWide && styles.PillActive]}
@@ -207,7 +214,12 @@ export default function OpportunityEditorScreen() {
               {projects.map((entry) => (
                 <SquishyPressable
                   key={entry.id}
-                  onPress={() => setProjectId(entry.id)}
+                  onPress={() => {
+                    if (projectId !== entry.id) {
+                      void hapticTick();
+                      setProjectId(entry.id);
+                    }
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={`Set the opportunity audience to ${entry.name}`}
                   style={[styles.Pill, projectId === entry.id && styles.PillActive]}
@@ -228,7 +240,7 @@ export default function OpportunityEditorScreen() {
         )}
 
         <Text style={styles.FieldLabel}>Title</Text>
-        <TextInput
+        <GlowInput
           value={title}
           onChangeText={setTitle}
           placeholder={organizationWide ? "e.g. Fall Volunteer Meeting" : "e.g. Saturday Morning Shift"}
@@ -261,7 +273,7 @@ export default function OpportunityEditorScreen() {
         </View>
 
         <Text style={styles.FieldLabel}>Where</Text>
-        <TextInput
+        <GlowInput
           value={where}
           onChangeText={setWhere}
           placeholder="Community Center Lobby"
@@ -272,7 +284,7 @@ export default function OpportunityEditorScreen() {
         {!organizationWide && (
           <>
             <Text style={styles.FieldLabel}>Spots</Text>
-            <TextInput
+            <GlowInput
               value={spotsInput}
               onChangeText={setSpotsInput}
               placeholder="Number of members needed"

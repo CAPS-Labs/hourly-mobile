@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { Modal, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SheetModal from "./SheetModal";
 import SquishyPressable from "./SquishyPressable";
 
 type CodeScannerProps = {
@@ -42,8 +43,12 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.Screen}>
+    <SheetModal
+      visible={visible}
+      transparent={false}
+      onRequestClose={onClose}
+      sheetStyle={styles.Screen}
+    >
         {permission?.granted ? (
           <>
             <CameraView
@@ -98,8 +103,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
             </SquishyPressable>
           </View>
         )}
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }
 

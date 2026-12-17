@@ -9,6 +9,7 @@ import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { accessLabel, canManageProject } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
+import { hapticSuccess } from "../utils/haptics";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectMembers">;
 
@@ -132,9 +133,10 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
 
                       <View style={styles.MemberActions}>
                         <SquishyPressable
-                          onPress={() =>
-                            setProjectMembership(project.id, entry.userId, "approved")
-                          }
+                          onPress={() => {
+                            void hapticSuccess();
+                            setProjectMembership(project.id, entry.userId, "approved");
+                          }}
                           accessibilityRole="button"
                           accessibilityLabel={`Approve ${memberName(entry.userId)} for this project`}
                           style={styles.ApproveButton}
@@ -144,7 +146,10 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                         </SquishyPressable>
 
                         <SquishyPressable
-                          onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
+                          onPress={() => {
+                            void hapticSuccess();
+                            setProjectMembership(project.id, entry.userId, "denied");
+                          }}
                           accessibilityRole="button"
                           accessibilityLabel={`Deny ${memberName(entry.userId)} access to this project`}
                           style={styles.DenyButton}

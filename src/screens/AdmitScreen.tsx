@@ -1,19 +1,22 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
 import EmptyState from "../components/EmptyState";
+import GlowInput from "../components/GlowInput";
+import HourlyRefreshControl, {
+  HourlyRefreshIndicator,
+} from "../components/HourlyRefreshControl";
 import MorphButton from "../components/MorphButton";
+import SheetModal from "../components/SheetModal";
 import SquishyPressable from "../components/SquishyPressable";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
@@ -25,6 +28,7 @@ import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
 import { formatCode } from "../domain/codes";
 import type { RosterStackParamList } from "../navigation/RosterStack";
+import { hapticSuccess, hapticTick } from "../utils/haptics";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "Admit">;
 
@@ -69,7 +73,34 @@ export default function AdmitScreen({ navigation }: Props) {
   const [grantName, setGrantName] = useState("");
   const [grantError, setGrantError] = useState<string | null>(null);
   const [makingGrant, setMakingGrant] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const aliveRef = useRef(true);
+
+  useEffect(
+    () => () => {
+      aliveRef.current = false;
+    },
+    []
+  );
+
+  // Pull-to-refresh reads the waiting list again with the same helper the
+  // timer already uses; no new data path is introduced.
+  const refreshWaitingList = useCallback(async () => {
+    if (refreshing) {
+      return;
+    }
+
+    setRefreshing(true);
+
+    try {
+      await refreshWaiting();
+    } finally {
+      if (aliveRef.current) {
+        setRefreshing(false);
+      }
+    }
+  }, [refreshing, refreshWaiting]);
 
   // Someone can ask to join while this screen is open, so the list is read
   // again on a timer instead of only when the screen mounts. The timer runs
@@ -190,6 +221,8 @@ export default function AdmitScreen({ navigation }: Props) {
         return;
       }
 
+      void hapticSuccess();
+
       if (status === "approved") {
         showToast(`${decided.displayName} is on the roster`);
       } else {
@@ -225,10 +258,19 @@ export default function AdmitScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
+      {refreshing && (
+        <View pointerEvents="none" style={styles.RefreshOverlay}>
+          <HourlyRefreshIndicator label="Checking requests…" />
+        </View>
+      )}
+
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <HourlyRefreshControl refreshing={refreshing} onRefresh={refreshWaitingList} />
+        }
       >
         <Pressable
           onPress={() => navigation.goBack()}
@@ -259,7 +301,12 @@ export default function AdmitScreen({ navigation }: Props) {
               {DURATIONS.map((duration) => (
                 <SquishyPressable
                   key={duration.minutes}
-                  onPress={() => setMinutes(duration.minutes)}
+                  onPress={() => {
+                    if (minutes !== duration.minutes) {
+                      void hapticTick();
+                      setMinutes(duration.minutes);
+                    }
+                  }}
                   accessibilityRole="button"
                   accessibilityState={{ selected: minutes === duration.minutes }}
                   accessibilityLabel={`Set room code duration to ${duration.label}`}
@@ -279,7 +326,7 @@ export default function AdmitScreen({ navigation }: Props) {
             </View>
 
             <Text style={styles.FieldLabel}>Places</Text>
-            <TextInput
+            <GlowInput
               value={placesInput}
               onChangeText={setPlacesInput}
               placeholder="20"
@@ -443,14 +490,13 @@ export default function AdmitScreen({ navigation }: Props) {
         />
       </ScrollView>
 
-      <Modal
+      <SheetModal
         visible={pickerOpen}
-        transparent
-        animationType="slide"
         onRequestClose={() => setPickerOpen(false)}
+        onBackdropPress={() => setPickerOpen(false)}
+        containerStyle={styles.Backdrop}
+        sheetStyle={styles.Sheet}
       >
-        <Pressable style={styles.Backdrop} onPress={() => setPickerOpen(false)}>
-          <Pressable style={styles.Sheet} onPress={() => undefined}>
             <Text style={styles.SheetTitle}>Sign in which person?</Text>
 
             <ScrollView style={styles.SheetList} showsVerticalScrollIndicator={false}>
@@ -485,9 +531,7 @@ export default function AdmitScreen({ navigation }: Props) {
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
             </SquishyPressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </SheetModal>
     </View>
   );
 }
@@ -512,6 +556,14 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  RefreshOverlay: {
+    position: "absolute",
+    top: 54,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 20,
   },
   Content: {
     paddingHorizontal: 20,

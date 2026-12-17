@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 
+import GlowInput from "./GlowInput";
 import MorphButton from "./MorphButton";
+import SheetModal from "./SheetModal";
 import SquishyPressable from "./SquishyPressable";
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
@@ -11,6 +14,12 @@ import { memberProjects } from "../domain/access";
 
 /** The selector row for work that never became a posted project. */
 const UNPOSTED_LABEL = "Unposted Project";
+
+/** Brief green confirmation state shown on the Submit Hours button. */
+const SUBMIT_SUCCESS_PALETTE = {
+  idle: { background: Colors.success, border: Colors.success, text: Colors.background },
+  active: { background: Colors.success, border: Colors.success, text: Colors.background },
+};
 
 /** What a caller such as a past event can fill in before the form opens. */
 type HourPrefill = {
@@ -33,7 +42,10 @@ type SubmitHoursModalProps = {
 export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHoursModalProps) {
   const { organization, projects, projectMemberships, submitHours } = useAppState();
   const { showToast } = useToast();
+  const reduceMotion = useReducedMotion();
 
+  const [submitted, setSubmitted] = useState(false);
+  const [popKey, setPopKey] = useState(0);
   const [hoursInput, setHoursInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
@@ -49,7 +61,24 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
   const initialKey = initial ? JSON.stringify(initial) : "";
 
   useEffect(() => {
-    if (!visible || !initial) {
+    if (!visible) {
+      return;
+    }
+
+    // Start from a clean form each time the sheet opens. Keeping the old
+    // values until now lets the closing sheet animate out without flashing
+    // empty fields.
+    setSubmitted(false);
+    setHoursInput("");
+    setNotesInput("");
+    setSelectedProjectId(null);
+    setPickerVisible(false);
+    setSubmitting(false);
+    setSubmitError(null);
+    setUnpostedSelected(false);
+    setProjectNameInput("");
+
+    if (!initial) {
       return;
     }
 
@@ -59,10 +88,25 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
     setUnpostedSelected(unposted);
     setSelectedProjectId(unposted ? null : initial.projectId ?? null);
     setProjectNameInput(initial.projectName ?? "");
-    setPickerVisible(false);
-    setSubmitting(false);
-    setSubmitError(null);
   }, [visible, initialKey]);
+
+  // Hold the green confirmation for a moment so it reads before the sheet
+  // closes. Reduced motion closes at once.
+  useEffect(() => {
+    if (!submitted || !visible) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      showToast("Hours submitted");
+      onClose();
+    }, 170);
+
+    return () => clearTimeout(timer);
+    // onClose is an inline callback from the parent; the timer should not be
+    // restarted just because the parent rendered again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitted, visible, showToast]);
 
   // Only projects this member actually serves in can receive hours: open ones
   // plus the restricted ones they have been approved for.
@@ -84,24 +128,12 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       ? typedProjectName.length > 0 && notes.length > 0
       : selectedProject !== null);
 
-  const reset = () => {
-    setHoursInput("");
-    setNotesInput("");
-    setSelectedProjectId(null);
-    setPickerVisible(false);
-    setSubmitting(false);
-    setSubmitError(null);
-    setUnpostedSelected(false);
-    setProjectNameInput("");
-  };
-
   const close = () => {
-    reset();
     onClose();
   };
 
   const handleSubmit = async () => {
-    if (!canSubmit || submitting) {
+    if (!canSubmit || submitting || submitted) {
       return;
     }
 
@@ -124,25 +156,31 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
     }
 
     void hapticSuccess();
-    showToast("Hours submitted");
-    close();
+
+    if (reduceMotion) {
+      showToast("Hours submitted");
+      close();
+      return;
+    }
+
+    setSubmitted(true);
+    setPopKey((key) => key + 1);
   };
 
   return (
-    <Modal
+    <SheetModal
       visible={visible}
-      animationType="slide"
       transparent={false}
       onRequestClose={close}
+      sheetStyle={styles.Screen}
     >
-      <View style={styles.Screen}>
         <Text style={styles.Title}>Submit Hours</Text>
         <Text style={styles.Subtitle}>
           Log time served with {organization.name}.
         </Text>
 
         <Text style={styles.FieldLabel}>Hours Served</Text>
-        <TextInput
+        <GlowInput
           value={hoursInput}
           onChangeText={setHoursInput}
           placeholder="Number of hours"
@@ -167,7 +205,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         {unpostedSelected && (
           <>
             <Text style={styles.FieldLabel}>Project name</Text>
-            <TextInput
+            <GlowInput
               value={projectNameInput}
               onChangeText={setProjectNameInput}
               placeholder="e.g. Shelter bake sale"
@@ -181,7 +219,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         )}
 
         <Text style={styles.FieldLabel}>{unpostedSelected ? "Notes (required)" : "Notes"}</Text>
-        <TextInput
+        <GlowInput
           value={notesInput}
           onChangeText={setNotesInput}
           placeholder={
@@ -194,9 +232,9 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         {!!submitError && <Text style={styles.ErrorText}>{submitError}</Text>}
 
         <MorphButton
-          disabled={!canSubmit || submitting}
+          disabled={!canSubmit || submitting || submitted}
           onPress={handleSubmit}
-          label={submitting ? "Submitting…" : "Submit Hours"}
+          label={submitted ? "Hours logged!" : submitting ? "Submitting…" : "Submit Hours"}
           accessibilityRole="button"
           accessibilityLabel="Submit hours"
           style={[
@@ -205,6 +243,8 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
             (!canSubmit || submitting) && styles.ButtonDisabled,
           ]}
           textStyle={styles.ButtonText}
+          palette={submitted ? SUBMIT_SUCCESS_PALETTE : undefined}
+          popKey={popKey}
           morphWidth={false}
         />
 
@@ -216,16 +256,13 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         >
           <Text style={styles.ButtonGhostText}>Cancel</Text>
         </SquishyPressable>
-      </View>
 
-      <Modal
+      <SheetModal
         visible={pickerVisible}
-        transparent={true}
-        animationType="slide"
         onRequestClose={() => setPickerVisible(false)}
+        containerStyle={styles.PickerBackdrop}
+        sheetStyle={styles.PickerSheet}
       >
-        <View style={styles.PickerBackdrop}>
-          <View style={styles.PickerSheet}>
             <Text style={styles.PickerTitle}>Select a Project</Text>
 
             {options.length === 0 ? (
@@ -280,10 +317,8 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
             >
               <Text style={styles.PickerCancelText}>Cancel</Text>
             </SquishyPressable>
-          </View>
-        </View>
-      </Modal>
-    </Modal>
+      </SheetModal>
+    </SheetModal>
   );
 }
 

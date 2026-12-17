@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import GlowInput from "../../components/GlowInput";
 import SquishyPressable from "../../components/SquishyPressable";
 import { Colors } from "../../constants/colors";
 import { normalizeHostInput } from "../../domain/codes";
@@ -125,7 +126,7 @@ export default function ConnectScreen({ navigation }: Props) {
             )}
 
             <Text style={styles.FieldLabel}>Server address</Text>
-            <TextInput
+            <GlowInput
               value={address}
               onChangeText={setAddress}
               placeholder="pantry.example"

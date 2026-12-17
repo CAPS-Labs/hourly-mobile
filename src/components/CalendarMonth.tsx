@@ -10,6 +10,7 @@ import Animated, {
 
 import { Colors } from "../constants/colors";
 import SquishyPressable from "./SquishyPressable";
+import { hapticTick } from "../utils/haptics";
 import {
   addMonths,
   dateKeyOf,
@@ -245,7 +246,12 @@ export default function CalendarMonth({
           return (
             <Pressable
               key={key}
-              onPress={() => onSelectDay(key)}
+              onPress={() => {
+                if (!selected) {
+                  void hapticTick();
+                }
+                onSelectDay(key);
+              }}
               accessibilityRole="button"
               accessibilityLabel={`Select ${new Date(
                 month.getFullYear(),

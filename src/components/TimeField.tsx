@@ -1,15 +1,9 @@
 import React, { useRef, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import GlowInput from "./GlowInput";
+import SheetModal from "./SheetModal";
 import SquishyPressable from "./SquishyPressable";
 import { hapticTick } from "../utils/haptics";
 
@@ -248,9 +242,13 @@ export default function TimeField({ value, onChange, label }: Props) {
         <Text style={styles.FieldHint}>Change</Text>
       </SquishyPressable>
 
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.Backdrop} onPress={() => setOpen(false)}>
-          <Pressable style={styles.Sheet} onPress={() => undefined}>
+      <SheetModal
+        visible={open}
+        onRequestClose={() => setOpen(false)}
+        onBackdropPress={() => setOpen(false)}
+        containerStyle={styles.Backdrop}
+        sheetStyle={styles.Sheet}
+      >
             <Text style={styles.SheetTitle}>{label}</Text>
             <Text style={styles.SheetValue}>{sheetTime}</Text>
 
@@ -354,7 +352,7 @@ export default function TimeField({ value, onChange, label }: Props) {
             </View>
 
             <Text style={styles.TypedLabel}>Or type a time</Text>
-            <TextInput
+            <GlowInput
               value={typed}
               onChangeText={(text) => changeTyped(text, false)}
               onBlur={() => changeTyped(typed, true)}
@@ -390,9 +388,7 @@ export default function TimeField({ value, onChange, label }: Props) {
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
             </SquishyPressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      </SheetModal>
     </>
   );
 }

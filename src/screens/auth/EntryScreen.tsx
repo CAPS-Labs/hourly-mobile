@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
+import GlowInput from "../../components/GlowInput";
 import MorphButton from "../../components/MorphButton";
 import SquishyPressable from "../../components/SquishyPressable";
 import { Colors } from "../../constants/colors";
@@ -205,7 +206,7 @@ export default function EntryScreen({ navigation }: Props) {
             </View>
 
             <Text style={styles.FieldLabel}>Code</Text>
-            <TextInput
+            <GlowInput
               value={codeInput}
               onChangeText={setCodeInput}
               placeholder="ABCD-EFGH-IJKL"

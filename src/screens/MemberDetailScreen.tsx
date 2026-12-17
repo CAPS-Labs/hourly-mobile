@@ -1,10 +1,12 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
+import GlowInput from "../components/GlowInput";
 import ProgressBar from "../components/ProgressBar";
+import SheetModal from "../components/SheetModal";
 import MorphButton from "../components/MorphButton";
 import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
@@ -348,14 +350,12 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         )}
       </ScrollView>
 
-      <Modal
+      <SheetModal
         visible={removeOpen}
-        transparent
-        animationType="fade"
         onRequestClose={closeRemove}
+        containerStyle={styles.ModalBackdrop}
+        sheetStyle={styles.ModalCard}
       >
-        <View style={styles.ModalBackdrop}>
-          <View style={styles.ModalCard}>
             <Text style={styles.ModalTitle}>Remove from organization?</Text>
             <Text style={styles.ModalBody}>
               Are you sure you want to remove {member.name} from {organization.name}? Their hours
@@ -363,7 +363,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             </Text>
 
             <Text style={styles.ModalFieldLabel}>Type Confirm to continue</Text>
-            <TextInput
+            <GlowInput
               value={confirmText}
               onChangeText={setConfirmText}
               placeholder="Confirm"
@@ -411,9 +411,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             >
               <Text style={styles.ModalCancelText}>Cancel</Text>
             </SquishyPressable>
-          </View>
-        </View>
-      </Modal>
+      </SheetModal>
     </View>
   );
 }

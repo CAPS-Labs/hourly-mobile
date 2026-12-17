@@ -60,6 +60,8 @@ type MorphButtonProps = {
   /** Animate the button width to fit the new label. Turn off for full-width buttons. */
   morphWidth?: boolean;
   pressedScale?: number;
+  /** Increment to play a short confirm pop on the button. */
+  popKey?: number;
 };
 
 const DEFAULT_PALETTE: { idle: MorphPalette; active: MorphPalette } = {
@@ -111,6 +113,7 @@ export default function MorphButton({
   borderWidth = DEFAULT_BORDER_WIDTH,
   morphWidth = true,
   pressedScale = 0.96,
+  popKey,
 }: MorphButtonProps) {
   const reduceMotion = useReducedMotion();
 
@@ -348,6 +351,7 @@ export default function MorphButton({
         hitSlop={hitSlop}
         testID={testID}
         pressedScale={pressedScale}
+        popKey={popKey}
         style={[
           styles.Button,
           style,
@@ -388,6 +392,7 @@ export default function MorphButton({
       hitSlop={hitSlop}
       testID={testID}
       pressedScale={pressedScale}
+      popKey={popKey}
       style={[styles.Pressable, outerStyle] as StyleProp<ViewStyle>}
     >
       <View style={styles.Stage}>
