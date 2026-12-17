@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
+    paddingTop: 64,
     paddingBottom: 60,
   },
   BackRow: {

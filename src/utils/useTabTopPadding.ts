@@ -1,13 +1,10 @@
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { TAB_TOP_SPACING } from "../constants/layout";
 
 /**
- * Top padding for the root tab screens: the safe-area inset plus the shared
- * tab gap, so every tab starts its first content at the same place and never
- * slides under the status bar.
+ * Top padding for the root tab screens, matching the fixed top offset used by
+ * stack and auth screens so every screen starts its first content at the same
+ * distance from the top.
  */
 export function useTabTopPadding(): number {
-  const insets = useSafeAreaInsets();
-  return insets.top + TAB_TOP_SPACING;
+  return TAB_TOP_SPACING;
 }
