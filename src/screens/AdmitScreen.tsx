@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
 import EmptyState from "../components/EmptyState";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import GlowInput from "../components/GlowInput";
 import HourlyRefreshControl, {
   HourlyRefreshIndicator,
@@ -72,6 +73,7 @@ export default function AdmitScreen({ navigation }: Props) {
   const [roomError, setRoomError] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [memberQuery, setMemberQuery] = useState("");
   const [grant, setGrant] = useState<EnrollmentGrant | null>(null);
   const [grantName, setGrantName] = useState("");
   const [grantError, setGrantError] = useState<string | null>(null);
@@ -217,6 +219,10 @@ export default function AdmitScreen({ navigation }: Props) {
   const siteHost = session?.host ?? host ?? "";
   const organizationName = session?.organization.name ?? "this organization";
   const minutesLeft = roomCode ? Math.max(0, Math.ceil((roomCode.expiresAt - now) / 60_000)) : 0;
+  const trimmedQuery = memberQuery.trim().toLowerCase();
+  const filteredMembers = trimmedQuery
+    ? members.filter((member) => member.name.trim().toLowerCase().includes(trimmedQuery))
+    : members;
 
   const makeRoom = async () => {
     if (!placesValid || makingRoom) {
@@ -330,7 +336,7 @@ export default function AdmitScreen({ navigation }: Props) {
         </View>
       )}
 
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -353,6 +359,62 @@ export default function AdmitScreen({ navigation }: Props) {
           A room code lets someone register. A person code signs in one account that is already on
           the roster.
         </Text>
+
+        <Text style={styles.SectionLabel}>Waiting on you</Text>
+
+        {waiting.length === 0 ? (
+          <View style={styles.EmptyWrap}>
+            <EmptyState
+              title="No one is waiting"
+              message="Share the room code so people can register. New requests will show up here."
+            />
+          </View>
+        ) : (
+          waiting.map((request) => (
+            <View key={request.id} style={styles.RequestRow}>
+              <View style={styles.RequestMain}>
+                <Text style={styles.RequestName}>{request.displayName}</Text>
+                <Text style={styles.RequestMeta}>
+                  {request.deviceLabel} · asked {waitingLabel(request.requestedAt)}
+                </Text>
+              </View>
+
+              <View style={styles.RequestActions}>
+                <SquishyPressable
+                  disabled={decidingId !== null}
+                  onPress={() => decide(request, "approved")}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Approve ${request.displayName}'s registration request`}
+                  style={[
+                    styles.ApproveButton,
+                    decidingId !== null && styles.ButtonDisabled,
+                  ]}
+                  pressedScale={0.94}
+                >
+                  {decidingId === request.id ? (
+                    <ActivityIndicator color={Colors.text} />
+                  ) : (
+                    <Text style={styles.ApproveText}>Approve</Text>
+                  )}
+                </SquishyPressable>
+
+                <SquishyPressable
+                  disabled={decidingId !== null}
+                  onPress={() => decide(request, "denied")}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Deny ${request.displayName}'s registration request`}
+                  style={[
+                    styles.DenyButton,
+                    decidingId !== null && styles.ButtonDisabled,
+                  ]}
+                  pressedScale={0.94}
+                >
+                  <Text style={styles.DenyText}>Deny</Text>
+                </SquishyPressable>
+              </View>
+            </View>
+          ))
+        )}
 
         <Text style={styles.SectionLabel}>Room code</Text>
 
@@ -466,62 +528,6 @@ export default function AdmitScreen({ navigation }: Props) {
           </View>
         )}
 
-        <Text style={styles.SectionLabel}>Waiting on you</Text>
-
-        {waiting.length === 0 ? (
-          <View style={styles.EmptyWrap}>
-            <EmptyState
-              title="No one is waiting"
-              message="Share the room code so people can register. New requests will show up here."
-            />
-          </View>
-        ) : (
-          waiting.map((request) => (
-            <View key={request.id} style={styles.RequestRow}>
-              <View style={styles.RequestMain}>
-                <Text style={styles.RequestName}>{request.displayName}</Text>
-                <Text style={styles.RequestMeta}>
-                  {request.deviceLabel} · asked {waitingLabel(request.requestedAt)}
-                </Text>
-              </View>
-
-              <View style={styles.RequestActions}>
-                <SquishyPressable
-                  disabled={decidingId !== null}
-                  onPress={() => decide(request, "approved")}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Approve ${request.displayName}'s registration request`}
-                  style={[
-                    styles.ApproveButton,
-                    decidingId !== null && styles.ButtonDisabled,
-                  ]}
-                  pressedScale={0.94}
-                >
-                  {decidingId === request.id ? (
-                    <ActivityIndicator color={Colors.text} />
-                  ) : (
-                    <Text style={styles.ApproveText}>Approve</Text>
-                  )}
-                </SquishyPressable>
-
-                <SquishyPressable
-                  disabled={decidingId !== null}
-                  onPress={() => decide(request, "denied")}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Deny ${request.displayName}'s registration request`}
-                  style={[
-                    styles.DenyButton,
-                    decidingId !== null && styles.ButtonDisabled,
-                  ]}
-                  pressedScale={0.94}
-                >
-                  <Text style={styles.DenyText}>Deny</Text>
-                </SquishyPressable>
-              </View>
-            </View>
-          ))
-        )}
-
         <Text style={styles.SectionLabel}>Sign-in code for one person</Text>
         <Text style={styles.SectionHint}>
           Use this when someone is signed out. It signs in only their account, works once, and
@@ -540,7 +546,10 @@ export default function AdmitScreen({ navigation }: Props) {
 
         <MorphButton
           disabled={makingGrant}
-          onPress={() => setPickerOpen(true)}
+          onPress={() => {
+            setMemberQuery("");
+            setPickerOpen(true);
+          }}
           label={
             makingGrant
               ? "Making a code…"
@@ -554,7 +563,7 @@ export default function AdmitScreen({ navigation }: Props) {
           textStyle={styles.PrimaryButtonText}
           morphWidth={false}
         />
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SheetModal
         visible={pickerOpen}
@@ -565,7 +574,37 @@ export default function AdmitScreen({ navigation }: Props) {
       >
             <Text style={styles.SheetTitle}>Sign in which person?</Text>
 
-            <ScrollView style={styles.SheetList} showsVerticalScrollIndicator={false}>
+            <View style={styles.SearchWrap}>
+              <GlowInput
+                value={memberQuery}
+                onChangeText={setMemberQuery}
+                placeholder="Search people by name"
+                placeholderTextColor={Colors.textMuted}
+                accessibilityLabel="Search people by name"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={styles.SearchInput}
+              />
+
+              {memberQuery.length > 0 && (
+                <Pressable
+                  onPress={() => setMemberQuery("")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear person search"
+                  hitSlop={8}
+                  style={styles.SearchClear}
+                >
+                  <Text style={styles.SearchClearText}>Clear</Text>
+                </Pressable>
+              )}
+            </View>
+
+            <ScrollView
+              style={styles.SheetList}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               {members.length === 0 && (
                 <EmptyState
                   title="No one on the roster yet"
@@ -573,7 +612,16 @@ export default function AdmitScreen({ navigation }: Props) {
                 />
               )}
 
-              {members.map((member) => (
+              {members.length > 0 && filteredMembers.length === 0 && (
+                <EmptyState
+                  title="No one matches"
+                  message="Try another name, or clear the search to see everyone on the roster."
+                  actionLabel="Clear search"
+                  onAction={() => setMemberQuery("")}
+                />
+              )}
+
+              {filteredMembers.map((member) => (
                 <Pressable
                   key={member.id}
                   onPress={() => createGrant(member)}
@@ -843,6 +891,35 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 18,
     fontWeight: "700",
+  },
+  SearchWrap: {
+    marginTop: 12,
+    position: "relative",
+    justifyContent: "center",
+  },
+  SearchInput: {
+    backgroundColor: Colors.surfaceField,
+    borderWidth: 1,
+    borderColor: Colors.fieldBorder,
+    borderRadius: 12,
+    color: Colors.text,
+    fontSize: 15,
+    paddingLeft: 14,
+    paddingRight: 64,
+    paddingVertical: 11,
+  },
+  SearchClear: {
+    position: "absolute",
+    right: 4,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  SearchClearText: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    fontWeight: "600",
   },
   EmptyWrap: {
     marginTop: 10,

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 
@@ -171,7 +172,7 @@ export default function OpportunityEditorScreen() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -318,7 +319,7 @@ export default function OpportunityEditorScreen() {
               : "A title, a date, an end time after the start and a whole number of spots are required."}
           </Text>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

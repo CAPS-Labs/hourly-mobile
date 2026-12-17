@@ -5,6 +5,7 @@
 export const Colors = {
   // Core palette.
   background: "rgb(22, 22, 22)",
+  backgroundClear: "rgba(22, 22, 22, 0)",
   card: "#312d2d",
   primary: "rgb(54, 95, 49)",
   primaryClear: "rgba(54, 95, 49, 0)",

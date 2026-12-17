@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
@@ -60,7 +61,7 @@ function MemberHome() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
@@ -97,7 +98,7 @@ function MemberHome() {
         <ShiftNotices />
 
         <HomeCalendar events={myCalendarEvents} scope="member" />
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SubmitHoursModal visible={submitVisible} onClose={() => setSubmitVisible(false)} />
     </View>
@@ -137,7 +138,7 @@ function AdminDashboard() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
@@ -253,7 +254,7 @@ function AdminDashboard() {
             </View>
           ))
         )}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

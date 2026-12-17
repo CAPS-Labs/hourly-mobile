@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import GlowInput from "../../components/GlowInput";
@@ -59,7 +60,7 @@ export default function ConnectScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -153,7 +154,7 @@ export default function ConnectScreen({ navigation }: Props) {
             <Text style={styles.HintText}>Hourly only connects over HTTPS.</Text>
           </>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

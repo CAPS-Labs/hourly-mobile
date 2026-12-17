@@ -1,5 +1,6 @@
 import React from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 
 import SquishyPressable from "../../components/SquishyPressable";
 import { useAuth } from "../../context/AuthContext";
@@ -19,7 +20,7 @@ export default function SignedInScreen() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -50,7 +51,7 @@ export default function SignedInScreen() {
         >
           <Text style={styles.GhostButtonText}>Sign out</Text>
         </SquishyPressable>
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

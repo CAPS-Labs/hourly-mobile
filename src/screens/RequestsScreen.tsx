@@ -1,5 +1,6 @@
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, {
   cancelAnimation,
@@ -14,6 +15,9 @@ import Animated, {
 } from "react-native-reanimated";
 
 import EmptyState from "../components/EmptyState";
+import HourlyRefreshControl, {
+  HourlyRefreshIndicator,
+} from "../components/HourlyRefreshControl";
 import PopOnChange from "../components/PopOnChange";
 import SquishyPressable from "../components/SquishyPressable";
 import { useToast } from "../components/Toast";
@@ -31,6 +35,9 @@ const ROW_KEY = (projectId: number, userId: string) => `${projectId}:${userId}`;
 const STAGGER_MS = 35;
 const EXIT_DISTANCE = -64;
 const RETURN_DISTANCE = -56;
+
+/** Keep the refresh pill visible long enough to read, even on a fast refresh. */
+const MIN_REFRESH_PILL_MS = 1000;
 
 /**
  * One pending request row. It fades and slides in with a small stagger, glides
@@ -160,7 +167,16 @@ export default function RequestsScreen({ navigation }: Props) {
   const [confirming, setConfirming] = useState<Record<string, "approved" | "denied">>({});
   const [popKeys, setPopKeys] = useState<Record<string, number>>({});
   const [returning, setReturning] = useState<Record<string, true>>({});
+  const [, setRefreshVersion] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshPillVisible, setRefreshPillVisible] = useState(false);
+  const [refreshPillLeaving, setRefreshPillLeaving] = useState(false);
   const confirmTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const aliveRef = useRef(true);
+  const refreshingRef = useRef(false);
+  const refreshPillLeavingRef = useRef(false);
+  const refreshStartedAtRef = useRef(0);
+  const minShowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
     () => () => {
@@ -169,6 +185,93 @@ export default function RequestsScreen({ navigation }: Props) {
     },
     []
   );
+
+  useEffect(() => {
+    aliveRef.current = true;
+
+    return () => {
+      aliveRef.current = false;
+
+      if (minShowTimerRef.current) {
+        clearTimeout(minShowTimerRef.current);
+        minShowTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // The queue is built from the shared app state, not a separate request.
+  // A refresh recomputes the list and its counts from the latest projects and
+  // memberships. The data refresh is not delayed: only the pill has a minimum
+  // show time before it leaves.
+  const refreshRequests = useCallback(async () => {
+    await Promise.resolve();
+
+    if (aliveRef.current) {
+      setRefreshVersion((version) => version + 1);
+    }
+  }, []);
+
+  const refreshRequestsList = useCallback(async () => {
+    if (refreshingRef.current) {
+      return;
+    }
+
+    refreshingRef.current = true;
+    refreshPillLeavingRef.current = false;
+    refreshStartedAtRef.current = Date.now();
+
+    if (minShowTimerRef.current) {
+      clearTimeout(minShowTimerRef.current);
+      minShowTimerRef.current = null;
+    }
+
+    setRefreshing(true);
+    setRefreshPillVisible(true);
+    setRefreshPillLeaving(false);
+
+    try {
+      await refreshRequests();
+    } finally {
+      refreshingRef.current = false;
+
+      if (aliveRef.current) {
+        setRefreshing(false);
+
+        const remaining = Math.max(
+          0,
+          MIN_REFRESH_PILL_MS - (Date.now() - refreshStartedAtRef.current)
+        );
+
+        const startExit = () => {
+          if (!aliveRef.current) {
+            return;
+          }
+
+          refreshPillLeavingRef.current = true;
+          setRefreshPillLeaving(true);
+        };
+
+        if (remaining > 0) {
+          minShowTimerRef.current = setTimeout(() => {
+            minShowTimerRef.current = null;
+            startExit();
+          }, remaining);
+        } else {
+          startExit();
+        }
+      }
+    }
+  }, [refreshRequests]);
+
+  const handleRefreshPillExitComplete = useCallback(() => {
+    if (!aliveRef.current || !refreshPillLeavingRef.current) {
+      return;
+    }
+
+    refreshPillLeavingRef.current = false;
+    setRefreshPillVisible(false);
+    setRefreshPillLeaving(false);
+  }, []);
 
   // The back link always goes to the Projects list. Opened from Home, the
   // Projects stack may hold no screen or a project behind Requests, so going
@@ -306,10 +409,24 @@ export default function RequestsScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      {refreshPillVisible && (
+        <View pointerEvents="none" style={styles.RefreshOverlay}>
+          <HourlyRefreshIndicator
+            label="Refreshing requests…"
+            leaving={refreshPillLeaving}
+            onExitComplete={handleRefreshPillExitComplete}
+          />
+        </View>
+      )}
+
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
+        alwaysBounceVertical
+        refreshControl={
+          <HourlyRefreshControl refreshing={refreshing} onRefresh={refreshRequestsList} />
+        }
       >
         {back}
 
@@ -436,7 +553,7 @@ export default function RequestsScreen({ navigation }: Props) {
             </View>
           );
         })}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }
@@ -445,6 +562,14 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  RefreshOverlay: {
+    position: "absolute",
+    top: 54,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 20,
   },
   Content: {
     paddingHorizontal: 20,
