@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import GlowInput from "../../components/GlowInput";
@@ -62,7 +63,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -147,7 +148,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         )}
 
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

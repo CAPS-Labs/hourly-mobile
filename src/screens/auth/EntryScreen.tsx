@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
@@ -114,7 +115,7 @@ export default function EntryScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -239,7 +240,7 @@ export default function EntryScreen({ navigation }: Props) {
             </Text>
           </>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
       <CodeScanner
         visible={scanVisible}

@@ -11,6 +11,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
 import EmptyState from "../components/EmptyState";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import GlowInput from "../components/GlowInput";
 import HourlyRefreshControl, {
   HourlyRefreshIndicator,
@@ -330,7 +331,7 @@ export default function AdmitScreen({ navigation }: Props) {
         </View>
       )}
 
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -554,7 +555,7 @@ export default function AdmitScreen({ navigation }: Props) {
           textStyle={styles.PrimaryButtonText}
           morphWidth={false}
         />
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SheetModal
         visible={pickerOpen}

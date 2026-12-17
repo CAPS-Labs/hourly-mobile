@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect } from "react";
-import { AppState, ScrollView, Text, View } from "react-native";
+import { AppState, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 
 import SquishyPressable from "../../components/SquishyPressable";
 import { useAuth } from "../../context/AuthContext";
@@ -48,7 +49,7 @@ export default function WaitingScreen() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -91,7 +92,7 @@ export default function WaitingScreen() {
         >
           <Text style={styles.GhostButtonText}>Use a different code</Text>
         </SquishyPressable>
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

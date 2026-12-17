@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import AccountMenu from "../components/AccountMenu";
@@ -47,7 +48,7 @@ export default function RosterScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
@@ -134,7 +135,7 @@ export default function RosterScreen({ navigation }: Props) {
             </Pressable>
           </StaggerItem>
         ))}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

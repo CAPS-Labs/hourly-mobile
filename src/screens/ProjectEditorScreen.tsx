@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import GlowInput from "../components/GlowInput";
@@ -124,7 +125,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -243,7 +244,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         </SquishyPressable>
 
         {!canSave && <Text style={styles.Hint}>Give the project a name to save it.</Text>}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

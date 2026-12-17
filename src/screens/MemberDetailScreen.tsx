@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import AnimatedNumber from "../components/AnimatedNumber";
@@ -148,7 +149,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -348,7 +349,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             from the organization.
           </Text>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SheetModal
         visible={removeOpen}

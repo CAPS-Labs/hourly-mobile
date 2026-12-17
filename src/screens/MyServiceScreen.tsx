@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 
 import AccountMenu from "../components/AccountMenu";
 import AnimatedNumber from "../components/AnimatedNumber";
@@ -28,7 +29,7 @@ export default function MyServiceScreen() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
@@ -100,7 +101,7 @@ export default function MyServiceScreen() {
             </View>
           ))
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SubmitHoursModal visible={submitVisible} onClose={() => setSubmitVisible(false)} />
     </View>

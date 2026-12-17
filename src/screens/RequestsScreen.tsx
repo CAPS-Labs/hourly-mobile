@@ -1,5 +1,6 @@
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import Animated, {
   cancelAnimation,
@@ -418,7 +419,7 @@ export default function RequestsScreen({ navigation }: Props) {
         </View>
       )}
 
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -552,7 +553,7 @@ export default function RequestsScreen({ navigation }: Props) {
             </View>
           );
         })}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

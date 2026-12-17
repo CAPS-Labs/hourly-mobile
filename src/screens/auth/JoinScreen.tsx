@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import SquishyPressable from "../../components/SquishyPressable";
@@ -17,7 +18,7 @@ export default function JoinScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -52,7 +53,7 @@ export default function JoinScreen({ navigation, route }: Props) {
           <Text style={styles.ButtonText}>Continue</Text>
         </SquishyPressable>
 
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }
