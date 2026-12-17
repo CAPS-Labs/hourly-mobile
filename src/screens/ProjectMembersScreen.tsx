@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import type { RouteProp } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import ConfirmDialog from "../components/ConfirmDialog";
 import { useToast } from "../components/Toast";
@@ -8,17 +11,23 @@ import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { accessLabel, canManageProject } from "../domain/access";
+import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import type { ProjectMembership } from "../types/models";
 
-type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectMembers">;
+type Navigation = NativeStackNavigationProp<ProjectsStackParamList>;
+type Route = RouteProp<ProjectsStackParamList, "ProjectMembers">;
 
 /**
  * One project's roster: who is waiting, who is in, and who can be added.
  * Kept separate from the project form so approvals commit immediately instead
  * of waiting on a Save button that the form's text fields need.
  */
-export default function ProjectMembersScreen({ navigation, route }: Props) {
+export default function ProjectMembersScreen() {
+  const navigation = useNavigation<Navigation>();
+  const route = useRoute<Route>();
+  const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
+  const fromHome = route.params.fromHome === true;
   const {
     projects,
     viewerRole,
@@ -121,7 +130,16 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
             </Text>
 
             <Pressable
-              onPress={() => navigation.navigate("ProjectEditor", { projectId: project.id })}
+              onPress={() => {
+                if (fromHome) {
+                  tabs?.navigate("Projects", {
+                    screen: "ProjectEditor",
+                    params: { projectId: project.id },
+                  });
+                } else {
+                  navigation.navigate("ProjectEditor", { projectId: project.id });
+                }
+              }}
               accessibilityRole="button"
               accessibilityLabel={`Change access settings for ${project.name}`}
               style={({ pressed }) => [styles.NoticeButton, pressed && { opacity: 0.75 }]}
