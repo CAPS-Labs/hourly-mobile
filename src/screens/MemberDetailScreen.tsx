@@ -224,6 +224,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               <MorphButton
                 onPress={() => setCoordinator(project.id, member.id, !coordinates)}
                 label={coordinates ? "Stop coordinating" : "Make coordinator"}
+                labels={["Make coordinator", "Stop coordinating"]}
                 active={coordinates}
                 accessibilityRole="button"
                 accessibilityState={{ selected: coordinates }}
@@ -299,6 +300,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                   setMemberRole(member.id, member.role === "admin" ? "member" : "admin")
                 }
                 label={member.role === "admin" ? "Remove administrator" : "Make administrator"}
+                labels={["Make administrator", "Remove administrator"]}
                 active={member.role === "admin"}
                 accessibilityRole="button"
                 accessibilityState={{ selected: member.role === "admin" }}

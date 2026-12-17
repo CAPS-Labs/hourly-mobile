@@ -235,6 +235,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                   <MorphButton
                     onPress={() => startSignUp(opportunity)}
                     label={signedUp ? "Signed Up ✓" : "Sign Up"}
+                    labels={["Sign Up", "Signed Up ✓"]}
                     active={signedUp}
                     accessibilityLabel={
                       signedUp

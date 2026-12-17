@@ -1,9 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityRole,
   AccessibilityState,
   Insets,
-  LayoutChangeEvent,
   StyleProp,
   StyleSheet,
   Text,
@@ -36,6 +35,11 @@ export type MorphPalette = {
 type MorphButtonProps = {
   /** The label to show after the current state change. */
   label: string;
+  /**
+   * Every label this button can show. The button keeps the width of the
+   * widest one in the layout, so it never pushes its neighbours around.
+   */
+  labels?: string[];
   onPress: () => void;
   /** The "on" state of a toggle button, e.g. Signed Up. */
   active?: boolean;
@@ -73,23 +77,26 @@ const DEFAULT_PALETTE: { idle: MorphPalette; active: MorphPalette } = {
 
 const DEFAULT_BORDER_WIDTH = { idle: 0, active: 1 };
 
-const LABEL_DURATION_MS = 220;
-const COLOR_DURATION_MS = 240;
+const LABEL_DURATION_MS = 160;
+const COLOR_DURATION_MS = 180;
 
 const WIDTH_SPRING = {
-  damping: 16,
-  stiffness: 240,
-  mass: 0.7,
+  damping: 20,
+  stiffness: 320,
+  mass: 0.6,
 };
 
 /**
  * A pill button that flows between modes instead of snapping: the label
  * cross-fades and slides, the background and border colours blend, and the
- * width springs to fit the new label. It uses the same squishy press feel as
- * the rest of the app and skips the motion when reduced motion is on.
+ * pill springs to fit the new label. The outer layout box always keeps the
+ * width of the widest label, so the morph never moves the button's neighbours.
+ * It uses the same squishy press feel as the rest of the app and skips the
+ * motion when reduced motion is on.
  */
 export default function MorphButton({
   label,
+  labels,
   onPress,
   active = false,
   disabled = false,
@@ -107,21 +114,104 @@ export default function MorphButton({
 }: MorphButtonProps) {
   const reduceMotion = useReducedMotion();
 
-  const [displayLabel, setDisplayLabel] = useState(label);
-  const [outgoingLabel, setOutgoingLabel] = useState<string | null>(null);
+  // The incoming and outgoing labels live in one state object so they are
+  // committed together. There is never a frame with no label on show.
+  const [labelState, setLabelState] = useState<{ current: string; outgoing: string | null }>({
+    current: label,
+    outgoing: null,
+  });
+
+  if (label !== labelState.current) {
+    setLabelState({
+      current: label,
+      outgoing: reduceMotion ? null : labelState.current,
+    });
+  }
+
+  const displayLabel = labelState.current;
+  const outgoingLabel = labelState.outgoing;
 
   const progress = useSharedValue(active ? 1 : 0);
   const labelProgress = useSharedValue(1);
 
-  // Width morph measurement: the button keeps its natural width at rest. The
-  // first layout records the horizontal padding, then later labels animate to
-  // the width that fits them.
+  // Split the caller's style into outer layout rules (margins, flex) and the
+  // box rules (padding, radius) that both the hidden sizer and the pill use.
+  const flatStyle = useMemo(
+    () => (StyleSheet.flatten(style) ?? {}) as ViewStyle,
+    [style]
+  );
+  const {
+    padding,
+    paddingHorizontal,
+    paddingVertical,
+    paddingLeft: stylePaddingLeft,
+    paddingRight: stylePaddingRight,
+    paddingTop,
+    paddingBottom,
+    borderRadius,
+    backgroundColor: _styleBackground,
+    borderColor: _styleBorderColor,
+    borderWidth: styleBorderWidth,
+    alignItems,
+    justifyContent,
+    ...outerStyle
+  } = flatStyle;
+
+  const asNumber = (value: unknown) => (typeof value === "number" ? value : 0);
+  const paddingLeft = asNumber(stylePaddingLeft ?? paddingHorizontal ?? padding);
+  const paddingRight = asNumber(stylePaddingRight ?? paddingHorizontal ?? padding);
+  const borderWidthConstant = Math.max(
+    borderWidth.idle,
+    borderWidth.active,
+    typeof styleBorderWidth === "number" ? styleBorderWidth : 0
+  );
+
+  const boxStyle: ViewStyle = {
+    padding,
+    paddingHorizontal,
+    paddingVertical,
+    paddingLeft: stylePaddingLeft,
+    paddingRight: stylePaddingRight,
+    paddingTop,
+    paddingBottom,
+    borderRadius,
+    alignItems,
+    justifyContent,
+  };
+
+  const allLabels = useMemo(() => {
+    const seen: string[] = [label];
+
+    for (const entry of labels ?? []) {
+      if (!seen.includes(entry)) {
+        seen.push(entry);
+      }
+    }
+
+    return seen;
+  }, [label, labels]);
+
+  // Each label width is measured once by the hidden sizer. From that, the pill
+  // gets its target width without ever clipping the label that is on show.
+  const widthsRef = useRef<Record<string, number>>({});
+  const [measureVersion, setMeasureVersion] = useState(0);
+  const pillSizedRef = useRef(false);
+  const [pillSized, setPillSized] = useState(false);
+  const lastWidthLabelRef = useRef<string | null>(null);
   const widthValue = useSharedValue(0);
-  const [widthLocked, setWidthLocked] = useState(false);
-  const buttonWidthRef = useRef(0);
-  const labelWidthRef = useRef(0);
-  const chromeRef = useRef<number | null>(null);
-  const measuredLabelRef = useRef<string | null>(null);
+
+  const handleLabelMeasure = (measuredLabel: string, width: number) => {
+    if (!morphWidth || width <= 0) {
+      return;
+    }
+
+    if (widthsRef.current[measuredLabel] === width) {
+      return;
+    }
+
+    widthsRef.current[measuredLabel] = width;
+    setMeasureVersion((version) => version + 1);
+  };
 
   useEffect(() => {
     if (reduceMotion) {
@@ -135,89 +225,82 @@ export default function MorphButton({
     });
   }, [active, progress, reduceMotion]);
 
-  useEffect(() => {
-    if (label === displayLabel) {
-      return;
-    }
-
-    if (reduceMotion) {
-      setDisplayLabel(label);
-      setOutgoingLabel(null);
+  useLayoutEffect(() => {
+    if (outgoingLabel === null) {
       labelProgress.value = 1;
       return;
     }
 
-    setOutgoingLabel(displayLabel);
-    setDisplayLabel(label);
+    if (reduceMotion) {
+      labelProgress.value = 1;
+      setLabelState((state) =>
+        state.outgoing === null ? state : { ...state, outgoing: null }
+      );
+      return;
+    }
+
+    const clearOutgoing = () => {
+      setLabelState((state) =>
+        state.outgoing === outgoingLabel ? { ...state, outgoing: null } : state
+      );
+    };
+
     labelProgress.value = 0;
     labelProgress.value = withTiming(
       1,
       { duration: LABEL_DURATION_MS, easing: Easing.out(Easing.cubic) },
       (finished) => {
         if (finished) {
-          runOnJS(setOutgoingLabel)(null);
+          runOnJS(clearOutgoing)();
         }
       }
     );
-  }, [displayLabel, label, labelProgress, reduceMotion]);
+  }, [displayLabel, outgoingLabel, labelProgress, reduceMotion]);
 
-  const handleButtonLayout = (event: LayoutChangeEvent) => {
-    if (!morphWidth || chromeRef.current !== null) {
+  useEffect(() => {
+    if (!morphWidth) {
       return;
     }
 
-    const width = event.nativeEvent.layout.width;
+    const measured = widthsRef.current[label];
 
-    if (width <= 0) {
+    if (measured == null) {
       return;
     }
 
-    buttonWidthRef.current = width;
+    const target = measured + paddingLeft + paddingRight + borderWidthConstant * 2;
 
-    if (labelWidthRef.current > 0) {
-      const border = active ? borderWidth.active : borderWidth.idle;
-      chromeRef.current = Math.max(0, width - labelWidthRef.current - border * 2);
-      widthValue.value = width;
-      setWidthLocked(true);
-    }
-  };
-
-  const handleLabelLayout = (measuredLabel: string, width: number) => {
-    if (!morphWidth || width <= 0) {
+    if (!pillSizedRef.current) {
+      pillSizedRef.current = true;
+      lastWidthLabelRef.current = label;
+      widthValue.value = target;
+      setPillSized(true);
       return;
     }
 
-    labelWidthRef.current = width;
-
-    if (chromeRef.current === null) {
-      if (buttonWidthRef.current > 0) {
-        const border = active ? borderWidth.active : borderWidth.idle;
-        chromeRef.current = Math.max(
-          0,
-          buttonWidthRef.current - width - border * 2
-        );
-        widthValue.value = buttonWidthRef.current;
-        setWidthLocked(true);
-      }
-
-      measuredLabelRef.current = measuredLabel;
+    if (lastWidthLabelRef.current === label) {
+      // Same label, new measurement (for example a font finished loading).
+      widthValue.value = target;
       return;
     }
 
-    if (measuredLabelRef.current === measuredLabel) {
-      return;
-    }
-
-    measuredLabelRef.current = measuredLabel;
-    const targetBorder = active ? borderWidth.active : borderWidth.idle;
-    const target = width + chromeRef.current + targetBorder * 2;
+    lastWidthLabelRef.current = label;
 
     if (reduceMotion) {
       widthValue.value = target;
     } else {
       widthValue.value = withSpring(target, WIDTH_SPRING);
     }
-  };
+  }, [
+    borderWidthConstant,
+    label,
+    measureVersion,
+    morphWidth,
+    paddingLeft,
+    paddingRight,
+    reduceMotion,
+    widthValue,
+  ]);
 
   const animatedContainerStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
@@ -230,14 +313,9 @@ export default function MorphButton({
       [0, 1],
       [palette.idle.border, palette.active.border]
     ),
-    borderWidth: interpolate(
-      progress.value,
-      [0, 1],
-      [borderWidth.idle, borderWidth.active]
-    ),
   }));
 
-  const animatedWidthStyle = useAnimatedStyle(() => ({
+  const animatedPillWidthStyle = useAnimatedStyle(() => ({
     width: widthValue.value,
   }));
 
@@ -259,10 +337,50 @@ export default function MorphButton({
     transform: [{ translateY: interpolate(labelProgress.value, [0, 1], [0, -5]) }],
   }));
 
+  if (!morphWidth) {
+    return (
+      <SquishyPressable
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole={accessibilityRole}
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={accessibilityState}
+        hitSlop={hitSlop}
+        testID={testID}
+        pressedScale={pressedScale}
+        style={[
+          styles.Button,
+          style,
+          animatedContainerStyle,
+          { borderWidth: borderWidthConstant },
+        ] as StyleProp<ViewStyle>}
+      >
+        <View style={styles.LabelBox}>
+          <Animated.Text
+            style={[styles.Label, textStyle, animatedTextStyle, incomingLabelStyle]}
+          >
+            {displayLabel}
+          </Animated.Text>
+
+          {outgoingLabel !== null && (
+            <Animated.View
+              pointerEvents="none"
+              aria-hidden
+              style={[styles.OutgoingStretch, outgoingLabelStyle]}
+            >
+              <Animated.Text style={[styles.Label, textStyle, animatedTextStyle]}>
+                {outgoingLabel}
+              </Animated.Text>
+            </Animated.View>
+          )}
+        </View>
+      </SquishyPressable>
+    );
+  }
+
   return (
     <SquishyPressable
       onPress={onPress}
-      onLayout={handleButtonLayout}
       disabled={disabled}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
@@ -270,62 +388,78 @@ export default function MorphButton({
       hitSlop={hitSlop}
       testID={testID}
       pressedScale={pressedScale}
-      style={[
-        styles.Button,
-        style,
-        animatedContainerStyle,
-        morphWidth && widthLocked && animatedWidthStyle,
-      ] as StyleProp<ViewStyle>}
+      style={[styles.Pressable, outerStyle] as StyleProp<ViewStyle>}
     >
-      <View style={styles.LabelBox}>
-        <Animated.Text
-          numberOfLines={1}
-          style={[
-            styles.Label,
-            textStyle,
-            animatedTextStyle,
-            incomingLabelStyle,
-          ]}
-        >
-          {displayLabel}
-        </Animated.Text>
-
-        {outgoingLabel !== null && (
-          <Animated.View
-            pointerEvents="none"
-            aria-hidden
-            style={[styles.OutgoingWrap, outgoingLabelStyle]}
-          >
-            <Animated.Text
-              numberOfLines={1}
-              style={[styles.Label, textStyle, animatedTextStyle]}
-            >
-              {outgoingLabel}
-            </Animated.Text>
-          </Animated.View>
-        )}
-      </View>
-
-      {morphWidth && (
+      <View style={styles.Stage}>
+        {/* Invisible sizer: keeps the layout box the size of the widest label
+            from the very first render, so neighbours never reflow. */}
         <View
           pointerEvents="none"
-          style={styles.Measure}
+          style={[
+            boxStyle,
+            styles.Sizer,
+            { borderWidth: borderWidthConstant },
+          ]}
           accessible={false}
           aria-hidden
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
-          <Text
-            numberOfLines={1}
-            onLayout={(event) =>
-              handleLabelLayout(label, event.nativeEvent.layout.width)
-            }
-            style={[styles.Label, textStyle, styles.MeasureText]}
-          >
-            {label}
-          </Text>
+          <View style={styles.SizerColumn}>
+            {allLabels.map((entry) => (
+              <View
+                key={entry}
+                style={entry === label ? undefined : styles.SizerItemCollapsed}
+              >
+                <Text
+                  onLayout={(event) =>
+                    handleLabelMeasure(entry, event.nativeEvent.layout.width)
+                  }
+                  style={[styles.Label, textStyle]}
+                >
+                  {entry}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
-      )}
+
+        {/* Visible pill: its background, border and width animate inside the
+            reserved box, anchored to the right edge. */}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.Pill,
+            boxStyle,
+            { borderWidth: borderWidthConstant },
+            animatedContainerStyle,
+            pillSized && animatedPillWidthStyle,
+          ]}
+        >
+          {/* The label sits centred in the pill. Both labels have
+              flexShrink 0 and no line limit, so they stay whole and are
+              never clipped or turned into "..." while the pill resizes. */}
+          <View style={styles.LabelBox}>
+            <Animated.Text
+              style={[styles.Label, textStyle, animatedTextStyle, incomingLabelStyle]}
+            >
+              {displayLabel}
+            </Animated.Text>
+
+            {outgoingLabel !== null && (
+              <Animated.View
+                pointerEvents="none"
+                aria-hidden
+                style={[styles.OutgoingStretch, outgoingLabelStyle]}
+              >
+                <Animated.Text style={[styles.Label, textStyle, animatedTextStyle]}>
+                  {outgoingLabel}
+                </Animated.Text>
+              </Animated.View>
+            )}
+          </View>
+        </Animated.View>
+      </View>
     </SquishyPressable>
   );
 }
@@ -335,34 +469,51 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  LabelBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+  Pressable: {
+    alignSelf: "flex-start",
   },
-  Label: {
-    flexShrink: 0,
-    includeFontPadding: false,
+  Stage: {
+    position: "relative",
   },
-  OutgoingWrap: {
+  Sizer: {
+    opacity: 0,
+    borderColor: "transparent",
+  },
+  SizerColumn: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+  },
+  // Note: other labels keep their width but take no height, so the box is as
+  // wide as the widest label and as tall as one label.
+  SizerItemCollapsed: {
+    height: 0,
+  },
+  Pill: {
     position: "absolute",
-    left: -160,
-    right: -160,
+    right: 0,
     top: 0,
     bottom: 0,
     alignItems: "center",
     justifyContent: "center",
   },
-  Measure: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    opacity: 0,
-    pointerEvents: "none",
+  LabelBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
-  MeasureText: {
+  Label: {
+    flexShrink: 0,
+    includeFontPadding: false,
+  },
+  OutgoingStretch: {
     position: "absolute",
-    left: 0,
+    left: -200,
+    right: -200,
     top: 0,
+    bottom: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
