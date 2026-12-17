@@ -7,6 +7,7 @@ import EmptyState from "../components/EmptyState";
 import ProgressBar from "../components/ProgressBar";
 import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
+import YearGoalCard from "../components/YearGoalCard";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import type { HourEntry } from "../types/models";
@@ -55,6 +56,8 @@ export default function MyServiceScreen() {
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
         </SquishyPressable>
+
+        <YearGoalCard compact />
 
         {hoursByProject.length > 0 && (
           <>

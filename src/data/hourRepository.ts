@@ -135,6 +135,7 @@ export const hourRepository: HourRepository = {
         userId,
         ...input,
         createdAt: new Date().toISOString(),
+        status: "approved" as const,
       },
       ...current,
     ]);

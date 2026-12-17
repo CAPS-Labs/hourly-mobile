@@ -12,10 +12,14 @@ import ShiftNotices from "../components/ShiftNotices";
 import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import AccountMenu from "../components/AccountMenu";
+import YearEndSummaryCard from "../components/YearEndSummaryCard";
+import YearGoalCard from "../components/YearGoalCard";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
+import { useYearGoal } from "../context/YearGoalContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
+import { formatGoalDeadline, formatPeriodRange } from "../domain/yearGoal";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { HomeStackParamList } from "../navigation/HomeStack";
@@ -82,6 +86,8 @@ function MemberHome() {
           </View>
         </View>
 
+        <YearGoalCard />
+
         <SquishyPressable
           onPress={() => setSubmitVisible(true)}
           accessibilityRole="button"
@@ -114,6 +120,7 @@ function AdminDashboard() {
     opportunities,
     pendingRequestCount,
   } = useAppState();
+  const { currentPeriod } = useYearGoal();
   const isFocused = useIsFocused();
   const topPadding = useTabTopPadding();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
@@ -191,6 +198,28 @@ function AdminDashboard() {
             </SquishyPressable>
           )}
         </View>
+
+        <View style={styles.GoalAdminCard}>
+          <View style={styles.GoalAdminMain}>
+            <Text style={styles.GoalAdminKicker}>Year goal</Text>
+            <Text style={styles.GoalAdminDeadline}>{formatGoalDeadline(currentPeriod)}</Text>
+            <Text style={styles.GoalAdminRange}>{formatPeriodRange(currentPeriod)}</Text>
+          </View>
+
+          <SquishyPressable
+            onPress={() =>
+              tabs?.navigate("MyService", { screen: "GoalSettings", initial: false })
+            }
+            accessibilityRole="button"
+            accessibilityLabel="Edit the year goal settings"
+            style={styles.GoalAdminButton}
+            pressedScale={0.94}
+          >
+            <Text style={styles.GoalAdminButtonText}>Edit goal</Text>
+          </SquishyPressable>
+        </View>
+
+        <YearEndSummaryCard />
 
         <ShiftNotices />
 
@@ -337,6 +366,48 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     marginTop: 20,
+  },
+  GoalAdminCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    backgroundColor: Colors.card,
+    borderRadius: 16,
+    padding: 16,
+    marginTop: 16,
+  },
+  GoalAdminMain: {
+    flex: 1,
+  },
+  GoalAdminKicker: {
+    color: Colors.secondaryText,
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  GoalAdminDeadline: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: "600",
+    marginTop: 4,
+  },
+  GoalAdminRange: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  GoalAdminButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: 999,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  GoalAdminButtonText: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: "600",
   },
   AttentionTitlePop: {
     alignSelf: "flex-start",

@@ -38,6 +38,11 @@ export function hapticSuccess(): Promise<void> {
   );
 }
 
+/** A soft tap, for a quiet confirmation such as meeting a goal. */
+export function hapticSoft(): Promise<void> {
+  return run(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+}
+
 /** An error tap, for a save that failed. */
 export function hapticError(): Promise<void> {
   return run(() =>
