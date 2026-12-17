@@ -1,8 +1,9 @@
 /**
- * Layout constants shared by the signed-in tabs. The root tab screens all put
- * their first header row the same distance below the safe-area top.
+ * Shared top spacing. Root tab screens, stack screens and auth screens all put
+ * their first header row this far from the top of the phone, matching the
+ * Requests back row.
  */
-export const TAB_TOP_SPACING = 44;
+export const TAB_TOP_SPACING = 64;
 
 /**
  * Stack screens keep the floating account icon just below the safe-area top,
