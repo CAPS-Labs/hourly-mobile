@@ -1,9 +1,13 @@
-import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
 
 import { Colors } from "../constants/colors";
 import { formatCode } from "../domain/codes";
+
+/** How long the button says "Copied" before it goes back to "Copy code". */
+const COPIED_MS = 2000;
 
 type Props = {
   code: string;
@@ -24,6 +28,43 @@ type Props = {
  */
 export default function SignInCodeCard({ code, personName, host, meta, hint }: Props) {
   const qrHost = host?.trim() ?? "";
+  const [copied, setCopied] = useState(false);
+  const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearResetTimer = () => {
+    if (resetTimer.current) {
+      clearTimeout(resetTimer.current);
+      resetTimer.current = null;
+    }
+  };
+
+  // A new code is not the code that was copied, so the button starts over.
+  useEffect(() => {
+    setCopied(false);
+    clearResetTimer();
+    return clearResetTimer;
+  }, [code]);
+
+  const copyCode = async () => {
+    try {
+      const didCopy = await Clipboard.setStringAsync(formatCode(code));
+
+      // Some browsers refuse clipboard access without an error. Leave the
+      // label unchanged so the admin does not think the code was copied.
+      if (didCopy === false) {
+        return;
+      }
+
+      setCopied(true);
+      clearResetTimer();
+      resetTimer.current = setTimeout(() => {
+        setCopied(false);
+        resetTimer.current = null;
+      }, COPIED_MS);
+    } catch {
+      // Clipboard is not available here. Keep the label as "Copy code".
+    }
+  };
 
   return (
     <View style={styles.Card}>
@@ -42,7 +83,25 @@ export default function SignInCodeCard({ code, personName, host, meta, hint }: P
         </View>
       )}
 
-      <Text style={styles.CodeValue}>{formatCode(code)}</Text>
+      <View style={styles.CodeRow}>
+        <Text style={styles.CodeValue}>{formatCode(code)}</Text>
+
+        <Pressable
+          onPress={() => void copyCode()}
+          accessibilityRole="button"
+          accessibilityLabel="Copy sign-in code"
+          accessibilityLiveRegion="polite"
+          style={({ pressed }) => [
+            styles.CopyButton,
+            copied && styles.CopyButtonDone,
+            pressed && { opacity: 0.75 },
+          ]}
+        >
+          <Text style={[styles.CopyText, copied && styles.CopyTextDone]}>
+            {copied ? "Copied" : "Copy code"}
+          </Text>
+        </Pressable>
+      </View>
 
       {!qrHost && (
         <Text style={styles.NoHostHint}>
@@ -84,13 +143,40 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 12,
   },
+  CodeRow: {
+    alignItems: "center",
+    gap: 8,
+    marginTop: 16,
+  },
   CodeValue: {
     color: Colors.text,
     fontSize: 24,
     fontWeight: "700",
     letterSpacing: 2,
-    marginTop: 16,
     textAlign: "center",
+  },
+  CopyButton: {
+    minHeight: 44,
+    minWidth: 44,
+    justifyContent: "center",
+    alignItems: "center",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.2)",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    paddingHorizontal: 10,
+  },
+  CopyButtonDone: {
+    borderColor: "rgba(143, 208, 138, 0.6)",
+    backgroundColor: "rgba(143, 208, 138, 0.14)",
+  },
+  CopyText: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  CopyTextDone: {
+    color: "#8FD08A",
   },
   NoHostHint: {
     color: Colors.secondaryText,
