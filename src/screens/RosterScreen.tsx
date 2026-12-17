@@ -5,6 +5,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import AccountMenu from "../components/AccountMenu";
 import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
+import GlowInput from "../components/GlowInput";
 import SquishyPressable from "../components/SquishyPressable";
 import StaggerItem from "../components/StaggerItem";
 import YearEndSummaryCard from "../components/YearEndSummaryCard";
@@ -36,6 +37,7 @@ export default function RosterScreen({ navigation }: Props) {
   } = useAppState();
   const { waiting } = useAuth();
   const { currentPeriod, progressFor } = useYearGoal();
+  const [query, setQuery] = useState("");
   const [needsOnly, setNeedsOnly] = useState(false);
   const topPadding = useTabTopPadding();
   const admin = isAdmin(viewerRole);
@@ -52,10 +54,26 @@ export default function RosterScreen({ navigation }: Props) {
   const coordinatesSomething = (userId: string) =>
     membershipsOf(userId).some((entry) => entry.coordinator && entry.status === "approved");
 
+  // Search matches the member name, the same way the old list filter worked.
+  const search = query.trim().toLowerCase();
+
   // The goal chip, the Needs hours filter and this roster are admin-only.
-  const rows = needsOnly
-    ? roster.filter((member) => progressFor(member.id).short)
-    : roster;
+  // Search and Needs hours apply together.
+  const rows = roster.filter((member) => {
+    if (search && !member.name.toLowerCase().includes(search)) {
+      return false;
+    }
+
+    if (needsOnly && !progressFor(member.id).short) {
+      return false;
+    }
+
+    return true;
+  });
+  const clearFilters = () => {
+    setQuery("");
+    setNeedsOnly(false);
+  };
 
   return (
     <View style={styles.Screen}>
@@ -63,6 +81,7 @@ export default function RosterScreen({ navigation }: Props) {
         style={{ flex: 1 }}
         contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
         <View style={styles.HeaderRow}>
           <View style={styles.HeaderText}>
@@ -117,6 +136,20 @@ export default function RosterScreen({ navigation }: Props) {
           </View>
         </View>
 
+        <View style={styles.SearchRow}>
+          <GlowInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search by name"
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            accessibilityLabel="Search volunteers by name"
+            style={styles.SearchInput}
+          />
+        </View>
+
         {admin && (
           <View style={styles.FilterRow}>
             <SquishyPressable
@@ -152,10 +185,19 @@ export default function RosterScreen({ navigation }: Props) {
         )}
 
         {roster.length > 0 && rows.length === 0 && (
-          <EmptyState
-            title="Everyone met the goal"
-            message="No one is short of the year goal right now."
-          />
+          search.length > 0 ? (
+            <EmptyState
+              title="No volunteers match your search and filters."
+              message="Try a different name or clear the filters to see the full roster."
+              actionLabel="Clear filters"
+              onAction={clearFilters}
+            />
+          ) : (
+            <EmptyState
+              title="Everyone met the goal"
+              message="No one is short of the year goal right now."
+            />
+          )
         )}
 
         {rows.map((member, index) => {
@@ -271,6 +313,19 @@ const styles = StyleSheet.create({
     gap: 12,
     marginTop: 12,
     marginBottom: 12,
+  },
+  SearchRow: {
+    marginBottom: 12,
+  },
+  SearchInput: {
+    backgroundColor: Colors.card,
+    color: Colors.text,
+    fontSize: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.borderSubtle,
   },
   FilterRow: {
     flexDirection: "row",
