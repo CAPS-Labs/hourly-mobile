@@ -354,6 +354,62 @@ export default function AdmitScreen({ navigation }: Props) {
           the roster.
         </Text>
 
+        <Text style={styles.SectionLabel}>Waiting on you</Text>
+
+        {waiting.length === 0 ? (
+          <View style={styles.EmptyWrap}>
+            <EmptyState
+              title="No one is waiting"
+              message="Share the room code so people can register. New requests will show up here."
+            />
+          </View>
+        ) : (
+          waiting.map((request) => (
+            <View key={request.id} style={styles.RequestRow}>
+              <View style={styles.RequestMain}>
+                <Text style={styles.RequestName}>{request.displayName}</Text>
+                <Text style={styles.RequestMeta}>
+                  {request.deviceLabel} · asked {waitingLabel(request.requestedAt)}
+                </Text>
+              </View>
+
+              <View style={styles.RequestActions}>
+                <SquishyPressable
+                  disabled={decidingId !== null}
+                  onPress={() => decide(request, "approved")}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Approve ${request.displayName}'s registration request`}
+                  style={[
+                    styles.ApproveButton,
+                    decidingId !== null && styles.ButtonDisabled,
+                  ]}
+                  pressedScale={0.94}
+                >
+                  {decidingId === request.id ? (
+                    <ActivityIndicator color={Colors.text} />
+                  ) : (
+                    <Text style={styles.ApproveText}>Approve</Text>
+                  )}
+                </SquishyPressable>
+
+                <SquishyPressable
+                  disabled={decidingId !== null}
+                  onPress={() => decide(request, "denied")}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Deny ${request.displayName}'s registration request`}
+                  style={[
+                    styles.DenyButton,
+                    decidingId !== null && styles.ButtonDisabled,
+                  ]}
+                  pressedScale={0.94}
+                >
+                  <Text style={styles.DenyText}>Deny</Text>
+                </SquishyPressable>
+              </View>
+            </View>
+          ))
+        )}
+
         <Text style={styles.SectionLabel}>Room code</Text>
 
         {!roomCode ? (
@@ -464,62 +520,6 @@ export default function AdmitScreen({ navigation }: Props) {
               <Text style={styles.GhostButtonText}>Deactivate this code</Text>
             </SquishyPressable>
           </View>
-        )}
-
-        <Text style={styles.SectionLabel}>Waiting on you</Text>
-
-        {waiting.length === 0 ? (
-          <View style={styles.EmptyWrap}>
-            <EmptyState
-              title="No one is waiting"
-              message="Share the room code so people can register. New requests will show up here."
-            />
-          </View>
-        ) : (
-          waiting.map((request) => (
-            <View key={request.id} style={styles.RequestRow}>
-              <View style={styles.RequestMain}>
-                <Text style={styles.RequestName}>{request.displayName}</Text>
-                <Text style={styles.RequestMeta}>
-                  {request.deviceLabel} · asked {waitingLabel(request.requestedAt)}
-                </Text>
-              </View>
-
-              <View style={styles.RequestActions}>
-                <SquishyPressable
-                  disabled={decidingId !== null}
-                  onPress={() => decide(request, "approved")}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Approve ${request.displayName}'s registration request`}
-                  style={[
-                    styles.ApproveButton,
-                    decidingId !== null && styles.ButtonDisabled,
-                  ]}
-                  pressedScale={0.94}
-                >
-                  {decidingId === request.id ? (
-                    <ActivityIndicator color={Colors.text} />
-                  ) : (
-                    <Text style={styles.ApproveText}>Approve</Text>
-                  )}
-                </SquishyPressable>
-
-                <SquishyPressable
-                  disabled={decidingId !== null}
-                  onPress={() => decide(request, "denied")}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Deny ${request.displayName}'s registration request`}
-                  style={[
-                    styles.DenyButton,
-                    decidingId !== null && styles.ButtonDisabled,
-                  ]}
-                  pressedScale={0.94}
-                >
-                  <Text style={styles.DenyText}>Deny</Text>
-                </SquishyPressable>
-              </View>
-            </View>
-          ))
         )}
 
         <Text style={styles.SectionLabel}>Sign-in code for one person</Text>
