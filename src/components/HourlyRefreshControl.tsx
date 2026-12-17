@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import {
   Platform,
   RefreshControl,
@@ -12,6 +12,7 @@ import {
 import Animated, {
   cancelAnimation,
   Easing,
+  runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -29,10 +30,26 @@ type HourlyRefreshControlProps = RefreshControlProps & {
 /**
  * A small Hourly refresh mark: a green clock-hand/leaf turning inside a dark
  * pill. It rotates while refreshing and stays still when reduced motion is on.
+ * When `leaving` turns true it lifts and fades out, then calls
+ * `onExitComplete` after the last frame so the caller can unmount it cleanly.
  */
-export function HourlyRefreshIndicator({ label = "Refreshing…" }: { label?: string }) {
+export function HourlyRefreshIndicator({
+  label = "Refreshing…",
+  leaving = false,
+  onExitComplete,
+}: {
+  label?: string;
+  leaving?: boolean;
+  onExitComplete?: () => void;
+}) {
   const reduceMotion = useReducedMotion();
   const spin = useSharedValue(0);
+  const exitOpacity = useSharedValue(1);
+  const exitTranslateY = useSharedValue(0);
+
+  const handleExitComplete = useCallback(() => {
+    onExitComplete?.();
+  }, [onExitComplete]);
 
   useEffect(() => {
     if (reduceMotion) {
@@ -51,13 +68,56 @@ export function HourlyRefreshIndicator({ label = "Refreshing…" }: { label?: st
     return () => cancelAnimation(spin);
   }, [reduceMotion, spin]);
 
+  useEffect(() => {
+    if (!leaving) {
+      cancelAnimation(exitOpacity);
+      cancelAnimation(exitTranslateY);
+      exitOpacity.value = 1;
+      exitTranslateY.value = 0;
+      return;
+    }
+
+    if (reduceMotion) {
+      cancelAnimation(exitOpacity);
+      cancelAnimation(exitTranslateY);
+      exitOpacity.value = 0;
+      exitTranslateY.value = 0;
+      handleExitComplete();
+      return;
+    }
+
+    exitOpacity.value = withTiming(0, {
+      duration: 200,
+      easing: Easing.in(Easing.cubic),
+    });
+    exitTranslateY.value = withTiming(
+      -5,
+      { duration: 240, easing: Easing.out(Easing.back(1.6)) },
+      (finished) => {
+        if (finished) {
+          runOnJS(handleExitComplete)();
+        }
+      }
+    );
+
+    return () => {
+      cancelAnimation(exitOpacity);
+      cancelAnimation(exitTranslateY);
+    };
+  }, [exitOpacity, exitTranslateY, handleExitComplete, leaving, reduceMotion]);
+
   const handStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: `${spin.value * 360}deg` }],
   }));
 
+  const exitStyle = useAnimatedStyle(() => ({
+    opacity: exitOpacity.value,
+    transform: [{ translateY: exitTranslateY.value }],
+  }));
+
   return (
-    <View
-      style={styles.Indicator}
+    <Animated.View
+      style={[styles.Indicator, exitStyle]}
       accessibilityRole="progressbar"
       accessibilityLabel={label}
     >
@@ -68,7 +128,7 @@ export function HourlyRefreshIndicator({ label = "Refreshing…" }: { label?: st
         <View style={styles.Hub} />
       </View>
       <Text style={styles.Label}>{label}</Text>
-    </View>
+    </Animated.View>
   );
 }
 

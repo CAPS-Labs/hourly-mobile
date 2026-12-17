@@ -2,13 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Platform, StyleSheet, Text, View } from "react-native";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Reanimated, {
-  cancelAnimation,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withSpring,
-} from "react-native-reanimated";
+import { useReducedMotion } from "react-native-reanimated";
 
 import SquishyPressable from "../components/SquishyPressable";
 import { Colors, FontSize } from "../constants/colors";
@@ -17,8 +11,8 @@ import { Colors, FontSize } from "../constants/colors";
 const MARKER_WIDTH = 28;
 
 /**
- * One tab cell: the label gets a quick springy bounce when its tab becomes
- * active. The label text, layout and accessibility stay the same as before.
+ * One tab cell. The label stays static so the phone keeps the text sharp; the
+ * sliding underline in TabBar carries the squishy motion instead.
  */
 function TabItem({
   label,
@@ -31,39 +25,6 @@ function TabItem({
   focused: boolean;
   onPress: () => void;
 }) {
-  const reduceMotion = useReducedMotion();
-  const scale = useSharedValue(1);
-  const wasFocused = useRef(focused);
-
-  useEffect(() => {
-    if (focused && !wasFocused.current) {
-      if (reduceMotion) {
-        cancelAnimation(scale);
-        scale.value = 1;
-      } else {
-        // Run the settle spring only after the rise finishes. Chaining them
-        // with withSequence made the second spring start early on web.
-        scale.value = withSpring(
-          1.12,
-          { damping: 32, stiffness: 900, mass: 0.45 },
-          (finished) => {
-            if (finished) {
-              scale.value = withSpring(1, { damping: 34, stiffness: 700, mass: 0.45 });
-            }
-          }
-        );
-      }
-    }
-
-    wasFocused.current = focused;
-  }, [focused, reduceMotion, scale]);
-
-  useEffect(() => () => cancelAnimation(scale), [scale]);
-
-  const bounceStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
   return (
     <SquishyPressable
       onPress={onPress}
@@ -73,11 +34,11 @@ function TabItem({
       style={styles.Tab}
       pressedScale={0.94}
     >
-      <Reanimated.View style={[styles.TabContent, bounceStyle]}>
+      <View style={styles.TabContent}>
         <Text style={[styles.Label, focused ? styles.LabelActive : styles.LabelInactive]}>
           {label}
         </Text>
-      </Reanimated.View>
+      </View>
     </SquishyPressable>
   );
 }
@@ -92,7 +53,11 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
   const reduceMotion = useReducedMotion();
   const [barWidth, setBarWidth] = useState(0);
   const markerX = useRef(new Animated.Value(0)).current;
+  const markerScaleX = useRef(new Animated.Value(1)).current;
+  const markerScaleY = useRef(new Animated.Value(1)).current;
+  const markerLift = useRef(new Animated.Value(0)).current;
   const measured = useRef(false);
+  const lastIndex = useRef(state.index);
 
   const tabCount = state.routes.length;
   const cellWidth = tabCount > 0 ? barWidth / tabCount : 0;
@@ -106,29 +71,101 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
     }
 
     const target = state.index * cellWidth + (cellWidth - MARKER_WIDTH) / 2;
+    const indexChanged = lastIndex.current !== state.index;
+    lastIndex.current = state.index;
 
     if (!measured.current) {
       measured.current = true;
       markerX.setValue(target);
+      markerScaleX.setValue(1);
+      markerScaleY.setValue(1);
+      markerLift.setValue(0);
       return;
     }
 
     if (reduceMotion) {
       markerX.setValue(target);
+      markerScaleX.setValue(1);
+      markerScaleY.setValue(1);
+      markerLift.setValue(0);
       return;
     }
 
-    const animation = Animated.spring(markerX, {
-      toValue: target,
-      damping: 18,
-      stiffness: 190,
-      mass: 0.8,
-      useNativeDriver,
-    });
+    const animations: Animated.CompositeAnimation[] = [
+      Animated.spring(markerX, {
+        toValue: target,
+        damping: 18,
+        stiffness: 190,
+        mass: 0.8,
+        useNativeDriver,
+      }),
+    ];
+
+    if (indexChanged) {
+      markerScaleX.setValue(1);
+      markerScaleY.setValue(1);
+      markerLift.setValue(0);
+      animations.push(
+        Animated.sequence([
+          Animated.spring(markerScaleX, {
+            toValue: 1.22,
+            damping: 18,
+            stiffness: 420,
+            mass: 0.5,
+            useNativeDriver,
+          }),
+          Animated.spring(markerScaleX, {
+            toValue: 1,
+            damping: 22,
+            stiffness: 360,
+            mass: 0.5,
+            useNativeDriver,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.spring(markerScaleY, {
+            toValue: 1.7,
+            damping: 18,
+            stiffness: 420,
+            mass: 0.5,
+            useNativeDriver,
+          }),
+          Animated.spring(markerScaleY, {
+            toValue: 1,
+            damping: 22,
+            stiffness: 360,
+            mass: 0.5,
+            useNativeDriver,
+          }),
+        ]),
+        Animated.sequence([
+          Animated.spring(markerLift, {
+            toValue: -4,
+            damping: 18,
+            stiffness: 420,
+            mass: 0.5,
+            useNativeDriver,
+          }),
+          Animated.spring(markerLift, {
+            toValue: 0,
+            damping: 22,
+            stiffness: 360,
+            mass: 0.5,
+            useNativeDriver,
+          }),
+        ])
+      );
+    } else {
+      markerScaleX.setValue(1);
+      markerScaleY.setValue(1);
+      markerLift.setValue(0);
+    }
+
+    const animation = Animated.parallel(animations);
     animation.start();
 
     return () => animation.stop();
-  }, [cellWidth, markerX, state.index, useNativeDriver, reduceMotion]);
+  }, [cellWidth, markerLift, markerScaleX, markerScaleY, markerX, state.index, useNativeDriver, reduceMotion]);
 
   return (
     <View
@@ -184,7 +221,12 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
             {
               bottom: insets.bottom + 8,
               width: MARKER_WIDTH,
-              transform: [{ translateX: markerX }],
+              transform: [
+                { translateX: markerX },
+                { translateY: markerLift },
+                { scaleX: markerScaleX },
+                { scaleY: markerScaleY },
+              ],
             },
           ]}
         />

@@ -56,8 +56,8 @@ const CARD_RADIUS = 20;
 const CARD_BORDER = 1;
 const CARD_PADDING = 22;
 
-/** Same spring and fade timing as SheetModal, reused for the morph. */
-const MORPH_SPRING = { damping: 16, stiffness: 230, mass: 0.85 };
+/** Firm open spring for the morph: a small overshoot, then a quick settle. */
+const MORPH_SPRING = { damping: 24, stiffness: 360, mass: 0.65 };
 const MORPH_CLOSE_MS = 200;
 
 /**

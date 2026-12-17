@@ -38,6 +38,9 @@ const DURATIONS = [
   { minutes: 24 * 60, label: "24 hours" },
 ];
 
+/** Keep the refresh pill visible long enough to read, even on a fast refresh. */
+const MIN_REFRESH_PILL_MS = 1000;
+
 /**
  * The door, in one place: a room code anyone can register with, the accounts
  * waiting on that code, and a single-use code for one person who is signed out.
@@ -74,33 +77,92 @@ export default function AdmitScreen({ navigation }: Props) {
   const [grantError, setGrantError] = useState<string | null>(null);
   const [makingGrant, setMakingGrant] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshPillVisible, setRefreshPillVisible] = useState(false);
+  const [refreshPillLeaving, setRefreshPillLeaving] = useState(false);
   const [now, setNow] = useState(Date.now());
   const aliveRef = useRef(true);
+  const refreshingRef = useRef(false);
+  const refreshPillLeavingRef = useRef(false);
+  const refreshStartedAtRef = useRef(0);
+  const minShowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    aliveRef.current = true;
+
+    return () => {
       aliveRef.current = false;
-    },
-    []
-  );
+
+      if (minShowTimerRef.current) {
+        clearTimeout(minShowTimerRef.current);
+        minShowTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Pull-to-refresh reads the waiting list again with the same helper the
-  // timer already uses; no new data path is introduced.
+  // timer already uses; no new data path is introduced. The data refresh is
+  // not delayed: only the pill stays up for a minimum time before it leaves.
   const refreshWaitingList = useCallback(async () => {
-    if (refreshing) {
+    if (refreshingRef.current) {
       return;
     }
 
+    refreshingRef.current = true;
+    refreshPillLeavingRef.current = false;
+    refreshStartedAtRef.current = Date.now();
+
+    if (minShowTimerRef.current) {
+      clearTimeout(minShowTimerRef.current);
+      minShowTimerRef.current = null;
+    }
+
     setRefreshing(true);
+    setRefreshPillVisible(true);
+    setRefreshPillLeaving(false);
 
     try {
       await refreshWaiting();
     } finally {
+      refreshingRef.current = false;
+
       if (aliveRef.current) {
         setRefreshing(false);
+
+        const remaining = Math.max(
+          0,
+          MIN_REFRESH_PILL_MS - (Date.now() - refreshStartedAtRef.current)
+        );
+
+        const startExit = () => {
+          if (!aliveRef.current) {
+            return;
+          }
+
+          refreshPillLeavingRef.current = true;
+          setRefreshPillLeaving(true);
+        };
+
+        if (remaining > 0) {
+          minShowTimerRef.current = setTimeout(() => {
+            minShowTimerRef.current = null;
+            startExit();
+          }, remaining);
+        } else {
+          startExit();
+        }
       }
     }
-  }, [refreshing, refreshWaiting]);
+  }, [refreshWaiting]);
+
+  const handleRefreshPillExitComplete = useCallback(() => {
+    if (!aliveRef.current || !refreshPillLeavingRef.current) {
+      return;
+    }
+
+    refreshPillLeavingRef.current = false;
+    setRefreshPillVisible(false);
+    setRefreshPillLeaving(false);
+  }, []);
 
   // Someone can ask to join while this screen is open, so the list is read
   // again on a timer instead of only when the screen mounts. The timer runs
@@ -258,9 +320,13 @@ export default function AdmitScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      {refreshing && (
+      {refreshPillVisible && (
         <View pointerEvents="none" style={styles.RefreshOverlay}>
-          <HourlyRefreshIndicator label="Checking requests…" />
+          <HourlyRefreshIndicator
+            label="Checking requests…"
+            leaving={refreshPillLeaving}
+            onExitComplete={handleRefreshPillExitComplete}
+          />
         </View>
       )}
 
