@@ -122,7 +122,8 @@ const styles = StyleSheet.create({
   Card: {
     backgroundColor: Colors.card,
     borderRadius: 16,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     marginTop: 20,
   },
   HeaderRow: {
@@ -145,7 +146,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   Group: {
-    marginTop: 14,
+    marginTop: 12,
   },
   GroupHeader: {
     flexDirection: "row",

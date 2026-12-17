@@ -249,7 +249,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 16,
-    marginTop: 20,
+    marginTop: 12,
   },
   AdmitTitle: {
     color: Colors.text,
@@ -269,18 +269,18 @@ const styles = StyleSheet.create({
   SummaryRow: {
     flexDirection: "row",
     gap: 12,
-    marginTop: 22,
-    marginBottom: 16,
+    marginTop: 12,
+    marginBottom: 12,
   },
   FilterRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    marginBottom: 20,
+    marginBottom: 12,
   },
   YearEndCard: {
     marginTop: 0,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   FilterChip: {
     borderWidth: 1,
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.card,
     borderRadius: 16,
-    paddingVertical: 18,
+    paddingVertical: 14,
     alignItems: "center",
   },
   SummaryValue: {
