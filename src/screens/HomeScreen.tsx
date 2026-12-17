@@ -20,6 +20,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { HomeStackParamList } from "../navigation/HomeStack";
 import type { HourEntry } from "../types/models";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 /**
  * Landing tab. A member sees the hours totals and the way to log new hours; an
@@ -54,12 +55,13 @@ function MemberHome() {
   const { organization, organizationTotalHours, personalHours, myCalendarEvents } =
     useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
+  const topPadding = useTabTopPadding();
 
   return (
     <View style={styles.Screen}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
         <HomeHeader name={organization.name} slogan={organization.slogan} />
@@ -113,6 +115,7 @@ function AdminDashboard() {
     pendingRequestCount,
   } = useAppState();
   const isFocused = useIsFocused();
+  const topPadding = useTabTopPadding();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
   // The Home stack owns its own editor screen, so posting returns to the
@@ -133,7 +136,7 @@ function AdminDashboard() {
     <View style={styles.Screen}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
         <HomeHeader name={organization.name} slogan={organization.slogan} />
@@ -259,7 +262,6 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 76,
     paddingBottom: 40,
   },
   HeaderRow: {

@@ -4,7 +4,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
-import AccountMenu from "../components/AccountMenu";
+import AccountMenu, { InlineAccountPresenceContext } from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
@@ -38,10 +38,10 @@ const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
 export default function AppTabs() {
   const { viewerRole, calendarFailed, calendarReady, retryCalendar } = useAppState();
   const admin = isAdmin(viewerRole);
-  // Home carries its own account control in its header, because a fixed avatar
-  // would cover the calendar's last column. The shell keeps the floating one
-  // for the other tabs.
-  const [focusedTab, setFocusedTab] = useState<string | null>(null);
+  // Each root tab draws its own account icon in its header. The shell keeps a
+  // floating copy for stack screens, and hides it while an inline icon is
+  // focused so there is only one account control on screen.
+  const [inlineAccountVisible, setInlineAccountVisible] = useState(false);
   // Tick on a real tab switch, not on the first focus when the shell mounts.
   const lastFocusedTab = useRef<string | null>(null);
   const trackFocus = (name: string) => {
@@ -49,11 +49,11 @@ export default function AppTabs() {
       void hapticTick();
     }
     lastFocusedTab.current = name;
-    setFocusedTab(name);
   };
 
   return (
-    <View style={{ flex: 1 }}>
+    <InlineAccountPresenceContext.Provider value={setInlineAccountVisible}>
+      <View style={{ flex: 1 }}>
       {/* Without the account's calendar nothing on it can be edited, so the tabs
           wait behind this rather than accept changes the load would drop. */}
       {!calendarReady && (
@@ -113,8 +113,9 @@ export default function AppTabs() {
         </Tab.Navigator>
       )}
 
-      <AccountMenu hidden={focusedTab === "Home" && calendarReady} />
-    </View>
+        <AccountMenu hidden={inlineAccountVisible} />
+      </View>
+    </InlineAccountPresenceContext.Provider>
   );
 }
 

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
+import AccountMenu from "../components/AccountMenu";
 import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
 import ProgressBar from "../components/ProgressBar";
@@ -9,6 +10,7 @@ import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import type { HourEntry } from "../types/models";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 /**
  * The viewer's own service record: total hours, the submit-hours entry point,
@@ -17,6 +19,7 @@ import type { HourEntry } from "../types/models";
 export default function MyServiceScreen() {
   const { organization, personalHours, submissions, projects, hoursByProject } = useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
+  const topPadding = useTabTopPadding();
 
   const projectLabel = (entry: HourEntry) =>
     entry.projectName ||
@@ -27,11 +30,17 @@ export default function MyServiceScreen() {
     <View style={styles.Screen}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.Title}>My Service</Text>
-        <Text style={styles.Subtitle}>Your hours served with {organization.name}.</Text>
+        <View style={styles.HeaderRow}>
+          <View style={styles.HeaderText}>
+            <Text style={styles.Title}>My Service</Text>
+            <Text style={styles.Subtitle}>Your hours served with {organization.name}.</Text>
+          </View>
+
+          <AccountMenu inline />
+        </View>
 
         <View style={styles.HoursTile}>
           <AnimatedNumber value={personalHours} style={styles.HoursValue} />
@@ -105,8 +114,15 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
     paddingBottom: 40,
+  },
+  HeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  HeaderText: {
+    flex: 1,
   },
   Title: {
     color: Colors.text,

@@ -2,6 +2,7 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AccountMenu from "../components/AccountMenu";
 import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
 import StaggerItem from "../components/StaggerItem";
@@ -12,6 +13,7 @@ import { useAuth } from "../context/AuthContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "RosterHome">;
 
@@ -29,6 +31,7 @@ export default function RosterScreen({ navigation }: Props) {
     membershipsOf,
   } = useAppState();
   const { waiting } = useAuth();
+  const topPadding = useTabTopPadding();
 
   if (!isAdmin(viewerRole)) {
     return (
@@ -46,13 +49,19 @@ export default function RosterScreen({ navigation }: Props) {
     <View style={styles.Screen}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.Title}>Roster</Text>
-        <Text style={styles.Subtitle}>
-          Everyone serving with {organization.name}, by last name.
-        </Text>
+        <View style={styles.HeaderRow}>
+          <View style={styles.HeaderText}>
+            <Text style={styles.Title}>Roster</Text>
+            <Text style={styles.Subtitle}>
+              Everyone serving with {organization.name}, by last name.
+            </Text>
+          </View>
+
+          <AccountMenu inline />
+        </View>
 
         <Pressable
           onPress={() => navigation.navigate("Admit")}
@@ -137,8 +146,15 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
     paddingBottom: 40,
+  },
+  HeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  HeaderText: {
+    flex: 1,
   },
   Title: {
     color: Colors.text,

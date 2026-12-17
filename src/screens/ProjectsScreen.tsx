@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AccountMenu from "../components/AccountMenu";
 import EmptyState from "../components/EmptyState";
 import PopOnChange from "../components/PopOnChange";
 import SquishyPressable from "../components/SquishyPressable";
@@ -18,6 +19,7 @@ import {
 } from "../domain/access";
 import { hasEnded } from "../domain/events";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectsHome">;
 
@@ -40,6 +42,7 @@ export default function ProjectsScreen({ navigation }: Props) {
 
   const admin = isAdmin(viewerRole);
   const isFocused = useIsFocused();
+  const topPadding = useTabTopPadding();
 
   // The list holds what the viewer can use today. Projects that still need an
   // approval live on the join screen, reached from the card at the bottom, so no
@@ -51,23 +54,27 @@ export default function ProjectsScreen({ navigation }: Props) {
     <View style={styles.Screen}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.Header}>
           <Text style={styles.Title}>Projects</Text>
 
-          {admin && (
-            <SquishyPressable
-              onPress={() => navigation.navigate("ProjectEditor", {})}
-              accessibilityRole="button"
-              accessibilityLabel="Create a new project"
-              style={styles.NewButton}
-              pressedScale={0.94}
-            >
-              <Text style={styles.NewButtonText}>＋ New</Text>
-            </SquishyPressable>
-          )}
+          <View style={styles.HeaderActions}>
+            {admin && (
+              <SquishyPressable
+                onPress={() => navigation.navigate("ProjectEditor", {})}
+                accessibilityRole="button"
+                accessibilityLabel="Create a new project"
+                style={styles.NewButton}
+                pressedScale={0.94}
+              >
+                <Text style={styles.NewButtonText}>＋ New</Text>
+              </SquishyPressable>
+            )}
+
+            <AccountMenu inline />
+          </View>
         </View>
 
         <Text style={styles.Subtitle}>
@@ -222,13 +229,19 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
     paddingBottom: 40,
   },
   Header: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
+    gap: 12,
+  },
+  HeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 40,
   },
   Title: {
     color: Colors.text,
