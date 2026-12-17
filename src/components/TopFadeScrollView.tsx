@@ -21,10 +21,10 @@ import { Colors } from "../constants/colors";
 const FADE_DISTANCE = 36;
 
 /** Room below the safe-area top for the fade to taper into the content. */
-const FADE_BELOW_STATUS_BAR = 16;
+const FADE_BELOW_STATUS_BAR = 28;
 
 /** At least this tall on devices and web previews with no top inset. */
-const MIN_FADE_HEIGHT = 36;
+const MIN_FADE_HEIGHT = 44;
 
 /** A scroll point past the top edge; reduced motion snaps the fade at this line. */
 const FADE_SNAP_OFFSET = 4;
