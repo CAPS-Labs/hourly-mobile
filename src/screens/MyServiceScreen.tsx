@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
+import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
+import ProgressBar from "../components/ProgressBar";
 import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
@@ -32,7 +34,7 @@ export default function MyServiceScreen() {
         <Text style={styles.Subtitle}>Your hours served with {organization.name}.</Text>
 
         <View style={styles.HoursTile}>
-          <Text style={styles.HoursValue}>{personalHours}</Text>
+          <AnimatedNumber value={personalHours} style={styles.HoursValue} />
           <Text style={styles.HoursLabel}>Your Hours</Text>
         </View>
 
@@ -52,8 +54,18 @@ export default function MyServiceScreen() {
             <View style={styles.BreakdownCard}>
               {hoursByProject.map((row) => (
                 <View key={row.project.id} style={styles.BreakdownRow}>
-                  <Text style={styles.BreakdownName}>{row.project.name}</Text>
-                  <Text style={styles.BreakdownHours}>{row.hours} hrs</Text>
+                  <View style={styles.BreakdownTop}>
+                    <Text style={styles.BreakdownName}>{row.project.name}</Text>
+                    <Text style={styles.BreakdownHours}>
+                      <AnimatedNumber value={row.hours} /> hrs
+                    </Text>
+                  </View>
+
+                  <ProgressBar
+                    value={personalHours > 0 ? row.hours / personalHours : 0}
+                    style={styles.BreakdownTrack}
+                    fillStyle={styles.BreakdownFill}
+                  />
                 </View>
               ))}
             </View>
@@ -158,10 +170,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   BreakdownRow: {
+    paddingVertical: 8,
+  },
+  BreakdownTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 8,
   },
   BreakdownName: {
     color: Colors.text,
@@ -173,6 +187,18 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 13,
     fontWeight: "600",
+  },
+  BreakdownTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.surfaceTrack,
+    marginTop: 6,
+    overflow: "hidden",
+  },
+  BreakdownFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
   },
   SubmissionCard: {
     backgroundColor: Colors.card,

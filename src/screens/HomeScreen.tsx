@@ -1,9 +1,12 @@
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
+import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
+import PopOnChange from "../components/PopOnChange";
+import ProgressBar from "../components/ProgressBar";
 import HomeCalendar from "../components/HomeCalendar";
 import ShiftNotices from "../components/ShiftNotices";
 import SquishyPressable from "../components/SquishyPressable";
@@ -63,12 +66,16 @@ function MemberHome() {
 
         <View style={styles.StatsRow}>
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{organizationTotalHours.toLocaleString()}</Text>
+            <AnimatedNumber
+              value={organizationTotalHours}
+              format={(number) => number.toLocaleString()}
+              style={styles.StatValue}
+            />
             <Text style={styles.StatLabel}>Organization Total</Text>
           </View>
 
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{personalHours}</Text>
+            <AnimatedNumber value={personalHours} style={styles.StatValue} />
             <Text style={styles.StatLabel}>Your Hours</Text>
           </View>
         </View>
@@ -105,6 +112,7 @@ function AdminDashboard() {
     opportunities,
     pendingRequestCount,
   } = useAppState();
+  const isFocused = useIsFocused();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
   // The Home stack owns its own editor screen, so posting returns to the
@@ -132,7 +140,11 @@ function AdminDashboard() {
 
         <View style={styles.TripleRow}>
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{organizationTotalHours.toLocaleString()}</Text>
+            <AnimatedNumber
+              value={organizationTotalHours}
+              format={(number) => number.toLocaleString()}
+              style={styles.StatValue}
+            />
             <Text style={styles.StatLabel}>Total Hours</Text>
           </View>
 
@@ -142,17 +154,23 @@ function AdminDashboard() {
           </View>
 
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{hoursThisWeek}</Text>
+            <AnimatedNumber value={hoursThisWeek} style={styles.StatValue} />
             <Text style={styles.StatLabel}>Hours This Week</Text>
           </View>
         </View>
 
         <View style={styles.AttentionCard}>
-          <Text style={styles.AttentionTitle}>
-            {pendingRequestCount > 0
-              ? `${pendingRequestCount} ${pendingRequestCount === 1 ? "request is" : "requests are"} waiting`
-              : "Nothing waiting on you"}
-          </Text>
+          <PopOnChange
+            value={pendingRequestCount}
+            active={isFocused}
+            style={styles.AttentionTitlePop}
+          >
+            <Text style={styles.AttentionTitle}>
+              {pendingRequestCount > 0
+                ? `${pendingRequestCount} ${pendingRequestCount === 1 ? "request is" : "requests are"} waiting`
+                : "Nothing waiting on you"}
+            </Text>
+          </PopOnChange>
           <Text style={styles.AttentionBody}>
             {pendingRequestCount > 0
               ? "Volunteers have asked to join a project. Approve or deny them so they can sign up for shifts."
@@ -188,20 +206,20 @@ function AdminDashboard() {
               <View key={row.project.id} style={styles.ProjectRow}>
                 <View style={styles.ProjectHeader}>
                   <Text style={styles.ProjectName}>{row.project.name}</Text>
-                  <Text style={styles.ProjectHours}>{row.hours} hrs</Text>
+                  <Text style={styles.ProjectHours}>
+                    <AnimatedNumber value={row.hours} /> hrs
+                  </Text>
                 </View>
 
                 {/* The bar is the project's share of every hour the organization
                     has logged, so its length and the hours beside it read as the
                     same fact. */}
-                <View style={styles.BarTrack}>
-                  <View
-                    style={[
-                      styles.BarFill,
-                      { width: `${Math.round((row.hours / organizationTotalHours) * 100)}%` },
-                    ]}
-                  />
-                </View>
+                <ProgressBar
+                  value={organizationTotalHours > 0 ? row.hours / organizationTotalHours : 0}
+                  active={isFocused}
+                  style={styles.BarTrack}
+                  fillStyle={styles.BarFill}
+                />
               </View>
             ))}
           </View>
@@ -318,6 +336,9 @@ const styles = StyleSheet.create({
     padding: 16,
     marginTop: 20,
   },
+  AttentionTitlePop: {
+    alignSelf: "flex-start",
+  },
   AttentionTitle: {
     color: Colors.text,
     fontSize: 16,
@@ -386,6 +407,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: Colors.primary,
   },
+  // Width is animated by ProgressBar; the track keeps its overflow hidden.
   ActivityCard: {
     flexDirection: "row",
     alignItems: "center",

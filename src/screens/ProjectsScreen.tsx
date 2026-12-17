@@ -1,9 +1,12 @@
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
+import PopOnChange from "../components/PopOnChange";
 import SquishyPressable from "../components/SquishyPressable";
+import StaggerItem from "../components/StaggerItem";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -36,6 +39,7 @@ export default function ProjectsScreen({ navigation }: Props) {
   } = useAppState();
 
   const admin = isAdmin(viewerRole);
+  const isFocused = useIsFocused();
 
   // The list holds what the viewer can use today. Projects that still need an
   // approval live on the join screen, reached from the card at the bottom, so no
@@ -94,7 +98,7 @@ export default function ProjectsScreen({ navigation }: Props) {
           />
         )}
 
-        {listed.map((project) => {
+        {listed.map((project, index) => {
           // Finished shifts live in the project's archive, so the card counts
           // and marks only what can still be joined.
           const upcoming = opportunitiesInProject(project.id).filter(
@@ -109,7 +113,8 @@ export default function ProjectsScreen({ navigation }: Props) {
             : 0;
 
           return (
-            <View key={project.id} style={styles.ProjectCard}>
+            <StaggerItem key={project.id} index={index}>
+            <View style={styles.ProjectCard}>
               <SquishyPressable
                 onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
                 accessibilityRole="button"
@@ -148,7 +153,9 @@ export default function ProjectsScreen({ navigation }: Props) {
                         style={styles.PendingChip}
                         pressedScale={0.94}
                       >
-                        <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
+                        <PopOnChange value={pendingCount} active={isFocused}>
+                          <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
+                        </PopOnChange>
                       </SquishyPressable>
                     )}
 
@@ -177,28 +184,31 @@ export default function ProjectsScreen({ navigation }: Props) {
                 </View>
               )}
             </View>
+            </StaggerItem>
           );
         })}
 
         {!admin && joinable.length > 0 && (
-          <SquishyPressable
-            onPress={() => navigation.navigate("JoinProjects")}
-            accessibilityRole="button"
-            accessibilityLabel="Open the list of projects available to join"
-            style={styles.JoinCard}
-            pressedScale={0.98}
-          >
-            <View style={styles.ProjectInfo}>
-              <Text style={styles.JoinTitle}>Explore other projects</Text>
-              <Text style={styles.JoinBody}>
-                {joinable.length === 1
-                  ? "1 project open to requests"
-                  : `${joinable.length} projects open to requests`}
-              </Text>
-            </View>
+          <StaggerItem index={listed.length}>
+            <SquishyPressable
+              onPress={() => navigation.navigate("JoinProjects")}
+              accessibilityRole="button"
+              accessibilityLabel="Open the list of projects available to join"
+              style={styles.JoinCard}
+              pressedScale={0.98}
+            >
+              <View style={styles.ProjectInfo}>
+                <Text style={styles.JoinTitle}>Explore other projects</Text>
+                <Text style={styles.JoinBody}>
+                  {joinable.length === 1
+                    ? "1 project open to requests"
+                    : `${joinable.length} projects open to requests`}
+                </Text>
+              </View>
 
-            <Text style={styles.Chevron}>›</Text>
-          </SquishyPressable>
+              <Text style={styles.Chevron}>›</Text>
+            </SquishyPressable>
+          </StaggerItem>
         )}
       </ScrollView>
     </View>

@@ -2,7 +2,9 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
+import StaggerItem from "../components/StaggerItem";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -76,7 +78,7 @@ export default function RosterScreen({ navigation }: Props) {
           </View>
 
           <View style={styles.SummaryTile}>
-            <Text style={styles.SummaryValue}>{organizationTotalHours}</Text>
+            <AnimatedNumber value={organizationTotalHours} style={styles.SummaryValue} />
             <Text style={styles.SummaryLabel}>Hours logged</Text>
           </View>
         </View>
@@ -90,35 +92,38 @@ export default function RosterScreen({ navigation }: Props) {
           />
         )}
 
-        {roster.map((member) => (
-          <Pressable
-            key={member.id}
-            onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
-            accessibilityRole="button"
-            accessibilityLabel={`Open details and actions for ${member.name}`}
-            style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
-          >
-            <View style={styles.RowMain}>
-              <Text style={styles.MemberName}>{member.name}</Text>
+        {roster.map((member, index) => (
+          <StaggerItem key={member.id} index={index}>
+            <Pressable
+              onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
+              accessibilityRole="button"
+              accessibilityLabel={`Open details and actions for ${member.name}`}
+              style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
+            >
+              <View style={styles.RowMain}>
+                <Text style={styles.MemberName}>{member.name}</Text>
 
-              <View style={styles.Badges}>
-                {member.role === "admin" && (
-                  <Text style={styles.AdminBadge}>Administrator</Text>
-                )}
-                {coordinatesSomething(member.id) && (
-                  <Text style={styles.CoordinatorBadge}>Coordinator</Text>
-                )}
+                <View style={styles.Badges}>
+                  {member.role === "admin" && (
+                    <Text style={styles.AdminBadge}>Administrator</Text>
+                  )}
+                  {coordinatesSomething(member.id) && (
+                    <Text style={styles.CoordinatorBadge}>Coordinator</Text>
+                  )}
+                </View>
+
+                <Text style={styles.MemberMeta}>
+                  {member.lastLoggedAt
+                    ? `Last logged ${loggedAtLabel(member.lastLoggedAt)}`
+                    : "No hours logged yet"}
+                </Text>
               </View>
 
-              <Text style={styles.MemberMeta}>
-                {member.lastLoggedAt
-                  ? `Last logged ${loggedAtLabel(member.lastLoggedAt)}`
-                  : "No hours logged yet"}
+              <Text style={styles.MemberHours}>
+                <AnimatedNumber value={member.hours} /> hrs
               </Text>
-            </View>
-
-            <Text style={styles.MemberHours}>{member.hours} hrs</Text>
-          </Pressable>
+            </Pressable>
+          </StaggerItem>
         ))}
       </ScrollView>
     </View>

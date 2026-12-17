@@ -449,6 +449,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 999,
+    // Centre the button against the card text in the row. Without this, the
+    // MorphButton default alignSelf flex-start pins it to the top line.
+    alignSelf: "center",
   },
   SignUpText: {
     fontSize: 13,

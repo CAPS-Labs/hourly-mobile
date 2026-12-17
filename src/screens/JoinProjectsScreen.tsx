@@ -4,6 +4,8 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import EmptyState from "../components/EmptyState";
 import SquishyPressable from "../components/SquishyPressable";
+import StaggerItem from "../components/StaggerItem";
+import StatusPill from "../components/StatusPill";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -94,11 +96,12 @@ export default function JoinProjectsScreen({ navigation }: Props) {
           <>
             <Text style={styles.SectionTitle}>Available to join</Text>
 
-            {available.map((project) => {
+            {available.map((project, index) => {
               const denied = statusInProject(project.id, projectMemberships) === "denied";
 
               return (
-                <View key={project.id} style={styles.Card}>
+                <StaggerItem key={project.id} index={index}>
+                <View style={styles.Card}>
                   <View style={styles.CardInfo}>
                     <Text style={styles.CardName}>{project.name}</Text>
                     <Text style={styles.CardBody}>{project.description}</Text>
@@ -121,6 +124,7 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                     </Text>
                   </SquishyPressable>
                 </View>
+                </StaggerItem>
               );
             })}
           </>
@@ -130,8 +134,9 @@ export default function JoinProjectsScreen({ navigation }: Props) {
           <>
             <Text style={styles.SectionTitle}>Waiting for approval</Text>
 
-            {waiting.map((project) => (
-              <View key={project.id} style={styles.Card}>
+            {waiting.map((project, index) => (
+              <StaggerItem key={project.id} index={available.length + index}>
+              <View style={styles.Card}>
                 <View style={styles.CardInfo}>
                   <Text style={styles.CardName}>{project.name}</Text>
                   <Text style={styles.CardBody}>
@@ -140,9 +145,7 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                 </View>
 
                 <View style={styles.PendingActions}>
-                  <View style={styles.PendingChip}>
-                    <Text style={styles.PendingChipText}>Pending</Text>
-                  </View>
+                  <StatusPill status="pending" style={styles.PendingPill} />
 
                   <SquishyPressable
                     onPress={() => cancelProjectAccessRequest(project.id)}
@@ -156,6 +159,7 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                   </SquishyPressable>
                 </View>
               </View>
+              </StaggerItem>
             ))}
           </>
         )}
@@ -250,16 +254,8 @@ const styles = StyleSheet.create({
   PendingActions: {
     alignItems: "flex-end",
   },
-  PendingChip: {
-    backgroundColor: Colors.accentBlueSoft,
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  PendingChipText: {
-    color: Colors.accentBlue,
-    fontSize: 11,
-    fontWeight: "600",
+  PendingPill: {
+    alignSelf: "flex-end",
   },
   RecallButton: {
     borderWidth: 1,

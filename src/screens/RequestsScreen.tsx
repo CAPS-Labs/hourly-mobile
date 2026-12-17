@@ -1,9 +1,22 @@
-import React from "react";
+import React, { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 
 import EmptyState from "../components/EmptyState";
+import PopOnChange from "../components/PopOnChange";
 import SquishyPressable from "../components/SquishyPressable";
+import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -12,9 +25,123 @@ import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "Requests">;
 
+const ROW_KEY = (projectId: number, userId: string) => `${projectId}:${userId}`;
+
+const STAGGER_MS = 35;
+const EXIT_DISTANCE = -64;
+const RETURN_DISTANCE = -56;
+
+/**
+ * One pending request row. It fades and slides in with a small stagger, glides
+ * left and fades out when a decision is made, and slides back in from the left
+ * when an Undo brings it back. Reduced motion skips all of it.
+ */
+function RequestRowMotion({
+  index,
+  returning,
+  exiting,
+  onExitComplete,
+  children,
+}: {
+  index: number;
+  returning: boolean;
+  exiting: boolean;
+  onExitComplete: () => void;
+  children: ReactNode;
+}) {
+  const reduceMotion = useReducedMotion();
+  const translateX = useSharedValue(returning && !reduceMotion ? RETURN_DISTANCE : 0);
+  const translateY = useSharedValue(!returning && !reduceMotion ? 12 : 0);
+  const opacity = useSharedValue(reduceMotion ? 1 : 0);
+  const enteredRef = useRef(false);
+  const exitedRef = useRef(false);
+  const onExitRef = useRef(onExitComplete);
+  onExitRef.current = onExitComplete;
+
+  const finishExit = useCallback(() => {
+    onExitRef.current();
+  }, []);
+
+  useEffect(() => {
+    if (reduceMotion) {
+      cancelAnimation(translateX);
+      cancelAnimation(translateY);
+      cancelAnimation(opacity);
+      translateX.value = exiting ? EXIT_DISTANCE : 0;
+      translateY.value = 0;
+      opacity.value = exiting ? 0 : 1;
+      return;
+    }
+
+    if (enteredRef.current) {
+      return;
+    }
+
+    enteredRef.current = true;
+
+    if (returning) {
+      translateX.value = RETURN_DISTANCE;
+      translateY.value = 0;
+      opacity.value = 0;
+      opacity.value = withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) });
+      translateX.value = withSpring(0, { damping: 18, stiffness: 300, mass: 0.7 });
+      return;
+    }
+
+    const delay = Math.min(index, 8) * STAGGER_MS;
+    translateX.value = 0;
+    translateY.value = 12;
+    opacity.value = 0;
+    opacity.value = withDelay(
+      delay,
+      withTiming(1, { duration: 260, easing: Easing.out(Easing.cubic) })
+    );
+    translateY.value = withDelay(
+      delay,
+      withTiming(0, { duration: 260, easing: Easing.out(Easing.cubic) })
+    );
+  }, [reduceMotion, returning, exiting, index, translateX, translateY, opacity]);
+
+  useEffect(() => {
+    if (!exiting || exitedRef.current) {
+      return;
+    }
+
+    exitedRef.current = true;
+    cancelAnimation(translateX);
+    cancelAnimation(translateY);
+    cancelAnimation(opacity);
+
+    if (reduceMotion) {
+      translateX.value = EXIT_DISTANCE;
+      opacity.value = 0;
+      finishExit();
+      return;
+    }
+
+    translateX.value = withTiming(EXIT_DISTANCE, {
+      duration: 220,
+      easing: Easing.in(Easing.cubic),
+    });
+    opacity.value = withTiming(0, { duration: 220, easing: Easing.in(Easing.cubic) }, (finished) => {
+      if (finished) {
+        runOnJS(finishExit)();
+      }
+    });
+  }, [exiting, reduceMotion, translateX, translateY, opacity]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateX: translateX.value }, { translateY: translateY.value }],
+  }));
+
+  return <Animated.View style={[styles.RequestRow, animatedStyle]}>{children}</Animated.View>;
+}
+
 /**
  * Every pending project request in one place. Approving is a queue job that
  * spans projects, so it does not belong inside a single project's form.
+ * A decision glides the row out, then offers Undo for a few seconds.
  */
 export default function RequestsScreen({ navigation }: Props) {
   const {
@@ -25,6 +152,11 @@ export default function RequestsScreen({ navigation }: Props) {
     setProjectMembership,
     projectMemberships,
   } = useAppState();
+  const { showToast } = useToast();
+  const reduceMotion = useReducedMotion();
+
+  const [exiting, setExiting] = useState<Record<string, "approved" | "denied">>({});
+  const [returning, setReturning] = useState<Record<string, true>>({});
 
   // The back link always goes to the Projects list. Opened from Home, the
   // Projects stack may hold no screen or a project behind Requests, so going
@@ -73,6 +205,72 @@ export default function RequestsScreen({ navigation }: Props) {
 
   const total = groups.reduce((sum, group) => sum + group.pending.length, 0);
 
+  const finishDecision = (
+    projectId: number,
+    projectName: string,
+    userId: string,
+    status: "approved" | "denied"
+  ) => {
+    const key = ROW_KEY(projectId, userId);
+
+    setExiting((current) => {
+      if (!(key in current)) {
+        return current;
+      }
+
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+
+    setProjectMembership(projectId, userId, status);
+
+    const name = memberName(userId);
+
+    showToast(
+      `${name} ${status === "approved" ? "approved for" : "denied for"} ${projectName}`,
+      "success",
+      {
+        label: "Undo",
+        onPress: () => undoDecision(projectId, userId),
+      }
+    );
+  };
+
+  const decideRequest = (
+    projectId: number,
+    projectName: string,
+    userId: string,
+    status: "approved" | "denied"
+  ) => {
+    const key = ROW_KEY(projectId, userId);
+
+    if (exiting[key]) {
+      return;
+    }
+
+    if (reduceMotion) {
+      finishDecision(projectId, projectName, userId, status);
+      return;
+    }
+
+    setExiting((current) => ({ ...current, [key]: status }));
+  };
+
+  const undoDecision = (projectId: number, userId: string) => {
+    const key = ROW_KEY(projectId, userId);
+
+    setReturning((current) => ({ ...current, [key]: true }));
+    setProjectMembership(projectId, userId, "pending");
+  };
+
+  const openRequestCount = groups.reduce(
+    (sum, group) => sum + group.pending.filter(
+      (entry) => !exiting[ROW_KEY(group.project.id, entry.userId)]
+    ).length,
+    0
+  );
+
   return (
     <View style={styles.Screen}>
       <ScrollView
@@ -84,9 +282,9 @@ export default function RequestsScreen({ navigation }: Props) {
 
         <Text style={styles.Title}>Requests</Text>
         <Text style={styles.Subtitle}>
-          {total === 0
+          {openRequestCount === 0
             ? "Members who ask to join a project will appear here for approval."
-            : `${total} ${total === 1 ? "member is" : "members are"} waiting to join a project.`}
+            : `${openRequestCount} ${openRequestCount === 1 ? "member is" : "members are"} waiting to join a project.`}
         </Text>
 
         {groups.length === 0 && (
@@ -98,54 +296,87 @@ export default function RequestsScreen({ navigation }: Props) {
           />
         )}
 
-        {groups.map(({ project, pending }) => (
-          <View key={project.id} style={styles.Group}>
-            <View style={styles.GroupHeader}>
-              <Text style={styles.GroupName}>{project.name}</Text>
-              <View style={styles.GroupCount}>
-                <Text style={styles.GroupCountText}>{pending.length}</Text>
-              </View>
-            </View>
+        {groups.map(({ project, pending }, groupIndex) => {
+          const startIndex = groups
+            .slice(0, groupIndex)
+            .reduce((sum, group) => sum + group.pending.length, 0);
 
-            {pending.map((entry) => (
-              <View key={entry.userId} style={styles.RequestRow}>
-                <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
-
-                <View style={styles.RowActions}>
-                  <SquishyPressable
-                    onPress={() => setProjectMembership(project.id, entry.userId, "approved")}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Approve ${memberName(entry.userId)} to join ${project.name}`}
-                    style={styles.ApproveButton}
-                    pressedScale={0.94}
-                  >
-                    <Text style={styles.ApproveText}>Approve</Text>
-                  </SquishyPressable>
-
-                  <SquishyPressable
-                    onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
-                    style={styles.DenyButton}
-                    pressedScale={0.94}
-                  >
-                    <Text style={styles.DenyText}>Deny</Text>
-                  </SquishyPressable>
+          return (
+            <View key={project.id} style={styles.Group}>
+              <View style={styles.GroupHeader}>
+                <Text style={styles.GroupName}>{project.name}</Text>
+                <View style={styles.GroupCount}>
+                  <PopOnChange value={pending.length}>
+                    <Text style={styles.GroupCountText}>{pending.length}</Text>
+                  </PopOnChange>
                 </View>
               </View>
-            ))}
 
-            <SquishyPressable
-              onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
-              accessibilityRole="button"
-              accessibilityLabel={`Open member management for ${project.name}`}
-              style={styles.ManageLink}
-              pressedScale={0.96}
-            >
-              <Text style={styles.ManageLinkText}>Manage {project.name} members ›</Text>
-            </SquishyPressable>
-          </View>
-        ))}
+              {pending.map((entry, rowIndex) => {
+                const key = ROW_KEY(project.id, entry.userId);
+                const isExiting = exiting[key] != null;
+                const isReturning = returning[key] === true;
+
+                return (
+                  <RequestRowMotion
+                    key={entry.userId}
+                    index={startIndex + rowIndex}
+                    returning={isReturning}
+                    exiting={isExiting}
+                    onExitComplete={() =>
+                      finishDecision(
+                        project.id,
+                        project.name,
+                        entry.userId,
+                        exiting[key] ?? "approved"
+                      )
+                    }
+                  >
+                    <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
+
+                    <View style={styles.RowActions}>
+                      <SquishyPressable
+                        disabled={isExiting}
+                        onPress={() =>
+                          decideRequest(project.id, project.name, entry.userId, "approved")
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Approve ${memberName(entry.userId)} to join ${project.name}`}
+                        style={styles.ApproveButton}
+                        pressedScale={0.94}
+                      >
+                        <Text style={styles.ApproveText}>Approve</Text>
+                      </SquishyPressable>
+
+                      <SquishyPressable
+                        disabled={isExiting}
+                        onPress={() =>
+                          decideRequest(project.id, project.name, entry.userId, "denied")
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
+                        style={styles.DenyButton}
+                        pressedScale={0.94}
+                      >
+                        <Text style={styles.DenyText}>Deny</Text>
+                      </SquishyPressable>
+                    </View>
+                  </RequestRowMotion>
+                );
+              })}
+
+              <SquishyPressable
+                onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
+                accessibilityRole="button"
+                accessibilityLabel={`Open member management for ${project.name}`}
+                style={styles.ManageLink}
+                pressedScale={0.96}
+              >
+                <Text style={styles.ManageLinkText}>Manage {project.name} members ›</Text>
+              </SquishyPressable>
+            </View>
+          );
+        })}
       </ScrollView>
     </View>
   );

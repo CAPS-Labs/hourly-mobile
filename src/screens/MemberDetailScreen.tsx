@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
+import ProgressBar from "../components/ProgressBar";
 import MorphButton from "../components/MorphButton";
 import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
@@ -157,7 +159,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         </Text>
 
         <View style={styles.HoursCard}>
-          <Text style={styles.HoursValue}>{totalHours}</Text>
+          <AnimatedNumber value={totalHours} style={styles.HoursValue} />
           <Text style={styles.HoursLabel}>Hours logged</Text>
         </View>
 
@@ -171,9 +173,19 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         ) : (
           <View style={styles.Card}>
             {byProject.map((row) => (
-              <View key={row.label} style={styles.CardRow}>
-                <Text style={styles.CardName}>{row.label}</Text>
-                <Text style={styles.CardHours}>{row.hours} hrs</Text>
+              <View key={row.label} style={styles.CardRowBlock}>
+                <View style={styles.CardRow}>
+                  <Text style={styles.CardName}>{row.label}</Text>
+                  <Text style={styles.CardHours}>
+                    <AnimatedNumber value={row.hours} /> hrs
+                  </Text>
+                </View>
+
+                <ProgressBar
+                  value={totalHours > 0 ? row.hours / totalHours : 0}
+                  style={styles.CardTrack}
+                  fillStyle={styles.CardFill}
+                />
               </View>
             ))}
           </View>
@@ -475,11 +487,25 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginBottom: 10,
   },
+  CardRowBlock: {
+    paddingVertical: 5,
+  },
   CardRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 5,
+  },
+  CardTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.surfaceTrack,
+    marginTop: 6,
+    overflow: "hidden",
+  },
+  CardFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
   },
   CardName: {
     color: Colors.text,
@@ -534,6 +560,7 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     paddingHorizontal: 14,
     flexShrink: 0,
+    alignSelf: "center",
   },
   ToggleText: {
     fontSize: 13,
