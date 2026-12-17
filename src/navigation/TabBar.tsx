@@ -8,6 +8,7 @@ import Reanimated, {
   useReducedMotion,
   useSharedValue,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import SquishyPressable from "../components/SquishyPressable";
@@ -17,8 +18,9 @@ import { Colors, FontSize } from "../constants/colors";
 const MARKER_WIDTH = 28;
 
 /**
- * One tab cell: the label gets a quick springy bounce when its tab becomes
- * active. The label text, layout and accessibility stay the same as before.
+ * One tab cell: a soft pill behind the label gets a quick springy bounce when
+ * its tab becomes active. The label text itself never scales, so the phone
+ * keeps it sharp instead of stretching a cached bitmap.
  */
 function TabItem({
   label,
@@ -32,36 +34,57 @@ function TabItem({
   onPress: () => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const scale = useSharedValue(1);
+  const pillScale = useSharedValue(1);
+  const pillOpacity = useSharedValue(focused ? 1 : 0);
   const wasFocused = useRef(focused);
 
   useEffect(() => {
     if (focused && !wasFocused.current) {
       if (reduceMotion) {
-        cancelAnimation(scale);
-        scale.value = 1;
+        cancelAnimation(pillScale);
+        cancelAnimation(pillOpacity);
+        pillScale.value = 1;
+        pillOpacity.value = 1;
       } else {
+        pillOpacity.value = withTiming(1, { duration: 140 });
         // Run the settle spring only after the rise finishes. Chaining them
         // with withSequence made the second spring start early on web.
-        scale.value = withSpring(
+        pillScale.value = withSpring(
           1.12,
           { damping: 32, stiffness: 900, mass: 0.45 },
           (finished) => {
             if (finished) {
-              scale.value = withSpring(1, { damping: 34, stiffness: 700, mass: 0.45 });
+              pillScale.value = withSpring(1, { damping: 34, stiffness: 700, mass: 0.45 });
             }
           }
         );
       }
+    } else if (!focused && wasFocused.current) {
+      if (reduceMotion) {
+        cancelAnimation(pillScale);
+        cancelAnimation(pillOpacity);
+        pillScale.value = 1;
+        pillOpacity.value = 0;
+      } else {
+        pillOpacity.value = withTiming(0, { duration: 140 });
+        pillScale.value = withSpring(1, { damping: 34, stiffness: 700, mass: 0.45 });
+      }
     }
 
     wasFocused.current = focused;
-  }, [focused, reduceMotion, scale]);
+  }, [focused, pillOpacity, pillScale, reduceMotion]);
 
-  useEffect(() => () => cancelAnimation(scale), [scale]);
+  useEffect(
+    () => () => {
+      cancelAnimation(pillScale);
+      cancelAnimation(pillOpacity);
+    },
+    [pillOpacity, pillScale]
+  );
 
-  const bounceStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: pillOpacity.value,
+    transform: [{ scale: pillScale.value }],
   }));
 
   return (
@@ -73,11 +96,12 @@ function TabItem({
       style={styles.Tab}
       pressedScale={0.94}
     >
-      <Reanimated.View style={[styles.TabContent, bounceStyle]}>
+      <View style={styles.TabContent}>
+        <Reanimated.View pointerEvents="none" style={[styles.Pill, pillStyle]} />
         <Text style={[styles.Label, focused ? styles.LabelActive : styles.LabelInactive]}>
           {label}
         </Text>
-      </Reanimated.View>
+      </View>
     </SquishyPressable>
   );
 }
@@ -92,7 +116,9 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
   const reduceMotion = useReducedMotion();
   const [barWidth, setBarWidth] = useState(0);
   const markerX = useRef(new Animated.Value(0)).current;
+  const markerScaleX = useRef(new Animated.Value(1)).current;
   const measured = useRef(false);
+  const lastIndex = useRef(state.index);
 
   const tabCount = state.routes.length;
   const cellWidth = tabCount > 0 ? barWidth / tabCount : 0;
@@ -106,29 +132,61 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
     }
 
     const target = state.index * cellWidth + (cellWidth - MARKER_WIDTH) / 2;
+    const indexChanged = lastIndex.current !== state.index;
+    lastIndex.current = state.index;
 
     if (!measured.current) {
       measured.current = true;
       markerX.setValue(target);
+      markerScaleX.setValue(1);
       return;
     }
 
     if (reduceMotion) {
       markerX.setValue(target);
+      markerScaleX.setValue(1);
       return;
     }
 
-    const animation = Animated.spring(markerX, {
-      toValue: target,
-      damping: 18,
-      stiffness: 190,
-      mass: 0.8,
-      useNativeDriver,
-    });
+    const animations: Animated.CompositeAnimation[] = [
+      Animated.spring(markerX, {
+        toValue: target,
+        damping: 18,
+        stiffness: 190,
+        mass: 0.8,
+        useNativeDriver,
+      }),
+    ];
+
+    if (indexChanged) {
+      markerScaleX.setValue(1);
+      animations.push(
+        Animated.sequence([
+          Animated.spring(markerScaleX, {
+            toValue: 1.18,
+            damping: 16,
+            stiffness: 260,
+            mass: 0.5,
+            useNativeDriver,
+          }),
+          Animated.spring(markerScaleX, {
+            toValue: 1,
+            damping: 14,
+            stiffness: 220,
+            mass: 0.6,
+            useNativeDriver,
+          }),
+        ])
+      );
+    } else {
+      markerScaleX.setValue(1);
+    }
+
+    const animation = Animated.parallel(animations);
     animation.start();
 
     return () => animation.stop();
-  }, [cellWidth, markerX, state.index, useNativeDriver, reduceMotion]);
+  }, [cellWidth, markerScaleX, markerX, state.index, useNativeDriver, reduceMotion]);
 
   return (
     <View
@@ -184,7 +242,7 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
             {
               bottom: insets.bottom + 8,
               width: MARKER_WIDTH,
-              transform: [{ translateX: markerX }],
+              transform: [{ translateX: markerX }, { scaleX: markerScaleX }],
             },
           ]}
         />
@@ -211,6 +269,17 @@ const styles = StyleSheet.create({
   TabContent: {
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  Pill: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    borderRadius: 999,
+    backgroundColor: Colors.surfaceSoft,
   },
   Label: {
     fontSize: FontSize.label,
