@@ -501,6 +501,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
   );
 
   const visible = stage !== "closed";
+  const avatarHidden = stage === "open" || stage === "closing";
 
   return (
     <>
@@ -509,10 +510,15 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
       <View
         ref={iconRef}
         collapsable={false}
+        pointerEvents={avatarHidden ? "none" : "auto"}
+        accessibilityElementsHidden={avatarHidden}
+        importantForAccessibility={avatarHidden ? "no-hide-descendants" : "auto"}
+        aria-hidden={avatarHidden}
         style={[
           styles.AvatarAnchor,
           { top: anchorTop },
           inline && styles.AvatarAnchorInline,
+          avatarHidden && styles.AvatarHidden,
         ]}
       >
         <SquishyPressable
@@ -628,6 +634,10 @@ const styles = StyleSheet.create({
     position: "relative",
     top: 0,
     right: 0,
+  },
+  /** The morph card is the avatar while it is open or shrinking back. */
+  AvatarHidden: {
+    opacity: 0,
   },
   Avatar: {
     width: AVATAR_SIZE,
