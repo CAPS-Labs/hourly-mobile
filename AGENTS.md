@@ -21,6 +21,7 @@
   - Branch names: `scope/description`
   - Pull request titles: `type(scope): description`
 - Keep changes small and logically grouped. The commit guide asks for present-tense imperative commit messages that describe the files/components changed and what changed.
+- All commit messages drafted by an AI agent should end with a message indicating that the commit was co-authored by an AI agent. For example: `Co-authored by Buffy, the CodeBuff AI coding agent`.
 - Submit code changes through a PR. PRs must be reviewed and approved before merging.
 - Do not alter unrelated code or formatting. Preserve existing behavior unless the task explicitly requires a behavior change.
 - Read `CONTRIBUTING.md` before making process or GitHub contribution decisions.
