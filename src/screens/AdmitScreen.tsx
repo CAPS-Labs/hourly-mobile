@@ -73,6 +73,7 @@ export default function AdmitScreen({ navigation }: Props) {
   const [roomError, setRoomError] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [memberQuery, setMemberQuery] = useState("");
   const [grant, setGrant] = useState<EnrollmentGrant | null>(null);
   const [grantName, setGrantName] = useState("");
   const [grantError, setGrantError] = useState<string | null>(null);
@@ -218,6 +219,10 @@ export default function AdmitScreen({ navigation }: Props) {
   const siteHost = session?.host ?? host ?? "";
   const organizationName = session?.organization.name ?? "this organization";
   const minutesLeft = roomCode ? Math.max(0, Math.ceil((roomCode.expiresAt - now) / 60_000)) : 0;
+  const trimmedQuery = memberQuery.trim().toLowerCase();
+  const filteredMembers = trimmedQuery
+    ? members.filter((member) => member.name.trim().toLowerCase().includes(trimmedQuery))
+    : members;
 
   const makeRoom = async () => {
     if (!placesValid || makingRoom) {
@@ -541,7 +546,10 @@ export default function AdmitScreen({ navigation }: Props) {
 
         <MorphButton
           disabled={makingGrant}
-          onPress={() => setPickerOpen(true)}
+          onPress={() => {
+            setMemberQuery("");
+            setPickerOpen(true);
+          }}
           label={
             makingGrant
               ? "Making a code…"
@@ -566,7 +574,37 @@ export default function AdmitScreen({ navigation }: Props) {
       >
             <Text style={styles.SheetTitle}>Sign in which person?</Text>
 
-            <ScrollView style={styles.SheetList} showsVerticalScrollIndicator={false}>
+            <View style={styles.SearchWrap}>
+              <GlowInput
+                value={memberQuery}
+                onChangeText={setMemberQuery}
+                placeholder="Search people by name"
+                placeholderTextColor={Colors.textMuted}
+                accessibilityLabel="Search people by name"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                style={styles.SearchInput}
+              />
+
+              {memberQuery.length > 0 && (
+                <Pressable
+                  onPress={() => setMemberQuery("")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear person search"
+                  hitSlop={8}
+                  style={styles.SearchClear}
+                >
+                  <Text style={styles.SearchClearText}>Clear</Text>
+                </Pressable>
+              )}
+            </View>
+
+            <ScrollView
+              style={styles.SheetList}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
               {members.length === 0 && (
                 <EmptyState
                   title="No one on the roster yet"
@@ -574,7 +612,16 @@ export default function AdmitScreen({ navigation }: Props) {
                 />
               )}
 
-              {members.map((member) => (
+              {members.length > 0 && filteredMembers.length === 0 && (
+                <EmptyState
+                  title="No one matches"
+                  message="Try another name, or clear the search to see everyone on the roster."
+                  actionLabel="Clear search"
+                  onAction={() => setMemberQuery("")}
+                />
+              )}
+
+              {filteredMembers.map((member) => (
                 <Pressable
                   key={member.id}
                   onPress={() => createGrant(member)}
@@ -844,6 +891,35 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 18,
     fontWeight: "700",
+  },
+  SearchWrap: {
+    marginTop: 12,
+    position: "relative",
+    justifyContent: "center",
+  },
+  SearchInput: {
+    backgroundColor: Colors.surfaceField,
+    borderWidth: 1,
+    borderColor: Colors.fieldBorder,
+    borderRadius: 12,
+    color: Colors.text,
+    fontSize: 15,
+    paddingLeft: 14,
+    paddingRight: 64,
+    paddingVertical: 11,
+  },
+  SearchClear: {
+    position: "absolute",
+    right: 4,
+    top: 0,
+    bottom: 0,
+    justifyContent: "center",
+    paddingHorizontal: 10,
+  },
+  SearchClearText: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    fontWeight: "600",
   },
   EmptyWrap: {
     marginTop: 10,
