@@ -1,8 +1,10 @@
-import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import ListFilters from "../components/ListFilters";
+import type { FilterOption } from "../components/ListFilters";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +13,14 @@ import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "RosterHome">;
+
+const ROSTER_FILTERS: FilterOption[] = [
+  { value: "all", label: "All" },
+  { value: "admins", label: "Admins" },
+  { value: "coordinators", label: "Coordinators" },
+  { value: "withHours", label: "Has hours" },
+  { value: "noHours", label: "No hours" },
+];
 
 /**
  * The admin's roster: every volunteer with their hours, alphabetical by last
@@ -26,6 +36,8 @@ export default function RosterScreen({ navigation }: Props) {
     membershipsOf,
   } = useAppState();
   const { waiting } = useAuth();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
 
   if (!isAdmin(viewerRole)) {
     return (
@@ -39,50 +51,119 @@ export default function RosterScreen({ navigation }: Props) {
   const coordinatesSomething = (userId: string) =>
     membershipsOf(userId).some((entry) => entry.coordinator && entry.status === "approved");
 
-  return (
-    <View style={styles.Screen}>
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
-        showsVerticalScrollIndicator={false}
+  const search = query.trim().toLowerCase();
+  const filteredRoster = roster.filter((member) => {
+    if (search && !member.name.toLowerCase().includes(search)) {
+      return false;
+    }
+
+    if (filter === "admins") {
+      return member.role === "admin";
+    }
+
+    if (filter === "coordinators") {
+      return coordinatesSomething(member.id);
+    }
+
+    if (filter === "withHours") {
+      return member.hours > 0;
+    }
+
+    if (filter === "noHours") {
+      return member.hours === 0;
+    }
+
+    return true;
+  });
+
+  const hasFilters = search.length > 0 || filter !== "all";
+
+  const clearFilters = () => {
+    setQuery("");
+    setFilter("all");
+  };
+
+  const header = (
+    <>
+      <Text style={styles.Title}>Roster</Text>
+      <Text style={styles.Subtitle}>
+        Everyone serving with {organization.name}, by last name.
+      </Text>
+
+      <Pressable
+        onPress={() => navigation.navigate("Admit")}
+        accessibilityRole="button"
+        accessibilityLabel="Open admission and room code tools"
+        style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
       >
-        <Text style={styles.Title}>Roster</Text>
-        <Text style={styles.Subtitle}>
-          Everyone serving with {organization.name}, by last name.
-        </Text>
+        <View>
+          <Text style={styles.AdmitTitle}>Admission</Text>
+          <Text style={styles.AdmitMeta}>
+            {waiting.length > 0
+              ? `${waiting.length} ${waiting.length === 1 ? "account is" : "accounts are"} waiting`
+              : "Room codes and sign-in codes"}
+          </Text>
+        </View>
+        <Text style={styles.AdmitAction}>Open</Text>
+      </Pressable>
 
-        <Pressable
-          onPress={() => navigation.navigate("Admit")}
-          accessibilityRole="button"
-          accessibilityLabel="Open admission and room code tools"
-          style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
-        >
-          <View>
-            <Text style={styles.AdmitTitle}>Admission</Text>
-            <Text style={styles.AdmitMeta}>
-              {waiting.length > 0
-                ? `${waiting.length} ${waiting.length === 1 ? "account is" : "accounts are"} waiting`
-                : "Room codes and sign-in codes"}
-            </Text>
-          </View>
-          <Text style={styles.AdmitAction}>Open</Text>
-        </Pressable>
-
-        <View style={styles.SummaryRow}>
-          <View style={styles.SummaryTile}>
-            <Text style={styles.SummaryValue}>{volunteerCount}</Text>
-            <Text style={styles.SummaryLabel}>Volunteers</Text>
-          </View>
-
-          <View style={styles.SummaryTile}>
-            <Text style={styles.SummaryValue}>{organizationTotalHours}</Text>
-            <Text style={styles.SummaryLabel}>Hours logged</Text>
-          </View>
+      <View style={styles.SummaryRow}>
+        <View style={styles.SummaryTile}>
+          <Text style={styles.SummaryValue}>{volunteerCount}</Text>
+          <Text style={styles.SummaryLabel}>Volunteers</Text>
         </View>
 
-        {roster.map((member) => (
+        <View style={styles.SummaryTile}>
+          <Text style={styles.SummaryValue}>{organizationTotalHours}</Text>
+          <Text style={styles.SummaryLabel}>Hours logged</Text>
+        </View>
+      </View>
+
+      <ListFilters
+        query={query}
+        onChangeQuery={setQuery}
+        placeholder="Search by name"
+        accessibilityLabel="Search volunteers by name"
+        options={ROSTER_FILTERS}
+        selected={filter}
+        onSelect={setFilter}
+        style={styles.Filters}
+      />
+    </>
+  );
+
+  return (
+    <View style={styles.Screen}>
+      <FlatList
+        style={styles.List}
+        contentContainerStyle={styles.Content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        data={filteredRoster}
+        keyExtractor={(member) => member.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <View>
+            <Text style={styles.Empty}>
+              {hasFilters
+                ? "No volunteers match your search and filters."
+                : "No volunteers on the roster yet."}
+            </Text>
+
+            {hasFilters && (
+              <Pressable
+                onPress={clearFilters}
+                accessibilityRole="button"
+                accessibilityLabel="Clear roster search and filters"
+                style={({ pressed }) => [styles.ClearButton, pressed && { opacity: 0.75 }]}
+              >
+                <Text style={styles.ClearButtonText}>Clear filters</Text>
+              </Pressable>
+            )}
+          </View>
+        }
+        renderItem={({ item: member }) => (
           <Pressable
-            key={member.id}
             onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
             accessibilityRole="button"
             accessibilityLabel={`Open details and actions for ${member.name}`}
@@ -109,8 +190,8 @@ export default function RosterScreen({ navigation }: Props) {
 
             <Text style={styles.MemberHours}>{member.hours} hrs</Text>
           </Pressable>
-        ))}
-      </ScrollView>
+        )}
+      />
     </View>
   );
 }
@@ -119,6 +200,9 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  List: {
+    flex: 1,
   },
   Content: {
     paddingHorizontal: 20,
@@ -166,7 +250,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 12,
     marginTop: 22,
-    marginBottom: 26,
+    marginBottom: 18,
   },
   SummaryTile: {
     flex: 1,
@@ -184,6 +268,28 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 12,
     marginTop: 6,
+  },
+  Filters: {
+    marginBottom: 14,
+  },
+  Empty: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  ClearButton: {
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    marginTop: 12,
+  },
+  ClearButtonText: {
+    color: Colors.text,
+    fontSize: 12,
+    fontWeight: "600",
   },
   Row: {
     flexDirection: "row",

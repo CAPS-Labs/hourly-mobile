@@ -1,20 +1,27 @@
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import type { RouteProp } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 
-type Props = NativeStackScreenProps<ProjectsStackParamList, "Requests">;
+type Navigation = NativeStackNavigationProp<ProjectsStackParamList>;
+type Route = RouteProp<ProjectsStackParamList, "Requests">;
 
 /**
  * Every pending project request in one place. Approving is a queue job that
  * spans projects, so it does not belong inside a single project's form.
  */
-export default function RequestsScreen({ navigation }: Props) {
+export default function RequestsScreen() {
+  const navigation = useNavigation<Navigation>();
+  const route = useRoute<Route>();
+  const fromHome = route.params?.fromHome === true;
   const {
     projects,
     viewerRole,
@@ -23,19 +30,19 @@ export default function RequestsScreen({ navigation }: Props) {
     setProjectMembership,
     projectMemberships,
   } = useAppState();
+  const { showToast } = useToast();
 
-  // The back link always goes to the Projects list. Opened from Home, the
-  // Projects stack may hold no screen or a project behind Requests, so going
-  // back would leave the tab or land on that project instead of the list.
+  // The screen is mounted in both stacks. Going back returns to the screen that
+  // opened it, so Home stays selected when Requests was opened from Home.
   const back = (
     <Pressable
-      onPress={() => navigation.navigate("ProjectsHome")}
+      onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Return to projects"
+      accessibilityLabel={fromHome ? "Return to home" : "Return to projects"}
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
-      <Text style={styles.BackText}>‹ Projects</Text>
+      <Text style={styles.BackText}>{fromHome ? "‹ Home" : "‹ Projects"}</Text>
     </Pressable>
   );
 
@@ -70,6 +77,21 @@ export default function RequestsScreen({ navigation }: Props) {
     .filter((group) => group.pending.length > 0);
 
   const total = groups.reduce((sum, group) => sum + group.pending.length, 0);
+
+  const decideRequest = (
+    projectId: number,
+    projectName: string,
+    userId: string,
+    status: "approved" | "denied"
+  ) => {
+    const name = memberName(userId);
+
+    setProjectMembership(projectId, userId, status);
+    showToast(`${name} ${status === "approved" ? "approved for" : "denied for"} ${projectName}`, "success", {
+      label: "Undo",
+      onPress: () => setProjectMembership(projectId, userId, "pending"),
+    });
+  };
 
   return (
     <View style={styles.Screen}>
@@ -108,7 +130,7 @@ export default function RequestsScreen({ navigation }: Props) {
 
                 <View style={styles.RowActions}>
                   <Pressable
-                    onPress={() => setProjectMembership(project.id, entry.userId, "approved")}
+                    onPress={() => decideRequest(project.id, project.name, entry.userId, "approved")}
                     accessibilityRole="button"
                     accessibilityLabel={`Approve ${memberName(entry.userId)} to join ${project.name}`}
                     style={({ pressed }) => [styles.ApproveButton, pressed && { opacity: 0.75 }]}
@@ -117,7 +139,7 @@ export default function RequestsScreen({ navigation }: Props) {
                   </Pressable>
 
                   <Pressable
-                    onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
+                    onPress={() => decideRequest(project.id, project.name, entry.userId, "denied")}
                     accessibilityRole="button"
                     accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
                     style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
@@ -129,7 +151,9 @@ export default function RequestsScreen({ navigation }: Props) {
             ))}
 
             <Pressable
-              onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
+              onPress={() =>
+                navigation.navigate("ProjectMembers", { projectId: project.id, fromHome })
+              }
               accessibilityRole="button"
               accessibilityLabel={`Open member management for ${project.name}`}
               style={({ pressed }) => [styles.ManageLink, pressed && { opacity: 0.7 }]}

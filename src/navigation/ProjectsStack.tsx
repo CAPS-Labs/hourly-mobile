@@ -17,9 +17,9 @@ export type ProjectsStackParamList = {
   /** Omit `projectId` to create a new project. */
   ProjectEditor: { projectId?: number };
   /** Who is waiting on, and already in, one project. */
-  ProjectMembers: { projectId: number };
+  ProjectMembers: { projectId: number; fromHome?: boolean };
   /** Every pending request across all projects. */
-  Requests: undefined;
+  Requests: { fromHome?: boolean } | undefined;
   /**
    * Add a shift to a project (or an event for everyone when `projectId` is
    * omitted), or open an existing event with `eventId`.
