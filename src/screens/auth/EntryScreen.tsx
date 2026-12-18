@@ -123,7 +123,7 @@ export default function EntryScreen({ navigation }: Props) {
   return (
     <KeyboardAvoidingView
       style={styles.Screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView

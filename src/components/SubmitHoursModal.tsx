@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -146,7 +145,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
     >
       <KeyboardAvoidingView
         style={styles.Screen}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
       >
         <ScrollView

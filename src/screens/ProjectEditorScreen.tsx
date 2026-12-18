@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -135,7 +134,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
   return (
     <KeyboardAvoidingView
       style={styles.Screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior="padding"
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
       <ScrollView

@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -338,7 +337,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
       >
         <KeyboardAvoidingView
           style={styles.ModalRoot}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
           keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
         >
           <View style={styles.ModalBackdrop}>

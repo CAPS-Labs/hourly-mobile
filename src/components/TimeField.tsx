@@ -2,7 +2,6 @@ import React, { useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -152,12 +151,13 @@ function scrollToEntry(handle: ScrollHandle, offsets: OffsetMap, entry: number) 
  * and both write the same selected time.
  */
 export default function TimeField({ value, onChange, label }: Props) {
-  const { handleInputFocus } = useScrollToFocusedInput();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
   const [open, setOpen] = useState(false);
   const [hour, setHour] = useState(value.hour);
   const [minute, setMinute] = useState(value.minute);
   const [typed, setTyped] = useState("");
   const [typedError, setTypedError] = useState<string | null>(null);
+  const typedFromWheel = useRef(false);
 
   const hourScroll = useRef<Scrollable | null>(null);
   const minuteScroll = useRef<Scrollable | null>(null);
@@ -169,6 +169,7 @@ export default function TimeField({ value, onChange, label }: Props) {
     setMinute(value.minute);
     setTyped("");
     setTypedError(null);
+    typedFromWheel.current = false;
     setOpen(true);
   };
 
@@ -188,6 +189,7 @@ export default function TimeField({ value, onChange, label }: Props) {
   /** The typed text rewrites the wheel value once it reads as a time. */
   const changeTyped = (text: string, showError: boolean) => {
     setTyped(text);
+    typedFromWheel.current = false;
     const trimmed = text.trim();
 
     if (trimmed === "") {
@@ -211,12 +213,14 @@ export default function TimeField({ value, onChange, label }: Props) {
   const pickHour = (entry: number) => {
     const next = toHour24(entry, meridiem);
     setHour(next);
+    typedFromWheel.current = true;
     setTyped(formatTime({ hour: next, minute }));
     setTypedError(null);
   };
 
   const pickMinute = (entry: number) => {
     setMinute(entry);
+    typedFromWheel.current = true;
     setTyped(formatTime({ hour, minute: entry }));
     setTypedError(null);
   };
@@ -224,8 +228,21 @@ export default function TimeField({ value, onChange, label }: Props) {
   const pickMeridiem = (entry: Meridiem) => {
     const next = toHour24(hour12, entry);
     setHour(next);
+    typedFromWheel.current = true;
     setTyped(formatTime({ hour: next, minute }));
     setTypedError(null);
+  };
+
+  /** Check the typed text when the field loses focus or the keyboard closes. */
+  const confirmTyped = () => {
+    if (typedFromWheel.current) {
+      // The wheel wrote this text, so keep its exact minute.
+      typedFromWheel.current = false;
+      setTypedError(null);
+      return;
+    }
+
+    changeTyped(typed, true);
   };
 
   const sheetTime = formatTime({ hour, minute });
@@ -245,11 +262,19 @@ export default function TimeField({ value, onChange, label }: Props) {
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <KeyboardAvoidingView
           style={styles.ModalRoot}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior="padding"
           keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
         >
           <Pressable style={styles.Backdrop} onPress={() => setOpen(false)}>
             <Pressable style={styles.Sheet} onPress={() => undefined}>
+            <ScrollView
+              ref={scrollRef}
+              style={styles.SheetScroll}
+              contentContainerStyle={styles.SheetContent}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              showsVerticalScrollIndicator={false}
+            >
             <Text style={styles.SheetTitle}>{label}</Text>
             <Text style={styles.SheetValue}>{sheetTime}</Text>
 
@@ -370,8 +395,8 @@ export default function TimeField({ value, onChange, label }: Props) {
               value={typed}
               onChangeText={(text) => changeTyped(text, false)}
               onFocus={handleInputFocus}
-              onBlur={() => changeTyped(typed, true)}
-              onSubmitEditing={() => changeTyped(typed, true)}
+              onBlur={confirmTyped}
+              onSubmitEditing={confirmTyped}
               placeholder={sheetTime}
               placeholderTextColor="#777"
               keyboardAppearance="dark"
@@ -404,6 +429,7 @@ export default function TimeField({ value, onChange, label }: Props) {
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
             </Pressable>
+            </ScrollView>
             </Pressable>
           </Pressable>
           <KeyboardDismissBar />
@@ -442,9 +468,16 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0, 0, 0, 0.6)",
   },
   Sheet: {
+    maxHeight: "100%",
     backgroundColor: "#1b1b1b",
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
+    overflow: "hidden",
+  },
+  SheetScroll: {
+    flexShrink: 1,
+  },
+  SheetContent: {
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 32,
