@@ -1,8 +1,13 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
+import GlowInput from "../../components/GlowInput";
+import MorphButton from "../../components/MorphButton";
+import SquishyPressable from "../../components/SquishyPressable";
+import { Colors } from "../../constants/colors";
 import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
@@ -110,7 +115,7 @@ export default function EntryScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -156,54 +161,44 @@ export default function EntryScreen({ navigation }: Props) {
                 : "Only continue if your organization gave you this ticket."}
             </Text>
 
-            <Pressable
+            <MorphButton
               disabled={busy}
               onPress={confirmConnect}
+              label={
+                busy
+                  ? "Signing in…"
+                  : confirm.kind === "enroll"
+                  ? "Connect and sign in"
+                  : "Connect and join"
+              }
               accessibilityRole="button"
               accessibilityLabel={
                 confirm.host ? `Connect to ${confirm.host} and continue` : "Continue to sign in"
               }
-              style={({ pressed }) => [
-                styles.Button,
-                styles.ButtonPrimary,
-                styles.NoticeButton,
-                busy && styles.ButtonDisabled,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={styles.ButtonText}>
-                {busy
-                  ? "Signing in…"
-                  : confirm.kind === "enroll"
-                    ? "Connect and sign in"
-                    : "Connect and join"}
-              </Text>
-            </Pressable>
+              style={[styles.Button, styles.ButtonPrimary, styles.NoticeButton, busy && styles.ButtonDisabled]}
+              textStyle={styles.ButtonText}
+              morphWidth={false}
+            />
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setConfirm(null)}
               accessibilityRole="button"
               accessibilityLabel="Cancel server connection"
-              style={({ pressed }) => [
-                styles.Button,
-                styles.GhostButton,
-                styles.NoticeButton,
-                pressed && { opacity: 0.8 },
-              ]}
+              style={[styles.Button, styles.GhostButton, styles.NoticeButton]}
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         ) : (
           <>
-            <Pressable
+            <SquishyPressable
               onPress={() => setScanVisible(true)}
               accessibilityRole="button"
               accessibilityLabel="Open QR code scanner"
-              style={({ pressed }) => [styles.ScanButton, pressed && { opacity: 0.85 }]}
+              style={styles.ScanButton}
             >
               <Text style={styles.ScanButtonText}>Scan a code</Text>
-            </Pressable>
+            </SquishyPressable>
 
             <View style={styles.DividerRow}>
               <View style={styles.DividerLine} />
@@ -212,11 +207,11 @@ export default function EntryScreen({ navigation }: Props) {
             </View>
 
             <Text style={styles.FieldLabel}>Code</Text>
-            <TextInput
+            <GlowInput
               value={codeInput}
               onChangeText={setCodeInput}
               placeholder="ABCD-EFGH-IJKL"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="go"
@@ -225,20 +220,19 @@ export default function EntryScreen({ navigation }: Props) {
               style={styles.FieldInput}
             />
 
-            <Pressable
+            <SquishyPressable
               disabled={!codeInput.trim()}
               onPress={() => void route(codeInput, false)}
               accessibilityRole="button"
               accessibilityLabel="Continue with the code you entered"
-              style={({ pressed }) => [
+              style={[
                 styles.Button,
                 styles.ButtonPrimary,
                 !codeInput.trim() && styles.ButtonDisabled,
-                pressed && { opacity: 0.85 },
               ]}
             >
               <Text style={styles.ButtonText}>Continue</Text>
-            </Pressable>
+            </SquishyPressable>
 
             <Text style={styles.HintText}>
               Type the code provided to you by your administrator to register. If you need to sign
@@ -246,7 +240,7 @@ export default function EntryScreen({ navigation }: Props) {
             </Text>
           </>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
       <CodeScanner
         visible={scanVisible}

@@ -1,7 +1,11 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import GlowInput from "../../components/GlowInput";
+import SquishyPressable from "../../components/SquishyPressable";
+import { Colors } from "../../constants/colors";
 import { normalizeHostInput } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
@@ -56,7 +60,7 @@ export default function ConnectScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -88,34 +92,26 @@ export default function ConnectScreen({ navigation }: Props) {
               </View>
             )}
 
-            <Pressable
+            <SquishyPressable
               onPress={confirm}
               accessibilityRole="button"
               accessibilityLabel={`Confirm and connect to ${confirming}`}
-              style={({ pressed }) => [
-                styles.Button,
-                styles.ButtonPrimary,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.Button, styles.ButtonPrimary]}
             >
               <Text style={styles.ButtonText}>Connect</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => {
                 setConfirming(null);
                 setError(null);
               }}
               accessibilityRole="button"
               accessibilityLabel="Return to the address field to edit it"
-              style={({ pressed }) => [
-                styles.Button,
-                styles.GhostButton,
-                pressed && { opacity: 0.8 },
-              ]}
+              style={[styles.Button, styles.GhostButton]}
             >
               <Text style={styles.GhostButtonText}>Go back</Text>
-            </Pressable>
+            </SquishyPressable>
           </>
         ) : (
           <>
@@ -131,11 +127,11 @@ export default function ConnectScreen({ navigation }: Props) {
             )}
 
             <Text style={styles.FieldLabel}>Server address</Text>
-            <TextInput
+            <GlowInput
               value={address}
               onChangeText={setAddress}
               placeholder="pantry.example"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
@@ -145,25 +141,20 @@ export default function ConnectScreen({ navigation }: Props) {
               style={styles.FieldInput}
             />
 
-            <Pressable
+            <SquishyPressable
               disabled={!address.trim()}
               onPress={checkAddress}
               accessibilityRole="button"
               accessibilityLabel="Continue to server confirmation"
-              style={({ pressed }) => [
-                styles.Button,
-                styles.ButtonPrimary,
-                !address.trim() && styles.ButtonDisabled,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.Button, styles.ButtonPrimary, !address.trim() && styles.ButtonDisabled]}
             >
               <Text style={styles.ButtonText}>Continue</Text>
-            </Pressable>
+            </SquishyPressable>
 
             <Text style={styles.HintText}>Hourly only connects over HTTPS.</Text>
           </>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

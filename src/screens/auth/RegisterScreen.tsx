@@ -1,7 +1,11 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import GlowInput from "../../components/GlowInput";
+import MorphButton from "../../components/MorphButton";
+import { Colors } from "../../constants/colors";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import { authStyles as styles } from "./authStyles";
@@ -59,7 +63,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         keyboardShouldPersistTaps="handled"
@@ -87,11 +91,11 @@ export default function RegisterScreen({ navigation, route }: Props) {
         )}
 
         <Text style={styles.FieldLabel}>First name</Text>
-        <TextInput
+        <GlowInput
           value={firstName}
           onChangeText={setFirstName}
           placeholder="Dee"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -100,11 +104,11 @@ export default function RegisterScreen({ navigation, route }: Props) {
         />
 
         <Text style={styles.FieldLabel}>Last name</Text>
-        <TextInput
+        <GlowInput
           value={lastName}
           onChangeText={setLastName}
           placeholder="Okafor"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -114,37 +118,37 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <Text style={styles.FieldHint}>This name appears on the roster and on your hours.</Text>
 
         <Text style={styles.FieldLabel}>Device name</Text>
-        <TextInput
+        <GlowInput
           value={deviceLabel}
           onChangeText={setDeviceLabel}
           placeholder="Dee's phone"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           autoCorrect={false}
           accessibilityLabel="Enter device name"
           style={styles.FieldInput}
         />
 
-        <Pressable
+        <MorphButton
           disabled={!canSubmit || busy}
           onPress={submit}
+          label={busy ? "Creating account…" : "Create account"}
           accessibilityRole="button"
           accessibilityLabel="Create this account"
-          style={({ pressed }) => [
+          style={[
             styles.Button,
             styles.ButtonPrimary,
             (!canSubmit || busy) && styles.ButtonDisabled,
-            pressed && { opacity: 0.85 },
           ]}
-        >
-          <Text style={styles.ButtonText}>{busy ? "Creating account…" : "Create account"}</Text>
-        </Pressable>
+          textStyle={styles.ButtonText}
+          morphWidth={false}
+        />
 
         {!canSubmit && (
           <Text style={styles.HintText}>Enter a first and last name.</Text>
         )}
 
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }

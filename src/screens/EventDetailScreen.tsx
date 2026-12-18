@@ -1,14 +1,20 @@
-import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
+import { useReducedMotion } from "react-native-reanimated";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import MorphButton from "../components/MorphButton";
+import SheetModal from "../components/SheetModal";
 import SignUpConflictModal from "../components/SignUpConflictModal";
+import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, canSignUpInProject, isAdmin, memberProjects } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
+import { hapticSuccess } from "../utils/haptics";
 import {
   attendeeNames,
   eventHours,
@@ -78,9 +84,57 @@ function EventDetailBody({
     members,
     opportunities,
   } = useAppState();
+  const reduceMotion = useReducedMotion();
   const [submitVisible, setSubmitVisible] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
+  const [cancelConfirmed, setCancelConfirmed] = useState(false);
+  const [cancelPopKey, setCancelPopKey] = useState(0);
+  const cancelTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [conflicts, setConflicts] = useState<Opportunity[] | null>(null);
+
+  useEffect(
+    () => () => {
+      if (cancelTimer.current) {
+        clearTimeout(cancelTimer.current);
+        cancelTimer.current = null;
+      }
+    },
+    []
+  );
+
+  const closeCancel = () => {
+    if (cancelTimer.current) {
+      clearTimeout(cancelTimer.current);
+      cancelTimer.current = null;
+    }
+
+    setCancelVisible(false);
+    setCancelConfirmed(false);
+  };
+
+  const confirmCancel = () => {
+    if (cancelConfirmed) {
+      return;
+    }
+
+    void hapticSuccess();
+
+    if (reduceMotion) {
+      cancelOpportunity(event.id);
+      setCancelVisible(false);
+      onBack();
+      return;
+    }
+
+    setCancelConfirmed(true);
+    setCancelPopKey((key) => key + 1);
+    cancelTimer.current = setTimeout(() => {
+      cancelTimer.current = null;
+      cancelOpportunity(event.id);
+      setCancelVisible(false);
+      onBack();
+    }, 165);
+  };
 
   const project =
     event.projectId === null
@@ -130,7 +184,7 @@ function EventDetailBody({
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -187,103 +241,97 @@ function EventDetailBody({
               <Text style={styles.FullButtonText}>Full · 0 spots left</Text>
             </View>
           ) : (
-            <Pressable
+            <MorphButton
               onPress={() => (signedUp ? toggleOpportunitySignUp(event.id) : startSignUp())}
+              label={signedUp ? "Signed Up ✓" : "Sign Up"}
+              active={signedUp}
               accessibilityRole="button"
               accessibilityLabel={signedUp ? `Withdraw from ${event.title}` : `Sign up for ${event.title}`}
-              style={({ pressed }) => [
-                styles.PrimaryButton,
-                signedUp && styles.PrimaryButtonActive,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={[styles.PrimaryText, signedUp && styles.PrimaryTextActive]}>
-                {signedUp ? "Signed Up ✓" : "Sign Up"}
-              </Text>
-            </Pressable>
+              style={styles.PrimaryButton}
+              textStyle={styles.PrimaryText}
+              morphWidth={false}
+            />
           )
         )}
 
         {ended && canLogHours && (
-          <Pressable
+          <SquishyPressable
             onPress={() => setSubmitVisible(true)}
             accessibilityRole="button"
             accessibilityLabel={`Open the hours form for ${event.title}`}
-            style={({ pressed }) => [styles.PrimaryButton, pressed && { opacity: 0.85 }]}
+            style={styles.PrimaryButton}
           >
             <Text style={styles.PrimaryText}>Log hours for this</Text>
-          </Pressable>
+          </SquishyPressable>
         )}
 
         {canManage && (
           <View style={styles.ManageRow}>
-            <Pressable
+            <SquishyPressable
               onPress={onEdit}
               accessibilityRole="button"
               accessibilityLabel={`Edit the ${event.title} event`}
-              style={({ pressed }) => [styles.ManageButton, pressed && { opacity: 0.75 }]}
+              style={styles.ManageButton}
             >
               <Text style={styles.ManageButtonText}>Edit event</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setCancelVisible(true)}
               accessibilityRole="button"
               accessibilityLabel={`Open cancellation confirmation for ${event.title}`}
-              style={({ pressed }) => [styles.CancelButton, pressed && { opacity: 0.75 }]}
+              style={styles.CancelButton}
             >
               <Text style={styles.CancelButtonText}>Cancel event</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
-      <Modal
+      <SheetModal
         visible={cancelVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setCancelVisible(false)}
+        onRequestClose={closeCancel}
+        containerStyle={styles.ModalBackdrop}
+        sheetStyle={styles.ModalCard}
       >
-        <View style={styles.ModalBackdrop}>
-          <View style={styles.ModalCard}>
             <Text style={styles.ModalTitle}>Cancel this event?</Text>
             <Text style={styles.ModalBody}>
               “{event.title}” comes off every member's calendar, along with any sign-ups for
               it. This cannot be undone.
             </Text>
 
-            <Pressable
-              onPress={() => {
-                cancelOpportunity(event.id);
-                setCancelVisible(false);
-                onBack();
-              }}
+            <SquishyPressable
+              disabled={cancelConfirmed}
+              onPress={confirmCancel}
               accessibilityRole="button"
               accessibilityLabel="Confirm cancellation of this event"
-              style={({ pressed }) => [
+              style={[
                 styles.ModalButton,
                 styles.ModalDanger,
-                pressed && { opacity: 0.85 },
+                cancelConfirmed && styles.ModalSuccess,
               ]}
+              popKey={cancelPopKey}
             >
-              <Text style={styles.ModalButtonText}>Cancel event</Text>
-            </Pressable>
+              <Text
+                style={[
+                  styles.ModalButtonText,
+                  cancelConfirmed && styles.ModalSuccessText,
+                ]}
+              >
+                Cancel event
+              </Text>
+            </SquishyPressable>
 
-            <Pressable
-              onPress={() => setCancelVisible(false)}
+            <SquishyPressable
+              disabled={cancelConfirmed}
+              onPress={closeCancel}
               accessibilityRole="button"
               accessibilityLabel="Keep this event and close cancellation confirmation"
-              style={({ pressed }) => [
-                styles.ModalButton,
-                styles.ModalKeep,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.ModalButton, styles.ModalKeep]}
             >
               <Text style={styles.ModalKeepText}>Keep event</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+            </SquishyPressable>
+      </SheetModal>
 
       <SignUpConflictModal
         conflicts={conflicts}
@@ -324,7 +372,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   Kind: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontSize: 12,
     fontWeight: "600",
     letterSpacing: 0.6,
@@ -376,19 +424,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 20,
   },
-  PrimaryButtonActive: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: Colors.primary,
-  },
   PrimaryText: {
     color: Colors.text,
     fontSize: 16,
     fontWeight: "600",
     letterSpacing: 0.3,
-  },
-  PrimaryTextActive: {
-    color: Colors.secondaryText,
   },
   FullButton: {
     borderRadius: 999,
@@ -397,7 +437,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 20,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   FullButtonText: {
     color: Colors.secondaryText,
@@ -412,7 +452,7 @@ const styles = StyleSheet.create({
   ManageButton: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 13,
     alignItems: "center",
@@ -425,24 +465,24 @@ const styles = StyleSheet.create({
   CancelButton: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "rgba(240, 180, 180, 0.35)",
+    borderColor: Colors.dangerBorderSoft,
     borderRadius: 999,
     paddingVertical: 13,
     alignItems: "center",
   },
   CancelButtonText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 14,
     fontWeight: "600",
   },
   ModalBackdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    backgroundColor: Colors.backdropStrong,
     padding: 24,
     justifyContent: "center",
   },
   ModalCard: {
-    backgroundColor: "#1F1F1F",
+    backgroundColor: Colors.surfaceRaised,
     borderRadius: 20,
     padding: 20,
   },
@@ -464,17 +504,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   ModalDanger: {
-    backgroundColor: "#7A2F2F",
+    backgroundColor: Colors.dangerButton,
+  },
+  ModalSuccess: {
+    backgroundColor: Colors.success,
   },
   ModalButtonText: {
     color: Colors.text,
     fontSize: 15,
     fontWeight: "600",
   },
+  ModalSuccessText: {
+    color: Colors.background,
+  },
   ModalKeep: {
     marginTop: 8,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ModalKeepText: {
     color: Colors.secondaryText,

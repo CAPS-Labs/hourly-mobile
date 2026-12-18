@@ -1,7 +1,15 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AnimatedNumber from "../components/AnimatedNumber";
+import EmptyState from "../components/EmptyState";
+import GlowInput from "../components/GlowInput";
+import ProgressBar from "../components/ProgressBar";
+import SheetModal from "../components/SheetModal";
+import MorphButton from "../components/MorphButton";
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -13,6 +21,18 @@ import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "MemberDetail">;
+
+/** Soft toggle colours used by the coordinator and administrator switches. */
+const TOGGLE_PALETTE = {
+  idle: { background: Colors.surfaceSoft, border: Colors.borderStrong, text: Colors.text },
+  active: { background: Colors.successSoft, border: Colors.successBorder, text: Colors.success },
+};
+
+/** The sign-in code button does not change colour, only its label. */
+const CODE_BUTTON_PALETTE = {
+  idle: { background: Colors.surfaceBold, border: Colors.border, text: Colors.text },
+  active: { background: Colors.surfaceBold, border: Colors.border, text: Colors.text },
+};
 
 /**
  * One volunteer from the roster: their hours by project, what they logged
@@ -129,7 +149,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -142,20 +162,33 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         </Text>
 
         <View style={styles.HoursCard}>
-          <Text style={styles.HoursValue}>{totalHours}</Text>
+          <AnimatedNumber value={totalHours} style={styles.HoursValue} />
           <Text style={styles.HoursLabel}>Hours logged</Text>
         </View>
 
         <Text style={styles.SectionLabel}>Hours by project</Text>
 
         {byProject.length === 0 ? (
-          <Text style={styles.Empty}>No hours logged yet.</Text>
+          <EmptyState
+            title="No hours yet"
+            message="Hours they submit will show up here, grouped by project."
+          />
         ) : (
           <View style={styles.Card}>
             {byProject.map((row) => (
-              <View key={row.label} style={styles.CardRow}>
-                <Text style={styles.CardName}>{row.label}</Text>
-                <Text style={styles.CardHours}>{row.hours} hrs</Text>
+              <View key={row.label} style={styles.CardRowBlock}>
+                <View style={styles.CardRow}>
+                  <Text style={styles.CardName}>{row.label}</Text>
+                  <Text style={styles.CardHours}>
+                    <AnimatedNumber value={row.hours} /> hrs
+                  </Text>
+                </View>
+
+                <ProgressBar
+                  value={totalHours > 0 ? row.hours / totalHours : 0}
+                  style={styles.CardTrack}
+                  fillStyle={styles.CardFill}
+                />
               </View>
             ))}
           </View>
@@ -164,7 +197,10 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         <Text style={styles.SectionLabel}>Recent submissions</Text>
 
         {entries.length === 0 ? (
-          <Text style={styles.Empty}>Nothing submitted yet.</Text>
+          <EmptyState
+            title="No submissions yet"
+            message="New hours from this volunteer will appear here."
+          />
         ) : (
           entries.slice(0, 6).map((entry) => {
             const label =
@@ -200,8 +236,11 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <View key={project.id} style={styles.ActionRow}>
               <Text style={styles.ActionLabel}>{project.name}</Text>
 
-              <Pressable
+              <MorphButton
                 onPress={() => setCoordinator(project.id, member.id, !coordinates)}
+                label={coordinates ? "Stop coordinating" : "Make coordinator"}
+                labels={["Make coordinator", "Stop coordinating"]}
+                active={coordinates}
                 accessibilityRole="button"
                 accessibilityState={{ selected: coordinates }}
                 accessibilityLabel={
@@ -209,16 +248,12 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                     ? `Remove ${member.name} as coordinator of ${project.name}`
                     : `Set ${member.name} as coordinator of ${project.name}`
                 }
-                style={({ pressed }) => [
-                  styles.ToggleButton,
-                  coordinates && styles.ToggleButtonOn,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Text style={[styles.ToggleText, coordinates && styles.ToggleTextOn]}>
-                  {coordinates ? "Stop coordinating" : "Make coordinator"}
-                </Text>
-              </Pressable>
+                style={styles.ToggleButton}
+                textStyle={styles.ToggleText}
+                palette={TOGGLE_PALETTE}
+                borderWidth={{ idle: 1, active: 1 }}
+                pressedScale={0.94}
+              />
             </View>
           );
         })}
@@ -245,25 +280,28 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
           />
         )}
 
-        <Pressable
+        <MorphButton
           disabled={creatingGrant}
           onPress={createGrant}
+          label={
+            creatingGrant
+              ? "Making a code…"
+              : grant
+              ? "Create a new code"
+              : "Create sign-in code"
+          }
           accessibilityRole="button"
           accessibilityLabel={
             grant
               ? `Create a new sign-in code for ${member.name}`
               : `Create a sign-in code for ${member.name}`
           }
-          style={({ pressed }) => [
-            styles.CreateCodeButton,
-            creatingGrant && styles.CreateCodeButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
-        >
-          <Text style={styles.CreateCodeText}>
-            {creatingGrant ? "Making a code…" : grant ? "Create a new code" : "Create sign-in code"}
-          </Text>
-        </Pressable>
+          style={[styles.CreateCodeButton, creatingGrant && styles.CreateCodeButtonDisabled]}
+          textStyle={styles.CreateCodeText}
+          palette={CODE_BUTTON_PALETTE}
+          borderWidth={{ idle: 1, active: 1 }}
+          morphWidth={false}
+        />
 
         {!isSelf && (
           <>
@@ -272,10 +310,13 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <View style={styles.ActionRow}>
               <Text style={styles.ActionLabel}>Administrator</Text>
 
-              <Pressable
+              <MorphButton
                 onPress={() =>
                   setMemberRole(member.id, member.role === "admin" ? "member" : "admin")
                 }
+                label={member.role === "admin" ? "Remove administrator" : "Make administrator"}
+                labels={["Make administrator", "Remove administrator"]}
+                active={member.role === "admin"}
                 accessibilityRole="button"
                 accessibilityState={{ selected: member.role === "admin" }}
                 accessibilityLabel={
@@ -283,28 +324,22 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
                     ? `Remove ${member.name} as administrator`
                     : `Make ${member.name} an administrator`
                 }
-                style={({ pressed }) => [
-                  styles.ToggleButton,
-                  member.role === "admin" && styles.ToggleButtonOn,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <Text
-                  style={[styles.ToggleText, member.role === "admin" && styles.ToggleTextOn]}
-                >
-                  {member.role === "admin" ? "Remove administrator" : "Make administrator"}
-                </Text>
-              </Pressable>
+                style={styles.ToggleButton}
+                textStyle={styles.ToggleText}
+                palette={TOGGLE_PALETTE}
+                borderWidth={{ idle: 1, active: 1 }}
+                pressedScale={0.94}
+              />
             </View>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => setRemoveOpen(true)}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${member.name} from the organization`}
-              style={({ pressed }) => [styles.DangerRow, pressed && { opacity: 0.8 }]}
+              style={styles.DangerRow}
             >
               <Text style={styles.DangerText}>Remove from organization</Text>
-            </Pressable>
+            </SquishyPressable>
           </>
         )}
 
@@ -314,16 +349,14 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             from the organization.
           </Text>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
-      <Modal
+      <SheetModal
         visible={removeOpen}
-        transparent
-        animationType="fade"
         onRequestClose={closeRemove}
+        containerStyle={styles.ModalBackdrop}
+        sheetStyle={styles.ModalCard}
       >
-        <View style={styles.ModalBackdrop}>
-          <View style={styles.ModalCard}>
             <Text style={styles.ModalTitle}>Remove from organization?</Text>
             <Text style={styles.ModalBody}>
               Are you sure you want to remove {member.name} from {organization.name}? Their hours
@@ -331,11 +364,11 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             </Text>
 
             <Text style={styles.ModalFieldLabel}>Type Confirm to continue</Text>
-            <TextInput
+            <GlowInput
               value={confirmText}
               onChangeText={setConfirmText}
               placeholder="Confirm"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel="Type 'Confirm' to enable removing this member"
@@ -344,7 +377,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
             {removeError && <Text style={styles.ModalError}>{removeError}</Text>}
 
-            <Pressable
+            <SquishyPressable
               disabled={!canRemove}
               onPress={async () => {
                 const error = await removeMember(member.id);
@@ -362,31 +395,24 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               }}
               accessibilityRole="button"
               accessibilityLabel={`Remove ${member.name} from ${organization.name}`}
-              style={({ pressed }) => [
+              style={[
                 styles.ModalButton,
                 styles.ModalDangerButton,
                 !canRemove && styles.ModalButtonDisabled,
-                pressed && { opacity: 0.85 },
               ]}
             >
               <Text style={styles.ModalDangerText}>Remove</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={closeRemove}
               accessibilityRole="button"
               accessibilityLabel="Cancel removal and keep this member"
-              style={({ pressed }) => [
-                styles.ModalButton,
-                styles.ModalCancelButton,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.ModalButton, styles.ModalCancelButton]}
             >
               <Text style={styles.ModalCancelText}>Cancel</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+            </SquishyPressable>
+      </SheetModal>
     </View>
   );
 }
@@ -453,11 +479,6 @@ const styles = StyleSheet.create({
     marginTop: 28,
     marginBottom: 10,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   Card: {
     backgroundColor: Colors.card,
     borderRadius: 14,
@@ -465,11 +486,25 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginBottom: 10,
   },
+  CardRowBlock: {
+    paddingVertical: 5,
+  },
   CardRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 5,
+  },
+  CardTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.surfaceTrack,
+    marginTop: 6,
+    overflow: "hidden",
+  },
+  CardFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
   },
   CardName: {
     color: Colors.text,
@@ -519,35 +554,28 @@ const styles = StyleSheet.create({
   ToggleButton: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
-    backgroundColor: "rgba(255, 255, 255, 0.05)",
+    borderColor: Colors.borderStrong,
+    backgroundColor: Colors.surfaceSoft,
     paddingVertical: 9,
     paddingHorizontal: 14,
     flexShrink: 0,
-  },
-  ToggleButtonOn: {
-    borderColor: "rgba(143, 208, 138, 0.6)",
-    backgroundColor: "rgba(143, 208, 138, 0.14)",
+    alignSelf: "center",
   },
   ToggleText: {
-    color: Colors.text,
     fontSize: 13,
     fontWeight: "600",
   },
-  ToggleTextOn: {
-    color: "#8FD08A",
-  },
   CodeError: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 10,
   },
   CreateCodeButton: {
     borderRadius: 14,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: Colors.surfaceBold,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
     paddingVertical: 14,
     alignItems: "center",
     marginBottom: 10,
@@ -564,11 +592,11 @@ const styles = StyleSheet.create({
   ModalBackdrop: {
     flex: 1,
     justifyContent: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    backgroundColor: Colors.backdropHeavy,
     padding: 20,
   },
   ModalCard: {
-    backgroundColor: "#1F1F1F",
+    backgroundColor: Colors.surfaceRaised,
     borderRadius: 20,
     padding: 20,
   },
@@ -600,10 +628,10 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: Colors.borderSubtle,
   },
   ModalError: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 13,
     lineHeight: 18,
     marginTop: 12,
@@ -615,7 +643,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   ModalDangerButton: {
-    backgroundColor: "#8E2F2F",
+    backgroundColor: Colors.dangerButtonStrong,
     marginTop: 16,
   },
   ModalButtonDisabled: {
@@ -623,10 +651,10 @@ const styles = StyleSheet.create({
   },
   ModalCancelButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ModalDangerText: {
-    color: "#FFFFFF",
+    color: Colors.text,
     fontSize: 15,
     fontWeight: "700",
   },
@@ -638,13 +666,13 @@ const styles = StyleSheet.create({
   DangerRow: {
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(214, 92, 92, 0.5)",
+    borderColor: Colors.dangerBorder,
     paddingVertical: 15,
     alignItems: "center",
     marginTop: 6,
   },
   DangerText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 14,
     fontWeight: "600",
   },

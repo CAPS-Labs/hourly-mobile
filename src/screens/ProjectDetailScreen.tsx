@@ -1,7 +1,11 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
+import MorphButton from "../components/MorphButton";
+import SquishyPressable from "../components/SquishyPressable";
 import SignUpConflictModal from "../components/SignUpConflictModal";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
@@ -104,7 +108,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -116,25 +120,25 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
 
         {canManage && (
           <View style={styles.AdminActions}>
-            <Pressable
+            <SquishyPressable
               onPress={() =>
                 navigation.navigate("OpportunityEditor", { projectId: project.id })
               }
               accessibilityRole="button"
               accessibilityLabel={`Create an opportunity for ${project.name}`}
-              style={({ pressed }) => [styles.NewOpportunityButton, pressed && { opacity: 0.8 }]}
+              style={styles.NewOpportunityButton}
             >
               <Text style={styles.NewOpportunityText}>＋ New opportunity</Text>
-            </Pressable>
+            </SquishyPressable>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
               accessibilityLabel={`Open member management for ${project.name}`}
-              style={({ pressed }) => [styles.MembersButton, pressed && { opacity: 0.75 }]}
+              style={styles.MembersButton}
             >
               <Text style={styles.MembersButtonText}>Members</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
 
@@ -149,25 +153,34 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                 : "This project is limited to its members. Request access and an admin will approve or deny it."}
             </Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("JoinProjects")}
               accessibilityRole="button"
               accessibilityLabel="Open the list of projects available to join"
-              style={({ pressed }) => [styles.AccessButton, pressed && { opacity: 0.75 }]}
+              style={styles.AccessButton}
             >
               <Text style={styles.AccessButtonText}>Browse projects to join</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
 
         {upcoming.length === 0 ? (
-          <Text style={styles.Empty}>
-            {archived.length > 0
-              ? "Nothing coming up in this project. Past shifts are in the archive below."
-              : canManage
-              ? "No opportunities in this project yet. Tap New opportunity to add the first shift."
-              : "No opportunities in this project yet. Check back soon."}
-          </Text>
+          <EmptyState
+            title={archived.length > 0 ? "No upcoming shifts" : "No shifts yet"}
+            message={
+              archived.length > 0
+                ? "Past shifts are in the archive below. Add a new opportunity to fill the calendar again."
+                : canManage
+                ? "Tap New opportunity to add the first shift to this project."
+                : "Nothing is scheduled yet. Check back soon for new shifts."
+            }
+            actionLabel={canManage ? "New opportunity" : undefined}
+            onAction={
+              canManage
+                ? () => navigation.navigate("OpportunityEditor", { projectId: project.id })
+                : undefined
+            }
+          />
         ) : (
           upcoming.map((opportunity) => {
             const signedUp = isSignedUp(opportunity.id);
@@ -220,24 +233,21 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
                     <Text style={styles.LockedChipText}>Full</Text>
                   </View>
                 ) : (
-                  <Pressable
+                  <MorphButton
                     onPress={() => startSignUp(opportunity)}
-                    accessibilityRole="button"
+                    label={signedUp ? "Signed Up ✓" : "Sign Up"}
+                    labels={["Sign Up", "Signed Up ✓"]}
+                    active={signedUp}
                     accessibilityLabel={
                       signedUp
                         ? `Withdraw from ${opportunity.title}`
                         : `Sign up for ${opportunity.title}`
                     }
-                    style={({ pressed }) => [
-                      styles.SignUpButton,
-                      signedUp && styles.SignUpButtonActive,
-                      pressed && { opacity: 0.8 },
-                    ]}
-                  >
-                    <Text style={[styles.SignUpText, signedUp && styles.SignUpTextActive]}>
-                      {signedUp ? "Signed Up ✓" : "Sign Up"}
-                    </Text>
-                  </Pressable>
+                    accessibilityRole="button"
+                    style={styles.SignUpButton}
+                    textStyle={styles.SignUpText}
+                    pressedScale={0.94}
+                  />
                 )}
               </View>
             );
@@ -278,7 +288,7 @@ export default function ProjectDetailScreen({ navigation, route }: Props) {
             })}
           </>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SignUpConflictModal
         conflicts={pendingSignUp?.clashes ?? null}
@@ -328,11 +338,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 22,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   AdminActions: {
     flexDirection: "row",
     alignItems: "center",
@@ -352,7 +357,7 @@ const styles = StyleSheet.create({
   },
   MembersButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 9,
     paddingHorizontal: 16,
@@ -365,7 +370,7 @@ const styles = StyleSheet.create({
   AccessCard: {
     backgroundColor: Colors.card,
     borderWidth: 1,
-    borderColor: "rgba(176, 176, 176, 0.35)",
+    borderColor: Colors.borderMuted,
     borderRadius: 14,
     padding: 16,
     marginBottom: 20,
@@ -418,7 +423,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   OpportunitySpots: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 12,
     marginTop: 6,
   },
@@ -429,7 +434,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   YouAreIn: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontWeight: "600",
   },
   EditLink: {
@@ -437,31 +442,24 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   EditLinkText: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 12,
     fontWeight: "600",
   },
   SignUpButton: {
-    backgroundColor: Colors.primary,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 999,
-  },
-  SignUpButtonActive: {
-    backgroundColor: "transparent",
-    borderWidth: 1,
-    borderColor: Colors.primary,
+    // Centre the button against the card text in the row. Without this, the
+    // MorphButton default alignSelf flex-start pins it to the top line.
+    alignSelf: "center",
   },
   SignUpText: {
-    color: "white",
     fontSize: 13,
     fontWeight: "600",
   },
-  SignUpTextActive: {
-    color: Colors.secondaryText,
-  },
   LockedChip: {
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    backgroundColor: Colors.borderFaint,
     borderRadius: 999,
     paddingVertical: 8,
     paddingHorizontal: 12,
@@ -496,9 +494,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   ArchiveRow: {
-    backgroundColor: "rgba(255, 255, 255, 0.03)",
+    backgroundColor: Colors.surfaceTint,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.07)",
+    borderColor: Colors.borderSubtle,
     borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 14,

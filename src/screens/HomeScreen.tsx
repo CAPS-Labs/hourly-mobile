@@ -1,10 +1,16 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
+import AnimatedNumber from "../components/AnimatedNumber";
+import EmptyState from "../components/EmptyState";
+import PopOnChange from "../components/PopOnChange";
+import ProgressBar from "../components/ProgressBar";
 import HomeCalendar from "../components/HomeCalendar";
 import ShiftNotices from "../components/ShiftNotices";
+import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import AccountMenu from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
@@ -15,6 +21,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { HomeStackParamList } from "../navigation/HomeStack";
 import type { HourEntry } from "../types/models";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 /**
  * Landing tab. A member sees the hours totals and the way to log new hours; an
@@ -49,39 +56,46 @@ function MemberHome() {
   const { organization, organizationTotalHours, personalHours, myCalendarEvents } =
     useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
+  const topPadding = useTabTopPadding();
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
         <HomeHeader name={organization.name} slogan={organization.slogan} />
 
         <View style={styles.StatsRow}>
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{organizationTotalHours.toLocaleString()}</Text>
+            <AnimatedNumber
+              value={organizationTotalHours}
+              format={(number) => number.toLocaleString()}
+              style={styles.StatValue}
+            />
             <Text style={styles.StatLabel}>Organization Total</Text>
           </View>
 
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{personalHours}</Text>
+            <AnimatedNumber value={personalHours} style={styles.StatValue} />
             <Text style={styles.StatLabel}>Your Hours</Text>
           </View>
         </View>
 
-        <Pressable
+        <SquishyPressable
           onPress={() => setSubmitVisible(true)}
-          style={({ pressed }) => [styles.SubmitButton, pressed && styles.ButtonPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Submit hours"
+          style={styles.SubmitButton}
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
-        </Pressable>
+        </SquishyPressable>
 
         <ShiftNotices />
 
         <HomeCalendar events={myCalendarEvents} scope="member" />
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SubmitHoursModal visible={submitVisible} onClose={() => setSubmitVisible(false)} />
     </View>
@@ -101,6 +115,8 @@ function AdminDashboard() {
     opportunities,
     pendingRequestCount,
   } = useAppState();
+  const isFocused = useIsFocused();
+  const topPadding = useTabTopPadding();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
   const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
   // The Home stack owns its own editor screen, so posting returns to the
@@ -119,16 +135,20 @@ function AdminDashboard() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
         <HomeHeader name={organization.name} slogan={organization.slogan} />
 
         <View style={styles.TripleRow}>
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{organizationTotalHours.toLocaleString()}</Text>
+            <AnimatedNumber
+              value={organizationTotalHours}
+              format={(number) => number.toLocaleString()}
+              style={styles.StatValue}
+            />
             <Text style={styles.StatLabel}>Total Hours</Text>
           </View>
 
@@ -138,17 +158,23 @@ function AdminDashboard() {
           </View>
 
           <View style={styles.StatTile}>
-            <Text style={styles.StatValue}>{hoursThisWeek}</Text>
+            <AnimatedNumber value={hoursThisWeek} style={styles.StatValue} />
             <Text style={styles.StatLabel}>Hours This Week</Text>
           </View>
         </View>
 
         <View style={styles.AttentionCard}>
-          <Text style={styles.AttentionTitle}>
-            {pendingRequestCount > 0
-              ? `${pendingRequestCount} ${pendingRequestCount === 1 ? "request is" : "requests are"} waiting`
-              : "Nothing waiting on you"}
-          </Text>
+          <PopOnChange
+            value={pendingRequestCount}
+            active={isFocused}
+            style={styles.AttentionTitlePop}
+          >
+            <Text style={styles.AttentionTitle}>
+              {pendingRequestCount > 0
+                ? `${pendingRequestCount} ${pendingRequestCount === 1 ? "request is" : "requests are"} waiting`
+                : "Nothing waiting on you"}
+            </Text>
+          </PopOnChange>
           <Text style={styles.AttentionBody}>
             {pendingRequestCount > 0
               ? "Volunteers have asked to join a project. Approve or deny them so they can sign up for shifts."
@@ -156,14 +182,14 @@ function AdminDashboard() {
           </Text>
 
           {pendingRequestCount > 0 && (
-            <Pressable
+            <SquishyPressable
               onPress={() => tabs?.navigate("Projects", { screen: "Requests" })}
               accessibilityRole="button"
               accessibilityLabel="Open pending project requests"
-              style={({ pressed }) => [styles.AttentionButton, pressed && { opacity: 0.8 }]}
+              style={styles.AttentionButton}
             >
               <Text style={styles.AttentionButtonText}>Review requests</Text>
-            </Pressable>
+            </SquishyPressable>
           )}
         </View>
 
@@ -174,27 +200,30 @@ function AdminDashboard() {
         <Text style={styles.SectionTitle}>Where hours happen</Text>
 
         {topProjects.length === 0 ? (
-          <Text style={styles.Empty}>No hours logged yet.</Text>
+          <EmptyState
+            title="No hours logged yet"
+            message="Hours volunteers submit will show up here, grouped by project."
+          />
         ) : (
           <View style={styles.BreakdownCard}>
             {topProjects.map((row) => (
               <View key={row.project.id} style={styles.ProjectRow}>
                 <View style={styles.ProjectHeader}>
                   <Text style={styles.ProjectName}>{row.project.name}</Text>
-                  <Text style={styles.ProjectHours}>{row.hours} hrs</Text>
+                  <Text style={styles.ProjectHours}>
+                    <AnimatedNumber value={row.hours} /> hrs
+                  </Text>
                 </View>
 
                 {/* The bar is the project's share of every hour the organization
                     has logged, so its length and the hours beside it read as the
                     same fact. */}
-                <View style={styles.BarTrack}>
-                  <View
-                    style={[
-                      styles.BarFill,
-                      { width: `${Math.round((row.hours / organizationTotalHours) * 100)}%` },
-                    ]}
-                  />
-                </View>
+                <ProgressBar
+                  value={organizationTotalHours > 0 ? row.hours / organizationTotalHours : 0}
+                  active={isFocused}
+                  style={styles.BarTrack}
+                  fillStyle={styles.BarFill}
+                />
               </View>
             ))}
           </View>
@@ -203,7 +232,10 @@ function AdminDashboard() {
         <Text style={styles.SectionTitle}>Recent activity</Text>
 
         {recentHours.length === 0 ? (
-          <Text style={styles.Empty}>Nothing submitted yet.</Text>
+          <EmptyState
+            title="Nothing submitted yet"
+            message="When volunteers log hours, the newest entries will appear here."
+          />
         ) : (
           recentHours.map((entry) => (
             <View key={entry.id} style={styles.ActivityCard}>
@@ -219,7 +251,7 @@ function AdminDashboard() {
             </View>
           ))
         )}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }
@@ -231,7 +263,6 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 76,
     paddingBottom: 40,
   },
   HeaderRow: {
@@ -290,7 +321,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 20,
-    shadowColor: "#000",
+    shadowColor: Colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -302,15 +333,14 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     letterSpacing: 0.3,
   },
-  ButtonPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.97 }],
-  },
   AttentionCard: {
     backgroundColor: Colors.card,
     borderRadius: 16,
     padding: 16,
     marginTop: 20,
+  },
+  AttentionTitlePop: {
+    alignSelf: "flex-start",
   },
   AttentionTitle: {
     color: Colors.text,
@@ -343,11 +373,6 @@ const styles = StyleSheet.create({
     marginTop: 30,
     marginBottom: 12,
   },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
-  },
   BreakdownCard: {
     backgroundColor: Colors.card,
     borderRadius: 14,
@@ -376,7 +401,7 @@ const styles = StyleSheet.create({
   BarTrack: {
     height: 6,
     borderRadius: 3,
-    backgroundColor: "rgba(255, 255, 255, 0.07)",
+    backgroundColor: Colors.surfaceTrack,
     marginTop: 8,
     overflow: "hidden",
   },
@@ -385,6 +410,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     backgroundColor: Colors.primary,
   },
+  // Width is animated by ProgressBar; the track keeps its overflow hidden.
   ActivityCard: {
     flexDirection: "row",
     alignItems: "center",
