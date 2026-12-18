@@ -1,13 +1,25 @@
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
@@ -34,6 +46,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
   } = useAppState();
 
   const { issueEnrollmentGrant } = useAuth();
+  const { handleInputFocus } = useScrollToFocusedInput();
 
   const [removeOpen, setRemoveOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -322,7 +335,12 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         animationType="fade"
         onRequestClose={closeRemove}
       >
-        <View style={styles.ModalBackdrop}>
+        <KeyboardAvoidingView
+          style={styles.ModalRoot}
+          behavior="padding"
+          keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+        >
+          <View style={styles.ModalBackdrop}>
           <View style={styles.ModalCard}>
             <Text style={styles.ModalTitle}>Remove from organization?</Text>
             <Text style={styles.ModalBody}>
@@ -334,8 +352,10 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             <TextInput
               value={confirmText}
               onChangeText={setConfirmText}
+              onFocus={handleInputFocus}
               placeholder="Confirm"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel="Type 'Confirm' to enable removing this member"
@@ -385,7 +405,9 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
               <Text style={styles.ModalCancelText}>Cancel</Text>
             </Pressable>
           </View>
-        </View>
+          </View>
+          <KeyboardDismissBar />
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -560,6 +582,9 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 15,
     fontWeight: "600",
+  },
+  ModalRoot: {
+    flex: 1,
   },
   ModalBackdrop: {
     flex: 1,

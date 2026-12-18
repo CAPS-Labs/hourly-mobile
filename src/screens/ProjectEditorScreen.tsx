@@ -1,11 +1,22 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import { ProjectAccess } from "../types/models";
@@ -45,6 +56,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
     projectMemberships,
   } = useAppState();
   const { showToast } = useToast();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const projectId = route.params?.projectId;
   const project = projects.find((entry) => entry.id === projectId);
@@ -120,10 +132,16 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -140,8 +158,10 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         <TextInput
           value={name}
           onChangeText={setName}
+          onFocus={handleInputFocus}
           placeholder="e.g. Sports Events"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCorrect={false}
           style={styles.FieldInput}
         />
@@ -150,8 +170,10 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         <TextInput
           value={description}
           onChangeText={setDescription}
+          onFocus={handleInputFocus}
           placeholder="What members do in this project"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           multiline
           style={[styles.FieldInput, styles.DescriptionInput]}
         />
@@ -243,7 +265,8 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
         {!canSave && <Text style={styles.Hint}>Give the project a name to save it.</Text>}
       </ScrollView>
-    </View>
+      <KeyboardDismissBar />
+    </KeyboardAvoidingView>
   );
 }
 

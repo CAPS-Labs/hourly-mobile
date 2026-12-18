@@ -1,11 +1,22 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import CodeScanner from "../../components/CodeScanner";
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Entry">;
@@ -26,6 +37,7 @@ type ConnectConfirm =
  */
 export default function EntryScreen({ navigation }: Props) {
   const { host, connect, resolveCode, enroll, notice, dismissNotice } = useAuth();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [codeInput, setCodeInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -109,10 +121,16 @@ export default function EntryScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -215,8 +233,10 @@ export default function EntryScreen({ navigation }: Props) {
             <TextInput
               value={codeInput}
               onChangeText={setCodeInput}
+              onFocus={handleInputFocus}
               placeholder="ABCD-EFGH-IJKL"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="characters"
               autoCorrect={false}
               returnKeyType="go"
@@ -247,6 +267,7 @@ export default function EntryScreen({ navigation }: Props) {
           </>
         )}
       </ScrollView>
+      <KeyboardDismissBar />
 
       <CodeScanner
         visible={scanVisible}
@@ -256,6 +277,6 @@ export default function EntryScreen({ navigation }: Props) {
           void route(data, true);
         }}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
