@@ -123,8 +123,11 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
   const sourceRef = useRef<Rect | null>(null);
   const pendingMeasureRef = useRef(false);
   const measureDoneRef = useRef(false);
+  const measureTokenRef = useRef(0);
+  const cardContentHeightRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
   const animationRef = useRef<Animated.CompositeAnimation | null>(null);
+  const lastWindowRef = useRef({ width: windowWidth, height: windowHeight });
 
   const left = useRef(new Animated.Value(0)).current;
   const top = useRef(new Animated.Value(0)).current;
@@ -182,7 +185,15 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
   }, [stopAnimations]);
 
   useEffect(() => {
-    if ((hidden || !session) && stageRef.current !== "closed") {
+    if (!hidden && session) {
+      return;
+    }
+
+    // Any measurement still in flight belongs to a menu that is now hidden.
+    measureTokenRef.current += 1;
+    pendingMeasureRef.current = false;
+
+    if (stageRef.current !== "closed") {
       stopAnimations();
       setStage("closed");
     }
@@ -194,9 +205,11 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
     }
 
     pendingMeasureRef.current = true;
+    const token = measureTokenRef.current + 1;
+    measureTokenRef.current = token;
 
     const finishMeasurement = (rect?: Rect) => {
-      if (!mountedRef.current) {
+      if (!mountedRef.current || token !== measureTokenRef.current) {
         return;
       }
 
@@ -277,6 +290,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
 
     const source = sourceRef.current ?? fallbackSource();
     const contentHeight = event.nativeEvent.layout.height;
+    cardContentHeightRef.current = contentHeight;
     const outerHeight = contentHeight + CARD_BORDER * 2;
     const target: Rect = {
       x: (windowWidth - cardWidth) / 2,
@@ -367,12 +381,39 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
     });
   };
 
+  // Keep the open card centered when the window or screen changes size.
+  useEffect(() => {
+    const previous = lastWindowRef.current;
+    lastWindowRef.current = { width: windowWidth, height: windowHeight };
+
+    if (
+      previous.width === windowWidth &&
+      previous.height === windowHeight
+    ) {
+      return;
+    }
+
+    const contentHeight = cardContentHeightRef.current;
+
+    if (stageRef.current !== "open" || contentHeight == null) {
+      return;
+    }
+
+    const outerHeight = contentHeight + CARD_BORDER * 2;
+    left.setValue((windowWidth - cardWidth) / 2);
+    top.setValue((windowHeight - outerHeight) / 2);
+    width.setValue(cardWidth);
+    height.setValue(outerHeight);
+  }, [windowWidth, windowHeight, cardWidth, left, top, width, height]);
+
   const closeMorph = () => {
     if (stageRef.current === "closed" || stageRef.current === "closing") {
       return;
     }
 
     if (stageRef.current === "measuring") {
+      measureTokenRef.current += 1;
+      pendingMeasureRef.current = false;
       setStage("closed");
       return;
     }

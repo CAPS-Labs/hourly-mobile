@@ -135,6 +135,8 @@ type AppState = {
     userId: string,
     status: AccessStatus | null
   ) => void;
+  /** Changes whenever this membership changes, so an old Undo can check it is still current. */
+  projectMembershipRevision: (projectId: number, userId: string) => number;
   /** Give or take away the running of one project. */
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
@@ -378,6 +380,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
     // The list on screen, for a callback whose state may be one render old.
   const rosterRef = useRef<Member[]>(MEMBERS);
+  const membershipRevisionsRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     rosterRef.current = rosterMembers;
@@ -747,8 +750,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [allProjectMemberships]
   );
 
+  const projectMembershipRevision = useCallback(
+    (projectId: number, userId: string) =>
+      membershipRevisionsRef.current[`${projectId}:${userId}`] ?? 0,
+    []
+  );
+
   const setProjectMembership = useCallback(
     (projectId: number, userId: string, status: AccessStatus | null) => {
+      const revisionKey = `${projectId}:${userId}`;
+      membershipRevisionsRef.current[revisionKey] =
+        (membershipRevisionsRef.current[revisionKey] ?? 0) + 1;
+
       setAllProjectMemberships((current) => {
         const existing = current.find(
           (entry) => entry.projectId === projectId && entry.userId === userId
@@ -1262,6 +1275,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     updateProject,
     membershipsFor,
     setProjectMembership,
+    projectMembershipRevision,
     setCoordinator,
     setMemberRole,
     addMember,

@@ -158,6 +158,7 @@ export default function RequestsScreen({ navigation }: Props) {
     members,
     membershipsFor,
     setProjectMembership,
+    projectMembershipRevision,
     projectMemberships,
   } = useAppState();
   const { showToast } = useToast();
@@ -172,6 +173,8 @@ export default function RequestsScreen({ navigation }: Props) {
   const [refreshPillVisible, setRefreshPillVisible] = useState(false);
   const [refreshPillLeaving, setRefreshPillLeaving] = useState(false);
   const confirmTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const commitTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const committedKeys = useRef<Record<string, true>>({});
   const aliveRef = useRef(true);
   const refreshingRef = useRef(false);
   const refreshPillLeavingRef = useRef(false);
@@ -320,7 +323,9 @@ export default function RequestsScreen({ navigation }: Props) {
 
   const total = groups.reduce((sum, group) => sum + group.pending.length, 0);
 
-  const finishDecision = (
+  // Writes the decision and shows the Undo toast. It runs even when the screen
+  // has already unmounted, so a quick Back tap never drops an accepted request.
+  const commitDecision = (
     projectId: number,
     projectName: string,
     userId: string,
@@ -328,18 +333,32 @@ export default function RequestsScreen({ navigation }: Props) {
   ) => {
     const key = ROW_KEY(projectId, userId);
 
-    setExiting((current) => {
-      if (!(key in current)) {
-        return current;
-      }
+    if (committedKeys.current[key]) {
+      return;
+    }
 
-      const next = { ...current };
-      delete next[key];
-      return next;
-    });
+    committedKeys.current[key] = true;
+
+    const pendingTimer = commitTimers.current[key];
+    if (pendingTimer) {
+      clearTimeout(pendingTimer);
+      delete commitTimers.current[key];
+    }
+
+    if (aliveRef.current) {
+      setExiting((current) => {
+        if (!(key in current)) {
+          return current;
+        }
+
+        const next = { ...current };
+        delete next[key];
+        return next;
+      });
+    }
 
     setProjectMembership(projectId, userId, status);
-
+    const revision = projectMembershipRevision(projectId, userId);
     const name = memberName(userId);
 
     showToast(
@@ -347,9 +366,18 @@ export default function RequestsScreen({ navigation }: Props) {
       "success",
       {
         label: "Undo",
-        onPress: () => undoDecision(projectId, userId),
+        onPress: () => undoDecision(projectId, userId, revision),
       }
     );
+  };
+
+  const finishDecision = (
+    projectId: number,
+    projectName: string,
+    userId: string,
+    status: "approved" | "denied"
+  ) => {
+    commitDecision(projectId, projectName, userId, status);
   };
 
   const decideRequest = (
@@ -381,6 +409,11 @@ export default function RequestsScreen({ navigation }: Props) {
 
     confirmTimers.current[key] = setTimeout(() => {
       delete confirmTimers.current[key];
+
+      if (!aliveRef.current) {
+        return;
+      }
+
       setConfirming((current) => {
         if (!(key in current)) {
           return current;
@@ -391,11 +424,27 @@ export default function RequestsScreen({ navigation }: Props) {
       });
       setExiting((current) => ({ ...current, [key]: status }));
     }, 165);
+
+    // Fallback completion that survives navigation. The row's exit animation
+    // normally commits first and clears this timer.
+    commitTimers.current[key] = setTimeout(() => {
+      delete commitTimers.current[key];
+      commitDecision(projectId, projectName, userId, status);
+    }, 430);
   };
 
-  const undoDecision = (projectId: number, userId: string) => {
+  const undoDecision = (projectId: number, userId: string, revision: number) => {
     const key = ROW_KEY(projectId, userId);
 
+    if (projectMembershipRevision(projectId, userId) !== revision) {
+      showToast(
+        "Undo is no longer available because this membership changed.",
+        "error"
+      );
+      return;
+    }
+
+    delete committedKeys.current[key];
     setReturning((current) => ({ ...current, [key]: true }));
     setProjectMembership(projectId, userId, "pending");
   };

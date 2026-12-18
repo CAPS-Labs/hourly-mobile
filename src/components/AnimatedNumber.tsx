@@ -43,6 +43,7 @@ export default function AnimatedNumber({
   useEffect(() => {
     const listenerId = anim.addListener(({ value: raw }) => {
       rawRef.current = raw;
+      // Round only in-between frames; the finished value is shown exactly.
       setDisplay(roundFor(targetRef.current, raw));
     });
 
@@ -89,7 +90,7 @@ export default function AnimatedNumber({
 
   return (
     <Text style={style} accessibilityLabel={formatValue(value)}>
-      {formatValue(roundFor(value, display))}
+      {formatValue(display)}
     </Text>
   );
 }

@@ -363,6 +363,7 @@ export default function TimeField({ value, onChange, label }: Props) {
               autoCorrect={false}
               autoCapitalize="none"
               returnKeyType="done"
+              hasError={typedError !== null}
               style={[styles.TypedInput, typedError !== null && styles.TypedInputError]}
             />
             {typedError !== null && (
