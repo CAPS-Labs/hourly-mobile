@@ -62,18 +62,11 @@ function toHour24(hour12: number, meridiem: Meridiem): number {
   return (hour12 % 12) + (meridiem === "PM" ? 12 : 0);
 }
 
-/** Round a typed minute to the nearest step, so the wheel can show it. */
-function roundToStep(minute: number): number {
-  const rounded = Math.round(minute / MINUTE_STEP) * MINUTE_STEP;
-
-  return rounded === 60 ? 60 - MINUTE_STEP : rounded;
-}
-
 /**
  * Read a typed time. Accepts "9", "9:30", "930", "9:30 pm" and "21:30".
  * An hour on its own gets minute 00. An hour of 1 to 12 with no AM or PM keeps
  * the meridiem the wheel already shows, so "9" on an evening shift stays PM.
- * Minutes are rounded to the five-minute step the wheel offers.
+ * Minutes are kept exactly as typed, so 11:26 stays 11:26.
  */
 function parseTime(input: string, fallback: Meridiem): TimeValue | null {
   const text = input.trim().toLowerCase().replace(/\s+/g, "");
@@ -127,7 +120,7 @@ function parseTime(input: string, fallback: Meridiem): TimeValue | null {
     return null;
   }
 
-  return { hour: hour24, minute: roundToStep(minute) };
+  return { hour: hour24, minute };
 }
 
 /** Only the part of a scroll view this sheet uses. */
@@ -180,9 +173,9 @@ export default function TimeField({ value, onChange, label }: Props) {
 
   const meridiem = meridiemOf(hour);
   const hour12 = hour12Of(hour);
-  // A stored time can be on any minute; keep that minute selectable rather
-  // than silently rounding somebody's shift.
-  const minutes = Array.from(new Set([...STEP_MINUTES, value.minute])).sort(
+  // A stored or typed time can be on any minute; keep that minute selectable
+  // rather than silently rounding somebody's shift.
+  const minutes = Array.from(new Set([...STEP_MINUTES, value.minute, minute])).sort(
     (left, right) => left - right
   );
 

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
@@ -37,6 +37,24 @@ export default function AppTabs() {
   // would cover the calendar's last column. The shell keeps the floating one
   // for the other tabs.
   const [focusedTab, setFocusedTab] = useState<string | null>(null);
+  // On Android the keyboard can leave the tab bar sitting above it. Hide the
+  // bar while the keyboard is open so it never covers the form.
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") {
+      return;
+    }
+
+    setKeyboardVisible(Keyboard.isVisible());
+    const showSubscription = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
 
   return (
     <View style={{ flex: 1 }}>
@@ -76,6 +94,7 @@ export default function AppTabs() {
             tabBarStyle: {
               backgroundColor: "#161616",
               borderTopWidth: 0,
+              display: keyboardVisible ? "none" : "flex",
             },
             tabBarActiveTintColor: "#ffffff",
             tabBarInactiveTintColor: "#686868",
