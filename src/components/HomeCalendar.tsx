@@ -7,6 +7,8 @@ import CalendarMonth, { CalendarMark } from "./CalendarMonth";
 import SquishyPressable from "./SquishyPressable";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
+import { useYearGoal } from "../context/YearGoalContext";
+import { formatGoalDeadline } from "../domain/yearGoal";
 import {
   clockLabel,
   dateKeyOf,
@@ -36,6 +38,7 @@ type Props = {
  */
 export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
   const { projects, isSignedUp, viewerId } = useAppState();
+  const { currentPeriod } = useYearGoal();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
 
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
@@ -52,9 +55,19 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
       marks[key] = [...(marks[key] ?? []), mark];
     });
 
-    return marks;
-  }, [ordered]);
+    // Members see the goal deadline marked on the period's last day. The admin
+    // Home has no goal content; admins see goal info on the Roster tab.
+    if (scope === "member") {
+      marks[currentPeriod.endDate] = [
+        "deadline",
+        ...(marks[currentPeriod.endDate] ?? []),
+      ];
+    }
 
+    return marks;
+  }, [currentPeriod.endDate, ordered, scope]);
+
+  const isDeadlineDay = scope === "member" && selectedKey === currentPeriod.endDate;
   const dayEvents = ordered.filter((event) => dateKeyOf(event.startsAt) === selectedKey);
   const upcoming = ordered.filter((event) => !hasEnded(event)).slice(0, 3);
 
@@ -142,16 +155,34 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
         </Text>
         <View style={[styles.Dot, styles.DotOrg]} />
         <Text style={styles.LegendText}>Everyone</Text>
+        {scope === "member" && (
+          <>
+            <View style={[styles.Dot, styles.DotDeadline]} />
+            <Text style={styles.LegendText}>Goal deadline</Text>
+          </>
+        )}
       </View>
 
       <Text style={styles.AgendaTitle}>{dayHeading(selectedKey)}</Text>
 
+      {isDeadlineDay && (
+        <View style={styles.DeadlineRow}>
+          <View style={styles.DeadlineMain}>
+            <Text style={styles.DeadlineTitle}>Year goal deadline</Text>
+            <Text style={styles.DeadlineMeta}>{formatGoalDeadline(currentPeriod)}</Text>
+          </View>
+          <Text style={styles.DeadlineTag}>Deadline</Text>
+        </View>
+      )}
+
       {dayEvents.length === 0 ? (
-        <Text style={styles.Empty}>
-          {ordered.length === 0
-            ? "No events on the calendar yet. New events will show up here."
-            : "Nothing scheduled this day."}
-        </Text>
+        !isDeadlineDay && (
+          <Text style={styles.Empty}>
+            {ordered.length === 0
+              ? "No events on the calendar yet. New events will show up here."
+              : "Nothing scheduled this day."}
+          </Text>
+        )
       ) : (
         dayEvents.map(renderRow)
       )}
@@ -219,6 +250,42 @@ const styles = StyleSheet.create({
   DotOrg: {
     borderWidth: 1,
     borderColor: Colors.secondaryText,
+  },
+  DotDeadline: {
+    backgroundColor: Colors.danger,
+  },
+  DeadlineRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: Colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: Colors.dangerSoftBorder,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 8,
+  },
+  DeadlineMain: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  DeadlineTitle: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  DeadlineMeta: {
+    color: Colors.danger,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  DeadlineTag: {
+    color: Colors.danger,
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
   },
   AgendaTitle: {
     color: Colors.text,

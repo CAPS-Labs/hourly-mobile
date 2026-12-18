@@ -114,6 +114,12 @@ export type ShiftNotice = {
   createdAt: string;
 };
 
+/**
+ * Whether an hours entry counts toward the organization's goal. Entries saved
+ * before this status existed have no value and count as approved.
+ */
+export type HourApprovalStatus = "approved" | "pending" | "denied";
+
 export type HourEntry = {
   id: number;
   /** The member whose hours these are. */
@@ -126,4 +132,26 @@ export type HourEntry = {
   notes: string;
   /** ISO timestamp of when the hours were logged. */
   createdAt: string;
+  /** Only approved hours count toward the year goal. */
+  status?: HourApprovalStatus;
+};
+
+/**
+ * One goal period: the organization-wide hours requirement and the date range
+ * it applies to. Each period keeps its own settings, so editing the current
+ * period never changes a past one.
+ */
+export type GoalPeriod = {
+  id: string;
+  /** Local calendar date, YYYY-MM-DD. */
+  startDate: string;
+  /** Local calendar date, YYYY-MM-DD, after startDate. */
+  endDate: string;
+  requiredHours: number;
+};
+
+/** The current goal period plus the periods that came before it. */
+export type YearGoalSettings = {
+  current: GoalPeriod;
+  history: GoalPeriod[];
 };

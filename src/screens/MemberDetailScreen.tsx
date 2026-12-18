@@ -10,14 +10,22 @@ import ProgressBar from "../components/ProgressBar";
 import SheetModal from "../components/SheetModal";
 import MorphButton from "../components/MorphButton";
 import SquishyPressable from "../components/SquishyPressable";
+import StatusPill from "../components/StatusPill";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
+import { useYearGoal } from "../context/YearGoalContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { loggedAtLabel } from "../domain/dates";
+import {
+  formatGoalDate,
+  formatGoalDeadline,
+  formatHours,
+  goalPaceHint,
+} from "../domain/yearGoal";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "MemberDetail">;
@@ -54,6 +62,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
   } = useAppState();
 
   const { issueEnrollmentGrant } = useAuth();
+  const { currentPeriod, progressFor } = useYearGoal();
 
   const [removeOpen, setRemoveOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -104,6 +113,20 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   const entries = hoursFor(member.id);
   const totalHours = entries.reduce((sum, entry) => sum + entry.hours, 0);
+  const goal = progressFor(member.id);
+  const goalHint = goalPaceHint(goal, currentPeriod);
+  const goalStatusText = goal.met
+    ? goal.status === "ended"
+      ? `Goal met before the period ended ${formatGoalDate(currentPeriod.endDate)}.`
+      : "Goal met for this period."
+    : goal.status === "upcoming"
+    ? `Period starts ${formatGoalDate(currentPeriod.startDate)}.`
+    : goal.status === "ended"
+    ? `Short by ${formatHours(goal.shortfall)} hrs when the period ended ${formatGoalDate(
+        currentPeriod.endDate
+      )}.`
+    : `Short by ${formatHours(goal.shortfall)} hrs · ${goalHint.text}`;
+  const goalWarning = !goal.met && goal.status !== "upcoming";
 
   const byProject = entries.reduce<{ label: string; hours: number }[]>((rows, entry) => {
     const label =
@@ -164,6 +187,33 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         <View style={styles.HoursCard}>
           <AnimatedNumber value={totalHours} style={styles.HoursValue} />
           <Text style={styles.HoursLabel}>Hours logged</Text>
+        </View>
+
+        <Text style={styles.SectionLabel}>Year goal</Text>
+
+        <View style={styles.GoalCard}>
+          <View style={styles.GoalHeader}>
+            <View style={styles.GoalCountRow}>
+              <AnimatedNumber value={goal.hours} style={styles.GoalHours} />
+              <Text style={styles.GoalOf}>
+                {" "}
+                of {formatHours(goal.requiredHours)} hrs
+              </Text>
+            </View>
+
+            {goal.met && <StatusPill status="goal" />}
+          </View>
+
+          <ProgressBar
+            value={goal.fraction}
+            style={styles.CardTrack}
+            fillStyle={[styles.CardFill, goal.met && styles.GoalFillMet]}
+          />
+
+          <Text style={styles.GoalDeadline}>{formatGoalDeadline(currentPeriod)}</Text>
+          <Text style={[styles.GoalStatus, goalWarning && styles.GoalStatusWarning]}>
+            {goalStatusText}
+          </Text>
         </View>
 
         <Text style={styles.SectionLabel}>Hours by project</Text>
@@ -469,6 +519,51 @@ const styles = StyleSheet.create({
     letterSpacing: 0.6,
     textTransform: "uppercase",
     marginTop: 2,
+  },
+  GoalCard: {
+    backgroundColor: Colors.card,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  GoalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  GoalCountRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexShrink: 1,
+  },
+  GoalHours: {
+    color: Colors.text,
+    fontSize: 24,
+    fontWeight: "700",
+  },
+  GoalOf: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+  },
+  GoalFillMet: {
+    backgroundColor: Colors.success,
+  },
+  GoalDeadline: {
+    color: Colors.text,
+    fontSize: 13,
+    fontWeight: "600",
+    marginTop: 10,
+  },
+  GoalStatus: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 4,
+  },
+  GoalStatusWarning: {
+    color: Colors.danger,
+    fontWeight: "600",
   },
   SectionLabel: {
     color: Colors.secondaryText,
