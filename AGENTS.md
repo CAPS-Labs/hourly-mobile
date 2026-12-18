@@ -123,7 +123,7 @@
   - expose a visible state and close callback
   - handle pressed states and dismiss behavior consistently
   - avoid losing unsaved edits or reporting success before persistence
-- Keep organization-wide events distinct from project shifts. An organization-wide event has `projectId: null` and normally `spots: 0`.
+- Keep organization-wide events distinct from project shifts. An organization-wide event has `projectId: null`. Unlike project shifts, events do not have spots for users to sign up.
 - Calendar and event labels must be derived from `Opportunity.startsAt` and `endsAt`.
 - Preserve the app's existing bottom-tab and nested-stack behavior. Use nested navigation params correctly and avoid navigation calls that bypass typed route names.
 
