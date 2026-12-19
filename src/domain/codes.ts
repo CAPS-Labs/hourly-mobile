@@ -68,6 +68,14 @@ export function parseCodePayload(raw: string): CodePayload | null {
 }
 
 /**
+ * The QR an administrator or a volunteer draws for an enrollment grant (C3.2):
+ * the host the phone must confirm, and the twelve characters it redeems.
+ */
+export function buildEnrollPayload(code: string, host: string): string {
+  return `hourly-enroll:1?host=${encodeURIComponent(host)}&code=${encodeURIComponent(normalizeCode(code))}`;
+}
+
+/**
  * Twelve characters, forgivingly: case does not matter, I/L read as 1, O as 0,
  * U as V, and hyphens and spaces are ignored (C2.1).
  */
