@@ -4,7 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import QRCode from "react-native-qrcode-svg";
 
 import { Colors } from "../constants/colors";
-import { formatCode } from "../domain/codes";
+import { buildEnrollPayload, formatCode } from "../domain/codes";
 
 /** How long the button says "Copied" before it goes back to "Copy code". */
 const COPIED_MS = 2000;
@@ -23,13 +23,17 @@ type Props = {
 
 /**
  * The issued code, grouped for reading aloud, with what to do with it. When
- * the phone knows its organization host, the same code is also shown as a QR
- * that a signed-out phone can scan.
+ * the phone knows its organization host, the same code is also shown as the
+ * enrollment QR (`hourly-enroll:1`) that a signed-out phone scans; the mock
+ * server redeems the code and the scanned payload through the same door.
  */
 export default function SignInCodeCard({ code, personName, host, meta, hint }: Props) {
   const qrHost = host?.trim() ?? "";
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bumped whenever the code changes or the card unmounts, so a copy that
+  // finishes late cannot mark the new code as copied.
+  const copyAttempt = useRef(0);
 
   const clearResetTimer = () => {
     if (resetTimer.current) {
@@ -40,14 +44,25 @@ export default function SignInCodeCard({ code, personName, host, meta, hint }: P
 
   // A new code is not the code that was copied, so the button starts over.
   useEffect(() => {
+    copyAttempt.current += 1;
     setCopied(false);
     clearResetTimer();
-    return clearResetTimer;
+    return () => {
+      copyAttempt.current += 1;
+      clearResetTimer();
+    };
   }, [code]);
 
   const copyCode = async () => {
+    const attempt = ++copyAttempt.current;
+
     try {
       const didCopy = await Clipboard.setStringAsync(formatCode(code));
+
+      // A newer code or an unmount happened while the clipboard write ran.
+      if (attempt !== copyAttempt.current) {
+        return;
+      }
 
       // Some browsers refuse clipboard access without an error. Leave the
       // label unchanged so the admin does not think the code was copied.
@@ -58,6 +73,10 @@ export default function SignInCodeCard({ code, personName, host, meta, hint }: P
       setCopied(true);
       clearResetTimer();
       resetTimer.current = setTimeout(() => {
+        if (attempt !== copyAttempt.current) {
+          return;
+        }
+
         setCopied(false);
         resetTimer.current = null;
       }, COPIED_MS);
@@ -75,7 +94,7 @@ export default function SignInCodeCard({ code, personName, host, meta, hint }: P
       {!!qrHost && (
         <View style={styles.QRWrap}>
           <QRCode
-            value={`hourly-signin:1?code=${code}&host=${encodeURIComponent(qrHost)}`}
+            value={buildEnrollPayload(code, qrHost)}
             size={168}
             backgroundColor="#ffffff"
             color="#000000"

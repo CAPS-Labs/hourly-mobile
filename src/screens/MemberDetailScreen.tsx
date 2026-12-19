@@ -231,8 +231,8 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
         <Text style={styles.SectionHint}>
           {isSelf
-            ? "If you are signed out, make a code and keep it somewhere safe. It signs in only your account, works once, and expires an hour after it is made. It works only on this phone."
-            : `If ${member.name} is signed out, make a code and show it to them to scan or type. It signs in only their account, works once, and expires an hour after it is made. It works only on this phone, where the code is made.`}
+            ? "If you are signed out, make a code and keep it somewhere safe. It signs in only your account, works once, and expires an hour after it is made."
+            : `If ${member.name} is signed out, make a code and show it to them to scan or type. It signs in only their account, works once, and expires an hour after it is made.`}
         </Text>
 
         {!!grantError && <Text style={styles.CodeError}>{grantError}</Text>}
@@ -245,8 +245,8 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             meta="One use only · expires an hour after it was made"
             hint={
               isSelf
-                ? "Type or scan it on this phone. Making another code replaces this one."
-                : `Read it aloud or let ${member.name} scan it on this phone. Making another code replaces this one.`
+                ? "Type or scan it to sign in. Making another code replaces this one."
+                : `Read it aloud or let ${member.name} scan the QR code. Making another code replaces this one.`
             }
           />
         )}
