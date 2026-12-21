@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Pressable,
   ScrollView,
@@ -12,11 +13,14 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
@@ -55,6 +59,7 @@ export default function AdmitScreen({ navigation }: Props) {
     issueEnrollmentGrant,
   } = useAuth();
   const { showToast } = useToast();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [minutes, setMinutes] = useState(DURATIONS[0].minutes);
   const [placesInput, setPlacesInput] = useState("20");
@@ -222,10 +227,17 @@ export default function AdmitScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <Pressable
@@ -283,8 +295,10 @@ export default function AdmitScreen({ navigation }: Props) {
             <TextInput
               value={placesInput}
               onChangeText={setPlacesInput}
+              onFocus={handleInputFocus}
               placeholder="20"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               keyboardType="numeric"
               accessibilityLabel="Enter the number of places in this room"
               style={styles.FieldInput}
@@ -446,6 +460,7 @@ export default function AdmitScreen({ navigation }: Props) {
           </Text>
         </Pressable>
       </ScrollView>
+      <KeyboardDismissBar />
 
       <Modal
         visible={pickerOpen}
@@ -485,7 +500,7 @@ export default function AdmitScreen({ navigation }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

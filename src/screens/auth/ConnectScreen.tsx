@@ -1,10 +1,20 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import { normalizeHostInput } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Connect">;
@@ -16,6 +26,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Connect">;
  */
 export default function ConnectScreen({ navigation }: Props) {
   const { host, connect } = useAuth();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [address, setAddress] = useState(host ?? "");
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -55,10 +66,16 @@ export default function ConnectScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -134,8 +151,10 @@ export default function ConnectScreen({ navigation }: Props) {
             <TextInput
               value={address}
               onChangeText={setAddress}
+              onFocus={handleInputFocus}
               placeholder="pantry.example"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
@@ -164,6 +183,7 @@ export default function ConnectScreen({ navigation }: Props) {
           </>
         )}
       </ScrollView>
-    </View>
+      <KeyboardDismissBar />
+    </KeyboardAvoidingView>
   );
 }

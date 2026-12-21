@@ -1,9 +1,20 @@
 import React, { useState } from "react";
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Register">;
@@ -19,6 +30,7 @@ const DEVICE_LABEL =
 export default function RegisterScreen({ navigation, route }: Props) {
   const { ticket } = route.params;
   const { beginRegistration } = useAuth();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -58,10 +70,16 @@ export default function RegisterScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -90,8 +108,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={firstName}
           onChangeText={setFirstName}
+          onFocus={handleInputFocus}
           placeholder="Dee"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -103,8 +123,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={lastName}
           onChangeText={setLastName}
+          onFocus={handleInputFocus}
           placeholder="Okafor"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -117,8 +139,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <TextInput
           value={deviceLabel}
           onChangeText={setDeviceLabel}
+          onFocus={handleInputFocus}
           placeholder="Dee's phone"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCorrect={false}
           accessibilityLabel="Enter device name"
           style={styles.FieldInput}
@@ -145,6 +169,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
       </ScrollView>
-    </View>
+      <KeyboardDismissBar />
+    </KeyboardAvoidingView>
   );
 }
