@@ -1,15 +1,26 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 
 import CalendarMonth from "../components/CalendarMonth";
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import TimeField from "../components/TimeField";
 import type { TimeValue } from "../components/TimeField";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { canManageProject, isAdmin } from "../domain/access";
 import { combineDateAndTime, dateKeyOf, startOfMonth } from "../domain/dates";
 import type { Opportunity } from "../types/models";
@@ -48,6 +59,7 @@ export default function OpportunityEditorScreen() {
   const navigation = useNavigation();
   const route = useRoute<EditorRoute>();
   const { showToast } = useToast();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const editing: Opportunity | null =
     opportunities.find((entry) => entry.id === route.params?.eventId) ?? null;
@@ -167,10 +179,16 @@ export default function OpportunityEditorScreen() {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -236,8 +254,10 @@ export default function OpportunityEditorScreen() {
         <TextInput
           value={title}
           onChangeText={setTitle}
+          onFocus={handleInputFocus}
           placeholder={organizationWide ? "e.g. Fall Volunteer Meeting" : "e.g. Saturday Morning Shift"}
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           autoCorrect={false}
           style={styles.FieldInput}
         />
@@ -269,8 +289,10 @@ export default function OpportunityEditorScreen() {
         <TextInput
           value={where}
           onChangeText={setWhere}
+          onFocus={handleInputFocus}
           placeholder="Community Center Lobby"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           style={styles.FieldInput}
         />
 
@@ -280,8 +302,10 @@ export default function OpportunityEditorScreen() {
             <TextInput
               value={spotsInput}
               onChangeText={setSpotsInput}
+              onFocus={handleInputFocus}
               placeholder="Number of members needed"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               keyboardType="numeric"
               style={styles.FieldInput}
             />
@@ -316,7 +340,8 @@ export default function OpportunityEditorScreen() {
           </Text>
         )}
       </ScrollView>
-    </View>
+      <KeyboardDismissBar />
+    </KeyboardAvoidingView>
   );
 }
 

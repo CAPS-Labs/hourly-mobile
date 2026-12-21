@@ -1,9 +1,21 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
+import KeyboardDismissBar from "./KeyboardDismissBar";
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { memberProjects } from "../domain/access";
 
 /** The selector row for work that never became a posted project. */
@@ -30,6 +42,7 @@ type SubmitHoursModalProps = {
 export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHoursModalProps) {
   const { organization, projects, projectMemberships, submitHours } = useAppState();
   const { showToast } = useToast();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [hoursInput, setHoursInput] = useState("");
   const [notesInput, setNotesInput] = useState("");
@@ -130,7 +143,18 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       transparent={false}
       onRequestClose={close}
     >
-      <View style={styles.Screen}>
+      <KeyboardAvoidingView
+        style={styles.Screen}
+        behavior="padding"
+        keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+      >
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.Content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <Text style={styles.Title}>Submit Hours</Text>
         <Text style={styles.Subtitle}>
           Log time served with {organization.name}.
@@ -140,8 +164,10 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         <TextInput
           value={hoursInput}
           onChangeText={setHoursInput}
+          onFocus={handleInputFocus}
           placeholder="Number of hours"
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           keyboardType="numeric"
           style={styles.FieldInput}
         />
@@ -162,8 +188,10 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
             <TextInput
               value={projectNameInput}
               onChangeText={setProjectNameInput}
+              onFocus={handleInputFocus}
               placeholder="e.g. Shelter bake sale"
               placeholderTextColor="#777"
+              keyboardAppearance="dark"
               autoCapitalize="words"
               autoCorrect={false}
               accessibilityLabel="Enter project name"
@@ -176,10 +204,12 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         <TextInput
           value={notesInput}
           onChangeText={setNotesInput}
+          onFocus={handleInputFocus}
           placeholder={
             unpostedSelected ? "What the work was" : "Anything worth recording (optional)"
           }
           placeholderTextColor="#777"
+          keyboardAppearance="dark"
           style={[styles.FieldInput, styles.NotesInput]}
         />
 
@@ -208,7 +238,9 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         >
           <Text style={styles.ButtonGhostText}>Cancel</Text>
         </Pressable>
-      </View>
+        </ScrollView>
+        <KeyboardDismissBar />
+      </KeyboardAvoidingView>
 
       <Modal
         visible={pickerVisible}
@@ -284,6 +316,9 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  Content: {
+    flexGrow: 1,
     padding: 20,
     paddingTop: 60,
   },
