@@ -218,6 +218,7 @@ export default function AdmitScreen({ navigation }: Props) {
 
       setGrant(issued);
       setGrantName(member.name);
+      showToast(`Sign-in code made for ${member.name}`);
     } catch {
       setGrantError("The code couldn't be made. Try again.");
     } finally {
@@ -436,8 +437,10 @@ export default function AdmitScreen({ navigation }: Props) {
         {!!grant && (
           <SignInCodeCard
             code={grant.code}
+            personName={grantName}
+            host={siteHost}
             meta="One use only · expires an hour after it was made"
-            hint={`Read it aloud to ${grantName}. Making another code replaces this one.`}
+            hint={`Read it aloud to ${grantName} or let them scan the QR code. Making another code replaces this one.`}
           />
         )}
 

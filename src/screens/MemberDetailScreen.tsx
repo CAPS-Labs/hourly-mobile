@@ -21,6 +21,7 @@ import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
 import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import SignInCodeCard from "../components/SignInCodeCard";
+import { useToast } from "../components/Toast";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
 
@@ -45,6 +46,8 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
     viewerId,
   } = useAppState();
 
+  const { host, session, issueEnrollmentGrant } = useAuth();
+  const { showToast } = useToast();
   const { issueEnrollmentGrant } = useAuth();
   const { handleInputFocus } = useScrollToFocusedInput();
 
@@ -120,6 +123,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   const isSelf = member.id === viewerId;
   const canRemove = confirmText.trim().toLowerCase() === "confirm";
+  const siteHost = session?.host ?? host ?? "";
 
   const createGrant = async () => {
     setCreatingGrant(true);
@@ -133,6 +137,7 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
       });
 
       setGrant(issued);
+      showToast(`Sign-in code made for ${member.name}`);
     } catch {
       setGrantError("The code couldn't be made. Try again.");
     } finally {
@@ -240,8 +245,8 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
         <Text style={styles.SectionHint}>
           {isSelf
-            ? "If you are signed out, make a code and keep it somewhere safe. It signs in only your account, works once, and expires an hour after it is made. It works only on this phone."
-            : `If ${member.name} is signed out, make a code and read it to them. It signs in only their account, works once, and expires an hour after it is made. It works only on this phone, where the code is made.`}
+            ? "If you are signed out, make a code and keep it somewhere safe. It signs in only your account, works once, and expires an hour after it is made."
+            : `If ${member.name} is signed out, make a code and show it to them to scan or type. It signs in only their account, works once, and expires an hour after it is made.`}
         </Text>
 
         {!!grantError && <Text style={styles.CodeError}>{grantError}</Text>}
@@ -249,11 +254,13 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         {!!grant && (
           <SignInCodeCard
             code={grant.code}
+            personName={member.name}
+            host={siteHost}
             meta="One use only · expires an hour after it was made"
             hint={
               isSelf
-                ? "Type it on this phone. Making another code replaces this one."
-                : `Read it aloud to ${member.name}, who enters it on this phone. Making another code replaces this one.`
+                ? "Type or scan it to sign in. Making another code replaces this one."
+                : `Read it aloud or let ${member.name} scan the QR code. Making another code replaces this one.`
             }
           />
         )}
