@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
 import GlowInput from "./GlowInput";
+import KeyboardDismissBar from "./KeyboardDismissBar";
 import MorphButton from "./MorphButton";
 import SheetModal from "./SheetModal";
 import SquishyPressable from "./SquishyPressable";
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { hapticError, hapticSuccess } from "../utils/haptics";
 import { memberProjects } from "../domain/access";
 
@@ -43,6 +46,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
   const { organization, projects, projectMemberships, submitHours } = useAppState();
   const { showToast } = useToast();
   const reduceMotion = useReducedMotion();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [submitted, setSubmitted] = useState(false);
   const [popKey, setPopKey] = useState(0);
@@ -174,6 +178,18 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       onRequestClose={close}
       sheetStyle={styles.Screen}
     >
+      <KeyboardAvoidingView
+        style={styles.Screen}
+        behavior="padding"
+        keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+      >
+        <ScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.Content}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
         <Text style={styles.Title}>Submit Hours</Text>
         <Text style={styles.Subtitle}>
           Log time served with {organization.name}.
@@ -183,8 +199,10 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         <GlowInput
           value={hoursInput}
           onChangeText={setHoursInput}
+          onFocus={handleInputFocus}
           placeholder="Number of hours"
           placeholderTextColor={Colors.textMuted}
+          keyboardAppearance="dark"
           keyboardType="numeric"
           style={styles.FieldInput}
         />
@@ -208,8 +226,10 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
             <GlowInput
               value={projectNameInput}
               onChangeText={setProjectNameInput}
+              onFocus={handleInputFocus}
               placeholder="e.g. Shelter bake sale"
               placeholderTextColor={Colors.textMuted}
+              keyboardAppearance="dark"
               autoCapitalize="words"
               autoCorrect={false}
               accessibilityLabel="Enter project name"
@@ -222,10 +242,12 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         <GlowInput
           value={notesInput}
           onChangeText={setNotesInput}
+          onFocus={handleInputFocus}
           placeholder={
             unpostedSelected ? "What the work was" : "Anything worth recording (optional)"
           }
           placeholderTextColor={Colors.textMuted}
+          keyboardAppearance="dark"
           style={[styles.FieldInput, styles.NotesInput]}
         />
 
@@ -256,6 +278,9 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         >
           <Text style={styles.ButtonGhostText}>Cancel</Text>
         </SquishyPressable>
+        </ScrollView>
+        <KeyboardDismissBar />
+      </KeyboardAvoidingView>
 
       <SheetModal
         visible={pickerVisible}
@@ -326,6 +351,9 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  Content: {
+    flexGrow: 1,
     padding: 20,
     paddingTop: 60,
   },

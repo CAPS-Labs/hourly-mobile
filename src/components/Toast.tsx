@@ -293,6 +293,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           opacity.stopAnimation();
           translateX.stopAnimation();
           translateY.stopAnimation();
+          // An interrupted entry fade must not leave the toast faint.
+          opacity.setValue(1);
         },
         onPanResponderMove: (_, gesture) => {
           if (reduceMotion) {

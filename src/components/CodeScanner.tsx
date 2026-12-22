@@ -23,8 +23,13 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
   const [scanned, setScanned] = useState(false);
 
   useEffect(() => {
-    if (!visible) {
+    if (visible) {
       setScanned(false);
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) {
       return;
     }
 
@@ -34,7 +39,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
   }, [permission, requestPermission, visible]);
 
   const handleScanned = ({ data }: { data: string }) => {
-    if (scanned) {
+    if (scanned || !visible) {
       return;
     }
 
@@ -55,7 +60,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
               style={StyleSheet.absoluteFill}
               facing="back"
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-              onBarcodeScanned={scanned ? undefined : handleScanned}
+              onBarcodeScanned={scanned || !visible ? undefined : handleScanned}
             />
 
             <View style={styles.Overlay}>

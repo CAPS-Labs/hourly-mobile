@@ -183,17 +183,13 @@ export default function TabBar({ state, descriptors, navigation }: BottomTabBarP
               : options.title ?? route.name;
 
           const onPress = () => {
-            if (focused) {
-              return;
-            }
-
             const event = navigation.emit({
               type: "tabPress",
               target: route.key,
               canPreventDefault: true,
             });
 
-            if (!event.defaultPrevented) {
+            if (!focused && !event.defaultPrevented) {
               navigation.navigate(route.name, route.params);
             }
           };

@@ -1,14 +1,22 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import GlowInput from "../../components/GlowInput";
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import SquishyPressable from "../../components/SquishyPressable";
 import { Colors } from "../../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import { normalizeHostInput } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Connect">;
@@ -20,6 +28,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Connect">;
  */
 export default function ConnectScreen({ navigation }: Props) {
   const { host, connect } = useAuth();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [address, setAddress] = useState(host ?? "");
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -59,10 +68,16 @@ export default function ConnectScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <TopFadeScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -130,8 +145,10 @@ export default function ConnectScreen({ navigation }: Props) {
             <GlowInput
               value={address}
               onChangeText={setAddress}
+              onFocus={handleInputFocus}
               placeholder="pantry.example"
               placeholderTextColor={Colors.textMuted}
+              keyboardAppearance="dark"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
@@ -155,6 +172,7 @@ export default function ConnectScreen({ navigation }: Props) {
           </>
         )}
       </TopFadeScrollView>
-    </View>
+      <KeyboardDismissBar />
+    </KeyboardAvoidingView>
   );
 }

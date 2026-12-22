@@ -1,6 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { MEMBERS } from "./mockData";
+import { normalizeCode } from "../domain/codes";
+import { enrollmentGrantRepository } from "./enrollmentGrantRepository";
+import { CURRENT_USER_ID, MEMBERS } from "./mockData";
+import type { OrganizationRole } from "../types/models";
 
 /**
  * Stand-in for the server's side of enrollment and sign-in, the way mockData
@@ -52,6 +55,59 @@ const MEMBER_COUNTER_KEY = "hourly.memberCounter.v1";
 /** The first free number after the roll the app ships with. */
 function firstFreeNumber() {
   return MEMBERS.reduce((max, member) => Math.max(max, Number(member.id)), 0) + 1;
+}
+
+/** The account a redeemed enrollment code names. */
+export type MockEnrollmentAccount = {
+  userId: string;
+  displayName: string;
+  role: OrganizationRole;
+  host: string;
+};
+
+/**
+ * The stand-in server's enrollment door, the same for a typed code and a
+ * scanned QR: both arrive here as the code plus the host the phone confirmed
+ * (C2). Seeded phones are already enrolled; any other code must be a live
+ * single-use grant issued for that host. Returns null when the code cannot be
+ * used, so the caller gives one message covering spent, expired and unknown.
+ */
+export async function redeemMockEnrollment(
+  rawCode: string,
+  host: string
+): Promise<MockEnrollmentAccount | null> {
+  const code = normalizeCode(rawCode);
+
+  if (code === normalizeCode(MOCK_MEMBER.code)) {
+    return {
+      userId: CURRENT_USER_ID,
+      displayName: MOCK_MEMBER.displayName,
+      role: MOCK_MEMBER.role,
+      host,
+    };
+  }
+
+  if (code === normalizeCode(MOCK_COORDINATOR.code)) {
+    return {
+      userId: MOCK_COORDINATOR.userId,
+      displayName: MOCK_COORDINATOR.displayName,
+      role: MOCK_COORDINATOR.role,
+      host,
+    };
+  }
+
+  const grant = await enrollmentGrantRepository.redeem(code, host);
+
+  if (!grant) {
+    return null;
+  }
+
+  return {
+    userId: grant.userId,
+    displayName: grant.displayName,
+    role: grant.role,
+    host: grant.host,
+  };
 }
 
 /**

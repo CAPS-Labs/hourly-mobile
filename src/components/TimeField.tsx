@@ -1,10 +1,13 @@
 import React, { useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
 
+import KeyboardDismissBar from "./KeyboardDismissBar";
 import { Colors } from "../constants/colors";
 import GlowInput from "./GlowInput";
 import SheetModal from "./SheetModal";
 import SquishyPressable from "./SquishyPressable";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { hapticTick } from "../utils/haptics";
 
 export type TimeValue = {
@@ -54,18 +57,11 @@ function toHour24(hour12: number, meridiem: Meridiem): number {
   return (hour12 % 12) + (meridiem === "PM" ? 12 : 0);
 }
 
-/** Round a typed minute to the nearest step, so the wheel can show it. */
-function roundToStep(minute: number): number {
-  const rounded = Math.round(minute / MINUTE_STEP) * MINUTE_STEP;
-
-  return rounded === 60 ? 60 - MINUTE_STEP : rounded;
-}
-
 /**
  * Read a typed time. Accepts "9", "9:30", "930", "9:30 pm" and "21:30".
  * An hour on its own gets minute 00. An hour of 1 to 12 with no AM or PM keeps
  * the meridiem the wheel already shows, so "9" on an evening shift stays PM.
- * Minutes are rounded to the five-minute step the wheel offers.
+ * Minutes are kept exactly as typed, so 11:26 stays 11:26.
  */
 function parseTime(input: string, fallback: Meridiem): TimeValue | null {
   const text = input.trim().toLowerCase().replace(/\s+/g, "");
@@ -119,7 +115,7 @@ function parseTime(input: string, fallback: Meridiem): TimeValue | null {
     return null;
   }
 
-  return { hour: hour24, minute: roundToStep(minute) };
+  return { hour: hour24, minute };
 }
 
 /** Only the part of a scroll view this sheet uses. */
@@ -143,11 +139,13 @@ function scrollToEntry(handle: ScrollHandle, offsets: OffsetMap, entry: number) 
  * and both write the same selected time.
  */
 export default function TimeField({ value, onChange, label }: Props) {
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
   const [open, setOpen] = useState(false);
   const [hour, setHour] = useState(value.hour);
   const [minute, setMinute] = useState(value.minute);
   const [typed, setTyped] = useState("");
   const [typedError, setTypedError] = useState<string | null>(null);
+  const typedFromWheel = useRef(false);
 
   const hourScroll = useRef<Scrollable | null>(null);
   const minuteScroll = useRef<Scrollable | null>(null);
@@ -159,6 +157,7 @@ export default function TimeField({ value, onChange, label }: Props) {
     setMinute(value.minute);
     setTyped("");
     setTypedError(null);
+    typedFromWheel.current = false;
     setOpen(true);
   };
 
@@ -169,15 +168,16 @@ export default function TimeField({ value, onChange, label }: Props) {
 
   const meridiem = meridiemOf(hour);
   const hour12 = hour12Of(hour);
-  // A stored time can be on any minute; keep that minute selectable rather
-  // than silently rounding somebody's shift.
-  const minutes = Array.from(new Set([...STEP_MINUTES, value.minute])).sort(
+  // A stored or typed time can be on any minute; keep that minute selectable
+  // rather than silently rounding somebody's shift.
+  const minutes = Array.from(new Set([...STEP_MINUTES, value.minute, minute])).sort(
     (left, right) => left - right
   );
 
   /** The typed text rewrites the wheel value once it reads as a time. */
   const changeTyped = (text: string, showError: boolean) => {
     setTyped(text);
+    typedFromWheel.current = false;
     const trimmed = text.trim();
 
     if (trimmed === "") {
@@ -204,6 +204,7 @@ export default function TimeField({ value, onChange, label }: Props) {
       void hapticTick();
     }
     setHour(next);
+    typedFromWheel.current = true;
     setTyped(formatTime({ hour: next, minute }));
     setTypedError(null);
   };
@@ -213,6 +214,7 @@ export default function TimeField({ value, onChange, label }: Props) {
       void hapticTick();
     }
     setMinute(entry);
+    typedFromWheel.current = true;
     setTyped(formatTime({ hour, minute: entry }));
     setTypedError(null);
   };
@@ -223,8 +225,21 @@ export default function TimeField({ value, onChange, label }: Props) {
       void hapticTick();
     }
     setHour(next);
+    typedFromWheel.current = true;
     setTyped(formatTime({ hour: next, minute }));
     setTypedError(null);
+  };
+
+  /** Check the typed text when the field loses focus or the keyboard closes. */
+  const confirmTyped = () => {
+    if (typedFromWheel.current) {
+      // The wheel wrote this text, so keep its exact minute.
+      typedFromWheel.current = false;
+      setTypedError(null);
+      return;
+    }
+
+    changeTyped(typed, true);
   };
 
   const sheetTime = formatTime({ hour, minute });
@@ -249,6 +264,19 @@ export default function TimeField({ value, onChange, label }: Props) {
         containerStyle={styles.Backdrop}
         sheetStyle={styles.Sheet}
       >
+        <KeyboardAvoidingView
+          style={styles.ModalRoot}
+          behavior="padding"
+          keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+        >
+          <ScrollView
+            ref={scrollRef}
+            style={styles.SheetScroll}
+            contentContainerStyle={styles.SheetContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+          >
             <Text style={styles.SheetTitle}>{label}</Text>
             <Text style={styles.SheetValue}>{sheetTime}</Text>
 
@@ -259,6 +287,8 @@ export default function TimeField({ value, onChange, label }: Props) {
                   ref={(node) => {
                     hourScroll.current = node as unknown as Scrollable | null;
                   }}
+                  keyboardDismissMode="on-drag"
+                  keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                   style={styles.ColumnList}
                 >
@@ -291,6 +321,8 @@ export default function TimeField({ value, onChange, label }: Props) {
                   ref={(node) => {
                     minuteScroll.current = node as unknown as Scrollable | null;
                   }}
+                  keyboardDismissMode="on-drag"
+                  keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
                   style={styles.ColumnList}
                 >
@@ -355,14 +387,17 @@ export default function TimeField({ value, onChange, label }: Props) {
             <GlowInput
               value={typed}
               onChangeText={(text) => changeTyped(text, false)}
-              onBlur={() => changeTyped(typed, true)}
-              onSubmitEditing={() => changeTyped(typed, true)}
+              onFocus={handleInputFocus}
+              onBlur={confirmTyped}
+              onSubmitEditing={confirmTyped}
               placeholder={sheetTime}
               placeholderTextColor={Colors.textMuted}
+              keyboardAppearance="dark"
               accessibilityLabel={`Type a ${label.toLowerCase()}`}
               autoCorrect={false}
               autoCapitalize="none"
               returnKeyType="done"
+              hasError={typedError !== null}
               style={[styles.TypedInput, typedError !== null && styles.TypedInputError]}
             />
             {typedError !== null && (
@@ -388,6 +423,9 @@ export default function TimeField({ value, onChange, label }: Props) {
             >
               <Text style={styles.GhostButtonText}>Cancel</Text>
             </SquishyPressable>
+          </ScrollView>
+          <KeyboardDismissBar />
+        </KeyboardAvoidingView>
       </SheetModal>
     </>
   );
@@ -413,15 +451,25 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 12,
   },
+  ModalRoot: {
+    flexShrink: 1,
+  },
   Backdrop: {
     flex: 1,
     justifyContent: "flex-end",
     backgroundColor: Colors.backdrop,
   },
   Sheet: {
+    maxHeight: "100%",
     backgroundColor: Colors.surfaceSheet,
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
+    overflow: "hidden",
+  },
+  SheetScroll: {
+    flexShrink: 1,
+  },
+  SheetContent: {
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 32,

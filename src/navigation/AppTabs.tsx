@@ -1,5 +1,5 @@
-import React, { useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import type { NavigatorScreenParams } from "@react-navigation/native";
@@ -28,8 +28,6 @@ export type AppTabsParamList = {
 
 const Tab = createBottomTabNavigator<AppTabsParamList>();
 
-const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
-
 /**
  * Bottom-tab shell of the signed-in app. It is only mounted by RootNavigation
  * once a session is active, and remounts when the viewer's role changes so the
@@ -50,6 +48,29 @@ export default function AppTabs() {
     }
     lastFocusedTab.current = name;
   };
+  // On Android the keyboard can leave the tab bar sitting above it. Hide the
+  // bar while the keyboard is open so it never covers the form.
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") {
+      return;
+    }
+
+    setKeyboardVisible(Keyboard.isVisible());
+    const showSubscription = Keyboard.addListener("keyboardDidShow", () => setKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => setKeyboardVisible(false));
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, []);
+
+  const renderTabBar = useCallback(
+    (props: BottomTabBarProps) => (keyboardVisible ? null : <TabBar {...props} />),
+    [keyboardVisible]
+  );
 
   return (
     <InlineAccountPresenceContext.Provider value={setInlineAccountVisible}>

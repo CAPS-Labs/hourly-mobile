@@ -37,9 +37,13 @@ export default function SignUpConflictModal({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    setConfirmed(false);
     if (conflicts) {
       setShownConflicts(conflicts);
-      setConfirmed(false);
     }
   }, [conflicts]);
 
@@ -54,6 +58,15 @@ export default function SignUpConflictModal({
   );
 
   const visibleConflicts = conflicts ?? shownConflicts;
+
+  const handleCancel = () => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    setConfirmed(false);
+    onCancel();
+  };
 
   const handleConfirm = () => {
     if (!conflicts || confirmed) {
@@ -78,7 +91,7 @@ export default function SignUpConflictModal({
   return (
     <SheetModal
       visible={!!conflicts}
-      onRequestClose={onCancel}
+      onRequestClose={handleCancel}
       containerStyle={styles.Backdrop}
       sheetStyle={styles.Card}
     >
@@ -112,7 +125,7 @@ export default function SignUpConflictModal({
       </SquishyPressable>
 
       <SquishyPressable
-        onPress={onCancel}
+        onPress={handleCancel}
         accessibilityRole="button"
         accessibilityLabel="Cancel sign-up and keep my current schedule"
         style={styles.Cancel}

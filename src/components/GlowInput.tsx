@@ -20,6 +20,11 @@ const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 
 type FocusEvent = Parameters<NonNullable<TextInputProps["onFocus"]>>[0];
 
+type GlowInputProps = TextInputProps & {
+  /** Keeps the error border instead of blending to the green focus border. */
+  hasError?: boolean;
+};
+
 /**
  * TextInput wrapper used by every form. On focus the border blends to the
  * app's soft green and a quiet green glow fades in, instead of a hard browser
@@ -27,8 +32,8 @@ type FocusEvent = Parameters<NonNullable<TextInputProps["onFocus"]>>[0];
  * refs and focus/blur handlers are forwarded, and reduced motion snaps the
  * border and glow straight to their end state.
  */
-const GlowInput = forwardRef<TextInput, TextInputProps>(function GlowInput(
-  { style, onFocus, onBlur, keyboardAppearance, ...rest },
+const GlowInput = forwardRef<TextInput, GlowInputProps>(function GlowInput(
+  { style, onFocus, onBlur, keyboardAppearance, hasError = false, ...rest },
   ref
 ) {
   const reduceMotion = useReducedMotion();
@@ -60,13 +65,15 @@ const GlowInput = forwardRef<TextInput, TextInputProps>(function GlowInput(
   };
 
   const glowStyle = useAnimatedStyle(() => {
-    const borderColor = interpolateColor(
-      focus.value,
-      [0, 1],
-      [baseBorder, Colors.success]
-    );
-    const glow = focus.value * 0.45;
-    const radius = focus.value * 8;
+    const borderColor = hasError
+      ? baseBorder
+      : interpolateColor(
+          focus.value,
+          [0, 1],
+          [baseBorder, Colors.success]
+        );
+    const glow = hasError ? 0 : focus.value * 0.45;
+    const radius = hasError ? 0 : focus.value * 8;
 
     if (Platform.OS === "web") {
       return {
@@ -82,7 +89,7 @@ const GlowInput = forwardRef<TextInput, TextInputProps>(function GlowInput(
       shadowRadius: radius,
       shadowOffset: { width: 0, height: 0 },
     };
-  }, [baseBorder]);
+  }, [baseBorder, hasError]);
 
   return (
     <AnimatedTextInput
