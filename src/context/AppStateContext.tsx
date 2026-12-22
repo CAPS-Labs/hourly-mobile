@@ -135,6 +135,11 @@ type AppState = {
     userId: string,
     status: AccessStatus | null
   ) => void;
+  /**
+   * Undo a membership decision, but only while it is still the latest one.
+   * Does nothing when a newer decision replaced it.
+   */
+  undoProjectDecision: (projectId: number, userId: string, decision: AccessStatus) => void;
   /** Give or take away the running of one project. */
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
@@ -793,6 +798,28 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [dropSignUps, projects]
   );
 
+  // Latest memberships for checks made from toast callbacks, which run outside
+  // the render that created them.
+  const membershipsRef = useRef(allProjectMemberships);
+  membershipsRef.current = allProjectMemberships;
+
+  const undoProjectDecision = useCallback(
+    (projectId: number, userId: string, decision: AccessStatus) => {
+      const existing = membershipsRef.current.find(
+        (entry) => entry.projectId === projectId && entry.userId === userId
+      );
+
+      // Undo only while this decision is still the latest one, so a later Add
+      // or other decision is never overwritten.
+      if (!existing || existing.status !== decision) {
+        return;
+      }
+
+      setProjectMembership(projectId, userId, "pending");
+    },
+    [setProjectMembership]
+  );
+
   const setCoordinator = useCallback(
     (projectId: number, userId: string, coordinator: boolean) => {
       const membership = allProjectMemberships.find(
@@ -1262,6 +1289,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     updateProject,
     membershipsFor,
     setProjectMembership,
+    undoProjectDecision,
     setCoordinator,
     setMemberRole,
     addMember,

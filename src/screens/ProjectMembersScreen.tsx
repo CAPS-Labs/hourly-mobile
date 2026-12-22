@@ -34,6 +34,7 @@ export default function ProjectMembersScreen() {
     members,
     membershipsFor,
     setProjectMembership,
+    undoProjectDecision,
     projectMemberships,
   } = useAppState();
   const { showToast } = useToast();
@@ -102,7 +103,7 @@ export default function ProjectMembersScreen() {
       "success",
       {
         label: "Undo",
-        onPress: () => setProjectMembership(project.id, entry.userId, "pending"),
+        onPress: () => undoProjectDecision(project.id, entry.userId, status),
       }
     );
   };

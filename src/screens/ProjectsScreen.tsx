@@ -70,6 +70,9 @@ export default function ProjectsScreen({ navigation }: Props) {
     { value: "open", label: "Open" },
   ];
 
+  // Losing the last project the viewer manages removes the Pending chip, so the
+  // list falls back to All instead of hiding every project.
+  const activeFilter = filter === "pending" && !managesAny ? "all" : filter;
   const search = query.trim().toLowerCase();
   const filteredRows = rows.filter((row) => {
     if (
@@ -79,22 +82,22 @@ export default function ProjectsScreen({ navigation }: Props) {
       return false;
     }
 
-    if (filter === "upcoming") {
+    if (activeFilter === "upcoming") {
       return row.upcoming.length > 0;
     }
 
-    if (filter === "pending") {
+    if (activeFilter === "pending") {
       return row.pendingCount > 0;
     }
 
-    if (filter === "open") {
+    if (activeFilter === "open") {
       return row.project.access === "open";
     }
 
     return true;
   });
 
-  const hasFilters = search.length > 0 || filter !== "all";
+  const hasFilters = search.length > 0 || activeFilter !== "all";
 
   const clearFilters = () => {
     setQuery("");
@@ -129,7 +132,7 @@ export default function ProjectsScreen({ navigation }: Props) {
         placeholder="Search projects"
         accessibilityLabel="Search projects by name or description"
         options={filterOptions}
-        selected={filter}
+        selected={activeFilter}
         onSelect={setFilter}
         style={styles.Filters}
       />

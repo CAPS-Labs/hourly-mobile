@@ -28,6 +28,7 @@ export default function RequestsScreen() {
     members,
     membershipsFor,
     setProjectMembership,
+    undoProjectDecision,
     projectMemberships,
   } = useAppState();
   const { showToast } = useToast();
@@ -89,7 +90,7 @@ export default function RequestsScreen() {
     setProjectMembership(projectId, userId, status);
     showToast(`${name} ${status === "approved" ? "approved for" : "denied for"} ${projectName}`, "success", {
       label: "Undo",
-      onPress: () => setProjectMembership(projectId, userId, "pending"),
+      onPress: () => undoProjectDecision(projectId, userId, status),
     });
   };
 

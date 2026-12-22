@@ -18,6 +18,7 @@ import {
 } from "react-native";
 
 import { Colors } from "../constants/colors";
+import { useAuth } from "../context/AuthContext";
 
 /** How long a plain message stays on screen before the next one shows. */
 const TOAST_MS = 3000;
@@ -70,6 +71,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const nextId = useRef(0);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
+  const { session } = useAuth();
+  const sessionId = session?.userId ?? null;
+  const lastSessionId = useRef(sessionId);
 
   const advance = useCallback(() => {
     const [next, ...rest] = queued.current;
@@ -121,6 +125,28 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     advance();
     run();
   }, [advance]);
+
+  // An Undo belongs to the session that showed it. Signing out clears the toast
+  // on screen and everything queued, so the action cannot run afterwards.
+  useEffect(() => {
+    if (lastSessionId.current === sessionId) {
+      return;
+    }
+
+    lastSessionId.current = sessionId;
+
+    if (sessionId === null) {
+      if (hideTimer.current) {
+        clearTimeout(hideTimer.current);
+        hideTimer.current = null;
+      }
+
+      visible.current = null;
+      queued.current = [];
+      opacity.setValue(0);
+      setCurrent(null);
+    }
+  }, [opacity, sessionId]);
 
   useEffect(() => {
     if (!current) {
