@@ -9,11 +9,10 @@ import React, {
 } from "react";
 
 import {
-  MOCK_COORDINATOR,
   MOCK_JOIN_REQUEST_HOURS,
-  MOCK_MEMBER,
   MOCK_POLLS_BEFORE_DECISION,
   newMemberId,
+  redeemMockEnrollment,
 } from "../data/mockAuth";
 import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
@@ -21,7 +20,7 @@ import { registrationRequestRepository } from "../data/registrationRequestReposi
 import type { RegistrationRequest } from "../data/registrationRequestRepository";
 import { roomCodeRepository } from "../data/roomCodeRepository";
 import type { RoomCode } from "../data/roomCodeRepository";
-import { CURRENT_ORGANIZATION, CURRENT_USER_ID, MEMBERS } from "../data/mockData";
+import { CURRENT_ORGANIZATION, MEMBERS } from "../data/mockData";
 import { sessionRepository } from "../data/sessionRepository";
 import { normalizeCode, normalizeHostInput, parseCodePayload } from "../domain/codes";
 import type { Organization, OrganizationRole } from "../types/models";
@@ -395,26 +394,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const targetHost = atHost ?? host ?? "";
       const normalized = normalizeCode(code);
 
-      // The administrator's and coordinator's own phones, enrolled before this
-      // build, so development can reach both sets of views. Nothing here lets a
-      // person pick a role: the account's stored one comes back with the code.
-      const seeded: { userId: string; displayName: string; role: OrganizationRole } | null =
-        normalized === normalizeCode(MOCK_MEMBER.code)
-          ? {
-              userId: CURRENT_USER_ID,
-              displayName: MOCK_MEMBER.displayName,
-              role: MOCK_MEMBER.role,
-            }
-          : normalized === normalizeCode(MOCK_COORDINATOR.code)
-            ? {
-                userId: MOCK_COORDINATOR.userId,
-                displayName: MOCK_COORDINATOR.displayName,
-                role: MOCK_COORDINATOR.role,
-              }
-            : null;
-
-      const account =
-        seeded ?? (await enrollmentGrantRepository.redeem(normalized, targetHost));
+      // The mock server's enrollment door handles a typed code and a scanned
+      // QR the same way: both arrive as the code plus the host this phone
+      // confirmed. Nothing here lets a person pick a role; the account's
+      // stored one comes back with the code.
+      const account = await redeemMockEnrollment(normalized, targetHost);
 
       if (!account) {
         return "That code has already been used or has expired. Ask an administrator for a new one.";
