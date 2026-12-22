@@ -48,7 +48,6 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   const { host, session, issueEnrollmentGrant } = useAuth();
   const { showToast } = useToast();
-  const { issueEnrollmentGrant } = useAuth();
   const { handleInputFocus } = useScrollToFocusedInput();
 
   const [removeOpen, setRemoveOpen] = useState(false);
