@@ -1,8 +1,9 @@
-import React, { useCallback } from "react";
+import React, { forwardRef, useCallback } from "react";
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
   ScrollView,
+  type ScrollViewInstance,
   ScrollViewProps,
   StyleSheet,
   View,
@@ -35,12 +36,10 @@ const FADE_SNAP_OFFSET = 4;
  * never takes touches. Reduced motion snaps the fade on and off instead of
  * easing its opacity.
  */
-export default function TopFadeScrollView({
-  children,
-  onScroll,
-  style,
-  ...rest
-}: ScrollViewProps) {
+const TopFadeScrollView = forwardRef<ScrollViewInstance, ScrollViewProps>(function TopFadeScrollView(
+  { children, onScroll, style, ...rest },
+  ref
+) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const fadeProgress = useSharedValue(0);
@@ -69,6 +68,7 @@ export default function TopFadeScrollView({
   return (
     <View style={[styles.Container, style]}>
       <ScrollView
+        ref={ref}
         {...rest}
         style={styles.Scroll}
         onScroll={handleScroll}
@@ -92,7 +92,9 @@ export default function TopFadeScrollView({
       </Animated.View>
     </View>
   );
-}
+});
+
+export default TopFadeScrollView;
 
 const styles = StyleSheet.create({
   Container: {

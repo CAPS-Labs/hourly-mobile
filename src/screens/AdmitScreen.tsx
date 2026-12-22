@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,19 +12,22 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
 import EmptyState from "../components/EmptyState";
-import TopFadeScrollView from "../components/TopFadeScrollView";
 import GlowInput from "../components/GlowInput";
 import HourlyRefreshControl, {
   HourlyRefreshIndicator,
 } from "../components/HourlyRefreshControl";
+import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import MorphButton from "../components/MorphButton";
 import SheetModal from "../components/SheetModal";
 import SquishyPressable from "../components/SquishyPressable";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
@@ -66,6 +70,7 @@ export default function AdmitScreen({ navigation }: Props) {
     issueEnrollmentGrant,
   } = useAuth();
   const { showToast } = useToast();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [minutes, setMinutes] = useState(DURATIONS[0].minutes);
   const [placesInput, setPlacesInput] = useState("20");
@@ -317,6 +322,7 @@ export default function AdmitScreen({ navigation }: Props) {
 
       setGrant(issued);
       setGrantName(member.name);
+      showToast(`Sign-in code made for ${member.name}`);
     } catch {
       setGrantError("The code couldn't be made. Try again.");
     } finally {
@@ -325,7 +331,11 @@ export default function AdmitScreen({ navigation }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       {refreshPillVisible && (
         <View pointerEvents="none" style={styles.RefreshOverlay}>
           <HourlyRefreshIndicator
@@ -337,8 +347,11 @@ export default function AdmitScreen({ navigation }: Props) {
       )}
 
       <TopFadeScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         refreshControl={
           <HourlyRefreshControl refreshing={refreshing} onRefresh={refreshWaitingList} />
@@ -457,8 +470,10 @@ export default function AdmitScreen({ navigation }: Props) {
             <GlowInput
               value={placesInput}
               onChangeText={setPlacesInput}
+              onFocus={handleInputFocus}
               placeholder="20"
               placeholderTextColor={Colors.textMuted}
+              keyboardAppearance="dark"
               keyboardType="numeric"
               accessibilityLabel="Enter the number of places in this room"
               style={styles.FieldInput}
@@ -539,8 +554,10 @@ export default function AdmitScreen({ navigation }: Props) {
         {!!grant && (
           <SignInCodeCard
             code={grant.code}
+            personName={grantName}
+            host={siteHost}
             meta="One use only · expires an hour after it was made"
-            hint={`Read it aloud to ${grantName}. Making another code replaces this one.`}
+            hint={`Read it aloud to ${grantName} or let them scan the QR code. Making another code replaces this one.`}
           />
         )}
 
@@ -564,6 +581,7 @@ export default function AdmitScreen({ navigation }: Props) {
           morphWidth={false}
         />
       </TopFadeScrollView>
+      <KeyboardDismissBar />
 
       <SheetModal
         visible={pickerOpen}
@@ -646,7 +664,7 @@ export default function AdmitScreen({ navigation }: Props) {
               <Text style={styles.GhostButtonText}>Cancel</Text>
             </SquishyPressable>
       </SheetModal>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

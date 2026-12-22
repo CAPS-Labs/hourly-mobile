@@ -1,13 +1,22 @@
 import React, { useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import GlowInput from "../../components/GlowInput";
+import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import MorphButton from "../../components/MorphButton";
 import { Colors } from "../../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Register">;
@@ -23,6 +32,7 @@ const DEVICE_LABEL =
 export default function RegisterScreen({ navigation, route }: Props) {
   const { ticket } = route.params;
   const { beginRegistration } = useAuth();
+  const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -62,10 +72,16 @@ export default function RegisterScreen({ navigation, route }: Props) {
   };
 
   return (
-    <View style={styles.Screen}>
+    <KeyboardAvoidingView
+      style={styles.Screen}
+      behavior="padding"
+      keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
+    >
       <TopFadeScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -94,8 +110,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <GlowInput
           value={firstName}
           onChangeText={setFirstName}
+          onFocus={handleInputFocus}
           placeholder="Dee"
           placeholderTextColor={Colors.textMuted}
+          keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -107,8 +125,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <GlowInput
           value={lastName}
           onChangeText={setLastName}
+          onFocus={handleInputFocus}
           placeholder="Okafor"
           placeholderTextColor={Colors.textMuted}
+          keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
           maxLength={50}
@@ -121,8 +141,10 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <GlowInput
           value={deviceLabel}
           onChangeText={setDeviceLabel}
+          onFocus={handleInputFocus}
           placeholder="Dee's phone"
           placeholderTextColor={Colors.textMuted}
+          keyboardAppearance="dark"
           autoCorrect={false}
           accessibilityLabel="Enter device name"
           style={styles.FieldInput}
@@ -149,6 +171,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
       </TopFadeScrollView>
-    </View>
+      <KeyboardDismissBar />
+    </KeyboardAvoidingView>
   );
 }
