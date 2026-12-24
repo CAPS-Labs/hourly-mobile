@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { Colors } from "../constants/colors";
+import SheetModal from "./SheetModal";
+import SquishyPressable from "./SquishyPressable";
 
 type CodeScannerProps = {
   visible: boolean;
@@ -21,8 +23,13 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
   const [scanned, setScanned] = useState(false);
 
   useEffect(() => {
-    if (!visible) {
+    if (visible) {
       setScanned(false);
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible) {
       return;
     }
 
@@ -32,7 +39,7 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
   }, [permission, requestPermission, visible]);
 
   const handleScanned = ({ data }: { data: string }) => {
-    if (scanned) {
+    if (scanned || !visible) {
       return;
     }
 
@@ -41,15 +48,19 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.Screen}>
+    <SheetModal
+      visible={visible}
+      transparent={false}
+      onRequestClose={onClose}
+      sheetStyle={styles.Screen}
+    >
         {permission?.granted ? (
           <>
             <CameraView
               style={StyleSheet.absoluteFill}
               facing="back"
               barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-              onBarcodeScanned={scanned ? undefined : handleScanned}
+              onBarcodeScanned={scanned || !visible ? undefined : handleScanned}
             />
 
             <View style={styles.Overlay}>
@@ -58,18 +69,14 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
                 Point the camera at the QR code your coordinator or administrator is showing.
               </Text>
 
-              <Pressable
+              <SquishyPressable
                 onPress={onClose}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel QR code scanning"
-                style={({ pressed }) => [
-                  styles.Button,
-                  styles.ButtonGhost,
-                  pressed && { opacity: 0.8 },
-                ]}
+                style={[styles.Button, styles.ButtonGhost]}
               >
                 <Text style={styles.ButtonGhostText}>Cancel</Text>
-              </Pressable>
+              </SquishyPressable>
             </View>
           </>
         ) : (
@@ -81,50 +88,41 @@ export default function CodeScanner({ visible, onClose, onScanned }: CodeScanner
             </Text>
 
             {!!permission?.canAskAgain && (
-              <Pressable
+              <SquishyPressable
                 onPress={requestPermission}
                 accessibilityRole="button"
                 accessibilityLabel="Allow camera access for QR code scanning"
-                style={({ pressed }) => [
-                  styles.Button,
-                  styles.ButtonPrimary,
-                  pressed && { opacity: 0.85 },
-                ]}
+                style={[styles.Button, styles.ButtonPrimary]}
               >
                 <Text style={styles.ButtonText}>Allow camera</Text>
-              </Pressable>
+              </SquishyPressable>
             )}
 
-            <Pressable
+            <SquishyPressable
               onPress={onClose}
               accessibilityRole="button"
               accessibilityLabel="Close scanner and enter the code manually"
-              style={({ pressed }) => [
-                styles.Button,
-                styles.ButtonGhost,
-                pressed && { opacity: 0.8 },
-              ]}
+              style={[styles.Button, styles.ButtonGhost]}
             >
               <Text style={styles.ButtonGhostText}>Enter the code manually</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         )}
-      </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
 const styles = StyleSheet.create({
   Screen: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: Colors.black,
   },
   Overlay: {
     position: "absolute",
     left: 20,
     right: 20,
     bottom: 48,
-    backgroundColor: "rgba(22, 22, 22, 0.92)",
+    backgroundColor: Colors.scannerOverlay,
     borderRadius: 20,
     padding: 20,
   },
@@ -172,7 +170,7 @@ const styles = StyleSheet.create({
   ButtonGhost: {
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ButtonText: {
     color: Colors.text,

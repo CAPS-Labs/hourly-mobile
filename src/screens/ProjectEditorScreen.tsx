@@ -2,14 +2,15 @@ import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import GlowInput from "../components/GlowInput";
+import SquishyPressable from "../components/SquishyPressable";
 import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import KeyboardDismissBar from "../components/KeyboardDismissBar";
@@ -20,6 +21,7 @@ import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import { ProjectAccess } from "../types/models";
+import { hapticTick } from "../utils/haptics";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectEditor">;
 
@@ -137,7 +139,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
       behavior="padding"
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
-      <ScrollView
+      <TopFadeScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -155,24 +157,24 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         </Text>
 
         <Text style={styles.FieldLabel}>Name</Text>
-        <TextInput
+        <GlowInput
           value={name}
           onChangeText={setName}
           onFocus={handleInputFocus}
           placeholder="e.g. Sports Events"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardAppearance="dark"
           autoCorrect={false}
           style={styles.FieldInput}
         />
 
         <Text style={styles.FieldLabel}>Description</Text>
-        <TextInput
+        <GlowInput
           value={description}
           onChangeText={setDescription}
           onFocus={handleInputFocus}
           placeholder="What members do in this project"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardAppearance="dark"
           multiline
           style={[styles.FieldInput, styles.DescriptionInput]}
@@ -184,17 +186,19 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           const selected = option.value === access;
 
           return (
-            <Pressable
+            <SquishyPressable
               key={option.value}
-              onPress={() => setAccess(option.value)}
+              onPress={() => {
+                if (!selected) {
+                  void hapticTick();
+                  setAccess(option.value);
+                }
+              }}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               accessibilityLabel={`Set project access to ${option.label}`}
-              style={({ pressed }) => [
-                styles.AccessOption,
-                selected && styles.AccessOptionSelected,
-                pressed && { opacity: 0.85 },
-              ]}
+              style={[styles.AccessOption, selected && styles.AccessOptionSelected]}
+              pressedScale={0.98}
             >
               <View style={styles.AccessOptionHeader}>
                 <Text style={[styles.AccessOptionLabel, selected && styles.AccessOptionLabelOn]}>
@@ -203,7 +207,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
                 {selected && <Text style={styles.AccessCheck}>✓</Text>}
               </View>
               <Text style={styles.AccessOptionDetail}>{option.detail}</Text>
-            </Pressable>
+            </SquishyPressable>
           );
         })}
 
@@ -229,14 +233,14 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
                   } you added can see this project.`}
             </Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
               accessibilityRole="button"
               accessibilityLabel={`Open member management for ${project.name}`}
-              style={({ pressed }) => [styles.ManageButton, pressed && { opacity: 0.75 }]}
+              style={styles.ManageButton}
             >
               <Text style={styles.ManageButtonText}>Manage members</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         ) : (
           access !== "open" && (
@@ -247,24 +251,20 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
           )
         )}
 
-        <Pressable
+        <SquishyPressable
           disabled={!canSave}
           onPress={save}
           accessibilityRole="button"
           accessibilityLabel={project ? `Save changes to ${project.name}` : "Create this project"}
-          style={({ pressed }) => [
-            styles.SaveButton,
-            !canSave && styles.SaveButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.SaveButton, !canSave && styles.SaveButtonDisabled]}
         >
           <Text style={styles.SaveButtonText}>
             {project ? "Save changes" : "Create project"}
           </Text>
-        </Pressable>
+        </SquishyPressable>
 
         {!canSave && <Text style={styles.Hint}>Give the project a name to save it.</Text>}
-      </ScrollView>
+      </TopFadeScrollView>
       <KeyboardDismissBar />
     </KeyboardAvoidingView>
   );
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     marginBottom: 20,
   },
   DescriptionInput: {
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     padding: 14,
     marginBottom: 10,
   },
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   AccessOptionLabelOn: {
-    color: "#9BD89B",
+    color: Colors.successBright,
   },
   AccessOptionDetail: {
     color: Colors.secondaryText,
@@ -356,15 +356,15 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   AccessCheck: {
-    color: "#9BD89B",
+    color: Colors.successBright,
     fontSize: 15,
     fontWeight: "700",
   },
   ModeCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    backgroundColor: Colors.surfaceFaint,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: Colors.borderSubtle,
     padding: 16,
     marginTop: 14,
   },

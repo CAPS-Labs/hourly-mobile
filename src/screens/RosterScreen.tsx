@@ -1,7 +1,12 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AccountMenu from "../components/AccountMenu";
+import AnimatedNumber from "../components/AnimatedNumber";
+import EmptyState from "../components/EmptyState";
+import StaggerItem from "../components/StaggerItem";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
@@ -9,6 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
 import type { RosterStackParamList } from "../navigation/RosterStack";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "RosterHome">;
 
@@ -26,6 +32,7 @@ export default function RosterScreen({ navigation }: Props) {
     membershipsOf,
   } = useAppState();
   const { waiting } = useAuth();
+  const topPadding = useTabTopPadding();
 
   if (!isAdmin(viewerRole)) {
     return (
@@ -41,15 +48,21 @@ export default function RosterScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.Title}>Roster</Text>
-        <Text style={styles.Subtitle}>
-          Everyone serving with {organization.name}, by last name.
-        </Text>
+        <View style={styles.HeaderRow}>
+          <View style={styles.HeaderText}>
+            <Text style={styles.Title}>Roster</Text>
+            <Text style={styles.Subtitle}>
+              Everyone serving with {organization.name}, by last name.
+            </Text>
+          </View>
+
+          <AccountMenu inline />
+        </View>
 
         <Pressable
           onPress={() => navigation.navigate("Admit")}
@@ -75,42 +88,54 @@ export default function RosterScreen({ navigation }: Props) {
           </View>
 
           <View style={styles.SummaryTile}>
-            <Text style={styles.SummaryValue}>{organizationTotalHours}</Text>
+            <AnimatedNumber value={organizationTotalHours} style={styles.SummaryValue} />
             <Text style={styles.SummaryLabel}>Hours logged</Text>
           </View>
         </View>
 
-        {roster.map((member) => (
-          <Pressable
-            key={member.id}
-            onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
-            accessibilityRole="button"
-            accessibilityLabel={`Open details and actions for ${member.name}`}
-            style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
-          >
-            <View style={styles.RowMain}>
-              <Text style={styles.MemberName}>{member.name}</Text>
+        {roster.length === 0 && (
+          <EmptyState
+            title="No volunteers yet"
+            message="Open Admission and share a room code to add the first volunteer to the roster."
+            actionLabel="Open admission"
+            onAction={() => navigation.navigate("Admit")}
+          />
+        )}
 
-              <View style={styles.Badges}>
-                {member.role === "admin" && (
-                  <Text style={styles.AdminBadge}>Administrator</Text>
-                )}
-                {coordinatesSomething(member.id) && (
-                  <Text style={styles.CoordinatorBadge}>Coordinator</Text>
-                )}
+        {roster.map((member, index) => (
+          <StaggerItem key={member.id} index={index}>
+            <Pressable
+              onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
+              accessibilityRole="button"
+              accessibilityLabel={`Open details and actions for ${member.name}`}
+              style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
+            >
+              <View style={styles.RowMain}>
+                <Text style={styles.MemberName}>{member.name}</Text>
+
+                <View style={styles.Badges}>
+                  {member.role === "admin" && (
+                    <Text style={styles.AdminBadge}>Administrator</Text>
+                  )}
+                  {coordinatesSomething(member.id) && (
+                    <Text style={styles.CoordinatorBadge}>Coordinator</Text>
+                  )}
+                </View>
+
+                <Text style={styles.MemberMeta}>
+                  {member.lastLoggedAt
+                    ? `Last logged ${loggedAtLabel(member.lastLoggedAt)}`
+                    : "No hours logged yet"}
+                </Text>
               </View>
 
-              <Text style={styles.MemberMeta}>
-                {member.lastLoggedAt
-                  ? `Last logged ${loggedAtLabel(member.lastLoggedAt)}`
-                  : "No hours logged yet"}
+              <Text style={styles.MemberHours}>
+                <AnimatedNumber value={member.hours} /> hrs
               </Text>
-            </View>
-
-            <Text style={styles.MemberHours}>{member.hours} hrs</Text>
-          </Pressable>
+            </Pressable>
+          </StaggerItem>
         ))}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }
@@ -122,8 +147,15 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
     paddingBottom: 40,
+  },
+  HeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  HeaderText: {
+    flex: 1,
   },
   Title: {
     color: Colors.text,
@@ -211,14 +243,14 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   AdminBadge: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontSize: 11,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.4,
   },
   CoordinatorBadge: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 11,
     fontWeight: "600",
     textTransform: "uppercase",

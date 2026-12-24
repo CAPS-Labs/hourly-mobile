@@ -1,10 +1,17 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 
+import AccountMenu from "../components/AccountMenu";
+import AnimatedNumber from "../components/AnimatedNumber";
+import EmptyState from "../components/EmptyState";
+import ProgressBar from "../components/ProgressBar";
+import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import type { HourEntry } from "../types/models";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 /**
  * The viewer's own service record: total hours, the submit-hours entry point,
@@ -13,6 +20,7 @@ import type { HourEntry } from "../types/models";
 export default function MyServiceScreen() {
   const { organization, personalHours, submissions, projects, hoursByProject } = useAppState();
   const [submitVisible, setSubmitVisible] = useState(false);
+  const topPadding = useTabTopPadding();
 
   const projectLabel = (entry: HourEntry) =>
     entry.projectName ||
@@ -21,28 +29,33 @@ export default function MyServiceScreen() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.Title}>My Service</Text>
-        <Text style={styles.Subtitle}>Your hours served with {organization.name}.</Text>
+        <View style={styles.HeaderRow}>
+          <View style={styles.HeaderText}>
+            <Text style={styles.Title}>My Service</Text>
+            <Text style={styles.Subtitle}>Your hours served with {organization.name}.</Text>
+          </View>
+
+          <AccountMenu inline />
+        </View>
 
         <View style={styles.HoursTile}>
-          <Text style={styles.HoursValue}>{personalHours}</Text>
+          <AnimatedNumber value={personalHours} style={styles.HoursValue} />
           <Text style={styles.HoursLabel}>Your Hours</Text>
         </View>
 
-        <Pressable
+        <SquishyPressable
           onPress={() => setSubmitVisible(true)}
-          style={({ pressed }) => [
-            styles.SubmitButton,
-            pressed && styles.ButtonPressed,
-          ]}
+          accessibilityRole="button"
+          accessibilityLabel="Submit hours"
+          style={styles.SubmitButton}
         >
           <Text style={styles.SubmitButtonText}>Submit Hours</Text>
-        </Pressable>
+        </SquishyPressable>
 
         {hoursByProject.length > 0 && (
           <>
@@ -51,8 +64,18 @@ export default function MyServiceScreen() {
             <View style={styles.BreakdownCard}>
               {hoursByProject.map((row) => (
                 <View key={row.project.id} style={styles.BreakdownRow}>
-                  <Text style={styles.BreakdownName}>{row.project.name}</Text>
-                  <Text style={styles.BreakdownHours}>{row.hours} hrs</Text>
+                  <View style={styles.BreakdownTop}>
+                    <Text style={styles.BreakdownName}>{row.project.name}</Text>
+                    <Text style={styles.BreakdownHours}>
+                      <AnimatedNumber value={row.hours} /> hrs
+                    </Text>
+                  </View>
+
+                  <ProgressBar
+                    value={personalHours > 0 ? row.hours / personalHours : 0}
+                    style={styles.BreakdownTrack}
+                    fillStyle={styles.BreakdownFill}
+                  />
                 </View>
               ))}
             </View>
@@ -62,9 +85,10 @@ export default function MyServiceScreen() {
         <Text style={styles.SectionTitle}>Your Submissions</Text>
 
         {submissions.length === 0 ? (
-          <Text style={styles.EmptyText}>
-            No hours submitted yet. Tap Submit Hours after a shift.
-          </Text>
+          <EmptyState
+            title="No hours yet"
+            message="Tap Submit Hours after a shift to add your first entry."
+          />
         ) : (
           submissions.map((entry) => (
             <View key={entry.id} style={styles.SubmissionCard}>
@@ -77,7 +101,7 @@ export default function MyServiceScreen() {
             </View>
           ))
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
       <SubmitHoursModal visible={submitVisible} onClose={() => setSubmitVisible(false)} />
     </View>
@@ -91,8 +115,15 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
     paddingBottom: 40,
+  },
+  HeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  HeaderText: {
+    flex: 1,
   },
   Title: {
     color: Colors.text,
@@ -130,7 +161,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 20,
-    shadowColor: "#000",
+    shadowColor: Colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -142,21 +173,12 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     letterSpacing: 0.3,
   },
-  ButtonPressed: {
-    opacity: 0.8,
-    transform: [{ scale: 0.97 }],
-  },
   SectionTitle: {
     color: Colors.text,
     fontSize: 18,
     fontWeight: "600",
     marginTop: 32,
     marginBottom: 14,
-  },
-  EmptyText: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
   },
   BreakdownCard: {
     backgroundColor: Colors.card,
@@ -165,10 +187,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   BreakdownRow: {
+    paddingVertical: 8,
+  },
+  BreakdownTop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: 8,
   },
   BreakdownName: {
     color: Colors.text,
@@ -180,6 +204,18 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 13,
     fontWeight: "600",
+  },
+  BreakdownTrack: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.surfaceTrack,
+    marginTop: 6,
+    overflow: "hidden",
+  },
+  BreakdownFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
   },
   SubmissionCard: {
     backgroundColor: Colors.card,

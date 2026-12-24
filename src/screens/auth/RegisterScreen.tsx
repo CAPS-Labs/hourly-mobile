@@ -3,15 +3,17 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import TopFadeScrollView from "../../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
-import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
+import GlowInput from "../../components/GlowInput";
 import KeyboardDismissBar from "../../components/KeyboardDismissBar";
+import MorphButton from "../../components/MorphButton";
+import { Colors } from "../../constants/colors";
+import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
 import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
@@ -75,7 +77,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
       behavior="padding"
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
-      <ScrollView
+      <TopFadeScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -105,12 +107,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
         )}
 
         <Text style={styles.FieldLabel}>First name</Text>
-        <TextInput
+        <GlowInput
           value={firstName}
           onChangeText={setFirstName}
           onFocus={handleInputFocus}
           placeholder="Dee"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
@@ -120,12 +122,12 @@ export default function RegisterScreen({ navigation, route }: Props) {
         />
 
         <Text style={styles.FieldLabel}>Last name</Text>
-        <TextInput
+        <GlowInput
           value={lastName}
           onChangeText={setLastName}
           onFocus={handleInputFocus}
           placeholder="Okafor"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardAppearance="dark"
           autoCapitalize="words"
           autoCorrect={false}
@@ -136,39 +138,39 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <Text style={styles.FieldHint}>This name appears on the roster and on your hours.</Text>
 
         <Text style={styles.FieldLabel}>Device name</Text>
-        <TextInput
+        <GlowInput
           value={deviceLabel}
           onChangeText={setDeviceLabel}
           onFocus={handleInputFocus}
           placeholder="Dee's phone"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardAppearance="dark"
           autoCorrect={false}
           accessibilityLabel="Enter device name"
           style={styles.FieldInput}
         />
 
-        <Pressable
+        <MorphButton
           disabled={!canSubmit || busy}
           onPress={submit}
+          label={busy ? "Creating account…" : "Create account"}
           accessibilityRole="button"
           accessibilityLabel="Create this account"
-          style={({ pressed }) => [
+          style={[
             styles.Button,
             styles.ButtonPrimary,
             (!canSubmit || busy) && styles.ButtonDisabled,
-            pressed && { opacity: 0.85 },
           ]}
-        >
-          <Text style={styles.ButtonText}>{busy ? "Creating account…" : "Create account"}</Text>
-        </Pressable>
+          textStyle={styles.ButtonText}
+          morphWidth={false}
+        />
 
         {!canSubmit && (
           <Text style={styles.HintText}>Enter a first and last name.</Text>
         )}
 
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
-      </ScrollView>
+      </TopFadeScrollView>
       <KeyboardDismissBar />
     </KeyboardAvoidingView>
   );

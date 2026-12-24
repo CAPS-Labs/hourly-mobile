@@ -67,7 +67,7 @@ export const authStyles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     marginBottom: 20,
   },
   Button: {
@@ -78,7 +78,7 @@ export const authStyles = StyleSheet.create({
   },
   ButtonPrimary: {
     backgroundColor: Colors.primary,
-    shadowColor: "#000",
+    shadowColor: Colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
@@ -98,7 +98,7 @@ export const authStyles = StyleSheet.create({
   GhostButton: {
     marginTop: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   GhostButtonText: {
     color: Colors.secondaryText,
@@ -107,23 +107,23 @@ export const authStyles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   ErrorBox: {
-    backgroundColor: "rgba(214, 92, 92, 0.14)",
+    backgroundColor: Colors.dangerSoft,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(214, 92, 92, 0.35)",
+    borderColor: Colors.dangerSoftBorder,
     padding: 14,
     marginBottom: 18,
   },
   ErrorText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 13,
     lineHeight: 19,
   },
   NoticeCard: {
-    backgroundColor: "rgba(255, 255, 255, 0.04)",
+    backgroundColor: Colors.surfaceFaint,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: Colors.borderSubtle,
     padding: 16,
     marginBottom: 20,
   },
@@ -169,7 +169,7 @@ export const authStyles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: "#4A90E2",
+    backgroundColor: Colors.accentBlue,
     marginRight: 8,
   },
   StatusText: {
@@ -198,7 +198,7 @@ export const authStyles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     paddingVertical: 18,
     alignItems: "center",
     justifyContent: "center",
@@ -216,7 +216,7 @@ export const authStyles = StyleSheet.create({
   DividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    backgroundColor: Colors.surfaceBold,
   },
   DividerText: {
     color: Colors.secondaryText,
