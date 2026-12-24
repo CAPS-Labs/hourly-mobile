@@ -106,6 +106,10 @@ export default function AppTabs() {
             tabBarLabelPosition: "beside-icon",
             tabBarLabelStyle: { marginStart: 0, marginEnd: 0 },
   
+            // Keep the old behavior: a repeated tap on the focused tab must
+            // not pop an editor with unsaved input back to its stack root.
+            tabBarRepeatedPressBehavior: { popToTop: false },
+
             // Header
             headerShown: false,
           }}
