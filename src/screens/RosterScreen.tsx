@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import TopFadeScrollView from "../components/TopFadeScrollView";
+import TopFadeFlatList from "../components/TopFadeFlatList";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import AccountMenu from "../components/AccountMenu";
@@ -8,6 +8,8 @@ import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
 import StaggerItem from "../components/StaggerItem";
 import { Colors } from "../constants/colors";
+import ListFilters from "../components/ListFilters";
+import type { FilterOption } from "../components/ListFilters";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
@@ -17,6 +19,14 @@ import type { RosterStackParamList } from "../navigation/RosterStack";
 import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "RosterHome">;
+
+const ROSTER_FILTERS: FilterOption[] = [
+  { value: "all", label: "All" },
+  { value: "admins", label: "Admins" },
+  { value: "coordinators", label: "Coordinators" },
+  { value: "withHours", label: "Has hours" },
+  { value: "noHours", label: "No hours" },
+];
 
 /**
  * The admin's roster: every volunteer with their hours, alphabetical by last
@@ -33,6 +43,8 @@ export default function RosterScreen({ navigation }: Props) {
   } = useAppState();
   const { waiting } = useAuth();
   const topPadding = useTabTopPadding();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
 
   if (!isAdmin(viewerRole)) {
     return (
@@ -46,64 +58,128 @@ export default function RosterScreen({ navigation }: Props) {
   const coordinatesSomething = (userId: string) =>
     membershipsOf(userId).some((entry) => entry.coordinator && entry.status === "approved");
 
+  const search = query.trim().toLowerCase();
+  const filteredRoster = roster.filter((member) => {
+    if (search && !member.name.toLowerCase().includes(search)) {
+      return false;
+    }
+
+    if (filter === "admins") {
+      return member.role === "admin";
+    }
+
+    if (filter === "coordinators") {
+      return coordinatesSomething(member.id);
+    }
+
+    if (filter === "withHours") {
+      return member.hours > 0;
+    }
+
+    if (filter === "noHours") {
+      return member.hours === 0;
+    }
+
+    return true;
+  });
+
+  const hasFilters = search.length > 0 || filter !== "all";
+
+  const clearFilters = () => {
+    setQuery("");
+    setFilter("all");
+  };
+
+  const header = (
+    <>
+      <View style={styles.HeaderRow}>
+        <View style={styles.HeaderText}>
+          <Text style={styles.Title}>Roster</Text>
+          <Text style={styles.Subtitle}>
+            Everyone serving with {organization.name}, by last name.
+          </Text>
+        </View>
+
+        <AccountMenu inline />
+      </View>
+
+      <Pressable
+        onPress={() => navigation.navigate("Admit")}
+        accessibilityRole="button"
+        accessibilityLabel="Open admission and room code tools"
+        style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
+      >
+        <View>
+          <Text style={styles.AdmitTitle}>Admission</Text>
+          <Text style={styles.AdmitMeta}>
+            {waiting.length > 0
+              ? `${waiting.length} ${waiting.length === 1 ? "account is" : "accounts are"} waiting`
+              : "Room codes and sign-in codes"}
+          </Text>
+        </View>
+        <Text style={styles.AdmitAction}>Open</Text>
+      </Pressable>
+
+      <View style={styles.SummaryRow}>
+        <View style={styles.SummaryTile}>
+          <Text style={styles.SummaryValue}>{volunteerCount}</Text>
+          <Text style={styles.SummaryLabel}>Volunteers</Text>
+        </View>
+
+        <View style={styles.SummaryTile}>
+          <AnimatedNumber value={organizationTotalHours} style={styles.SummaryValue} />
+          <Text style={styles.SummaryLabel}>Hours logged</Text>
+        </View>
+      </View>
+
+      <ListFilters
+        query={query}
+        onChangeQuery={setQuery}
+        placeholder="Search by name"
+        accessibilityLabel="Search volunteers by name"
+        options={ROSTER_FILTERS}
+        selected={filter}
+        onSelect={setFilter}
+        style={styles.Filters}
+      />
+    </>
+  );
+
   return (
     <View style={styles.Screen}>
-      <TopFadeScrollView
-        style={{ flex: 1 }}
+      <TopFadeFlatList
+        style={styles.List}
         contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.HeaderRow}>
-          <View style={styles.HeaderText}>
-            <Text style={styles.Title}>Roster</Text>
-            <Text style={styles.Subtitle}>
-              Everyone serving with {organization.name}, by last name.
-            </Text>
-          </View>
+        keyboardShouldPersistTaps="handled"
+        data={filteredRoster}
+        keyExtractor={(member) => member.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          hasFilters ? (
+            <View>
+              <Text style={styles.Empty}>No volunteers match your search and filters.</Text>
 
-          <AccountMenu inline />
-        </View>
-
-        <Pressable
-          onPress={() => navigation.navigate("Admit")}
-          accessibilityRole="button"
-          accessibilityLabel="Open admission and room code tools"
-          style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
-        >
-          <View>
-            <Text style={styles.AdmitTitle}>Admission</Text>
-            <Text style={styles.AdmitMeta}>
-              {waiting.length > 0
-                ? `${waiting.length} ${waiting.length === 1 ? "account is" : "accounts are"} waiting`
-                : "Room codes and sign-in codes"}
-            </Text>
-          </View>
-          <Text style={styles.AdmitAction}>Open</Text>
-        </Pressable>
-
-        <View style={styles.SummaryRow}>
-          <View style={styles.SummaryTile}>
-            <Text style={styles.SummaryValue}>{volunteerCount}</Text>
-            <Text style={styles.SummaryLabel}>Volunteers</Text>
-          </View>
-
-          <View style={styles.SummaryTile}>
-            <AnimatedNumber value={organizationTotalHours} style={styles.SummaryValue} />
-            <Text style={styles.SummaryLabel}>Hours logged</Text>
-          </View>
-        </View>
-
-        {roster.length === 0 && (
-          <EmptyState
-            title="No volunteers yet"
-            message="Open Admission and share a room code to add the first volunteer to the roster."
-            actionLabel="Open admission"
-            onAction={() => navigation.navigate("Admit")}
-          />
-        )}
-
-        {roster.map((member, index) => (
-          <StaggerItem key={member.id} index={index}>
+              <Pressable
+                onPress={clearFilters}
+                accessibilityRole="button"
+                accessibilityLabel="Clear roster search and filters"
+                style={({ pressed }) => [styles.ClearButton, pressed && { opacity: 0.75 }]}
+              >
+                <Text style={styles.ClearButtonText}>Clear filters</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <EmptyState
+              title="No volunteers yet"
+              message="Open Admission and share a room code to add the first volunteer to the roster."
+              actionLabel="Open admission"
+              onAction={() => navigation.navigate("Admit")}
+            />
+          )
+        }
+        renderItem={({ item: member, index }) => (
+          <StaggerItem index={index} resetKey={`${search}:${filter}`}>
             <Pressable
               onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
               accessibilityRole="button"
@@ -134,8 +210,8 @@ export default function RosterScreen({ navigation }: Props) {
               </Text>
             </Pressable>
           </StaggerItem>
-        ))}
-      </TopFadeScrollView>
+        )}
+      />
     </View>
   );
 }
@@ -144,6 +220,9 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  List: {
+    flex: 1,
   },
   Content: {
     paddingHorizontal: 20,
@@ -198,7 +277,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 12,
     marginTop: 22,
-    marginBottom: 26,
+    marginBottom: 18,
   },
   SummaryTile: {
     flex: 1,
@@ -216,6 +295,28 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 12,
     marginTop: 6,
+  },
+  Filters: {
+    marginBottom: 14,
+  },
+  Empty: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  ClearButton: {
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    marginTop: 12,
+  },
+  ClearButtonText: {
+    color: Colors.text,
+    fontSize: 12,
+    fontWeight: "600",
   },
   Row: {
     flexDirection: "row",

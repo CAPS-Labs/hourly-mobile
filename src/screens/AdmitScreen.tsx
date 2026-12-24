@@ -11,6 +11,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
+import ConfirmDialog from "../components/ConfirmDialog";
 import EmptyState from "../components/EmptyState";
 import GlowInput from "../components/GlowInput";
 import HourlyRefreshControl, {
@@ -87,6 +88,11 @@ export default function AdmitScreen({ navigation }: Props) {
   const [refreshPillVisible, setRefreshPillVisible] = useState(false);
   const [refreshPillLeaving, setRefreshPillLeaving] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [decision, setDecision] = useState<{
+    request: (typeof waiting)[number];
+    status: "approved" | "denied";
+  } | null>(null);
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
   const aliveRef = useRef(true);
   const refreshingRef = useRef(false);
   const refreshPillLeavingRef = useRef(false);
@@ -395,7 +401,7 @@ export default function AdmitScreen({ navigation }: Props) {
               <View style={styles.RequestActions}>
                 <SquishyPressable
                   disabled={decidingId !== null}
-                  onPress={() => decide(request, "approved")}
+                  onPress={() => setDecision({ request, status: "approved" })}
                   accessibilityRole="button"
                   accessibilityLabel={`Approve ${request.displayName}'s registration request`}
                   style={[
@@ -413,7 +419,7 @@ export default function AdmitScreen({ navigation }: Props) {
 
                 <SquishyPressable
                   disabled={decidingId !== null}
-                  onPress={() => decide(request, "denied")}
+                  onPress={() => setDecision({ request, status: "denied" })}
                   accessibilityRole="button"
                   accessibilityLabel={`Deny ${request.displayName}'s registration request`}
                   style={[
@@ -533,10 +539,11 @@ export default function AdmitScreen({ navigation }: Props) {
             />
 
             <SquishyPressable
-              onPress={closeRoom}
+              onPress={() => setDeactivateOpen(true)}
               accessibilityRole="button"
               accessibilityLabel="Deactivate the current room code"
               style={styles.GhostButton}
+              pressedScale={0.96}
             >
               <Text style={styles.GhostButtonText}>Deactivate this code</Text>
             </SquishyPressable>
@@ -582,6 +589,42 @@ export default function AdmitScreen({ navigation }: Props) {
         />
       </TopFadeScrollView>
       <KeyboardDismissBar />
+
+      <ConfirmDialog
+        visible={decision !== null}
+        title={decision?.status === "approved" ? "Approve registration?" : "Deny registration?"}
+        message={
+          decision
+            ? decision.status === "approved"
+              ? `Add ${decision.request.displayName} to ${organizationName}'s roster and approve their registration?`
+              : `Deny ${decision.request.displayName}'s request to join ${organizationName}? They will not be admitted with this request.`
+            : ""
+        }
+        confirmLabel={decision?.status === "approved" ? "Approve" : "Deny"}
+        destructive={decision?.status === "denied"}
+        onCancel={() => setDecision(null)}
+        onConfirm={() => {
+          const pending = decision;
+          setDecision(null);
+
+          if (pending) {
+            void decide(pending.request, pending.status);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        visible={deactivateOpen}
+        title="Deactivate this code?"
+        message="The room closes at once. Nobody new can register with this code."
+        confirmLabel="Deactivate"
+        destructive
+        onCancel={() => setDeactivateOpen(false)}
+        onConfirm={() => {
+          setDeactivateOpen(false);
+          void closeRoom();
+        }}
+      />
 
       <SheetModal
         visible={pickerOpen}

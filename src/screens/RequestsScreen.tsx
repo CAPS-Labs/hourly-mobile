@@ -1,7 +1,10 @@
 import React, { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import TopFadeScrollView from "../components/TopFadeScrollView";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import type { RouteProp } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -25,10 +28,12 @@ import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { canManageProject, isAdmin } from "../domain/access";
+import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import { hapticSuccess } from "../utils/haptics";
 
-type Props = NativeStackScreenProps<ProjectsStackParamList, "Requests">;
+type Navigation = NativeStackNavigationProp<ProjectsStackParamList>;
+type Route = RouteProp<ProjectsStackParamList, "Requests">;
 
 const ROW_KEY = (projectId: number, userId: string) => `${projectId}:${userId}`;
 
@@ -151,14 +156,18 @@ function RequestRowMotion({
  * spans projects, so it does not belong inside a single project's form.
  * A decision glides the row out, then offers Undo for a few seconds.
  */
-export default function RequestsScreen({ navigation }: Props) {
+export default function RequestsScreen() {
+  const navigation = useNavigation<Navigation>();
+  const route = useRoute<Route>();
+  const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
+  const fromHome = route.params?.fromHome === true;
   const {
     projects,
     viewerRole,
     members,
     membershipsFor,
     setProjectMembership,
-    projectMembershipRevision,
+    undoProjectDecision,
     projectMemberships,
   } = useAppState();
   const { showToast } = useToast();
@@ -276,18 +285,17 @@ export default function RequestsScreen({ navigation }: Props) {
     setRefreshPillLeaving(false);
   }, []);
 
-  // The back link always goes to the Projects list. Opened from Home, the
-  // Projects stack may hold no screen or a project behind Requests, so going
-  // back would leave the tab or land on that project instead of the list.
+  // The screen is mounted in both stacks. Going back returns to the screen that
+  // opened it, so Home stays selected when Requests was opened from Home.
   const back = (
     <Pressable
-      onPress={() => navigation.navigate("ProjectsHome")}
+      onPress={() => navigation.goBack()}
       accessibilityRole="button"
-      accessibilityLabel="Return to projects"
+      accessibilityLabel={fromHome ? "Return to home" : "Return to projects"}
       hitSlop={12}
       style={({ pressed }) => [styles.BackRow, pressed && { opacity: 0.7 }]}
     >
-      <Text style={styles.BackText}>‹ Projects</Text>
+      <Text style={styles.BackText}>{fromHome ? "‹ Home" : "‹ Projects"}</Text>
     </Pressable>
   );
 
@@ -320,8 +328,6 @@ export default function RequestsScreen({ navigation }: Props) {
       pending: membershipsFor(project.id).filter((entry) => entry.status === "pending"),
     }))
     .filter((group) => group.pending.length > 0);
-
-  const total = groups.reduce((sum, group) => sum + group.pending.length, 0);
 
   // Writes the decision and shows the Undo toast. It runs even when the screen
   // has already unmounted, so a quick Back tap never drops an accepted request.
@@ -357,8 +363,7 @@ export default function RequestsScreen({ navigation }: Props) {
       });
     }
 
-    setProjectMembership(projectId, userId, status);
-    const revision = projectMembershipRevision(projectId, userId);
+    const revision = setProjectMembership(projectId, userId, status);
     const name = memberName(userId);
 
     showToast(
@@ -436,7 +441,7 @@ export default function RequestsScreen({ navigation }: Props) {
   const undoDecision = (projectId: number, userId: string, revision: number) => {
     const key = ROW_KEY(projectId, userId);
 
-    if (projectMembershipRevision(projectId, userId) !== revision) {
+    if (!undoProjectDecision(projectId, userId, revision)) {
       showToast(
         "Undo is no longer available because this membership changed.",
         "error"
@@ -446,7 +451,6 @@ export default function RequestsScreen({ navigation }: Props) {
 
     delete committedKeys.current[key];
     setReturning((current) => ({ ...current, [key]: true }));
-    setProjectMembership(projectId, userId, "pending");
   };
 
   const openRequestCount = groups.reduce(
@@ -491,7 +495,13 @@ export default function RequestsScreen({ navigation }: Props) {
             title="No pending requests"
             message="When someone asks to join a project, they will show up here for you to approve or deny."
             actionLabel="View projects"
-            onAction={() => navigation.navigate("ProjectsHome")}
+            onAction={() => {
+              if (fromHome) {
+                tabs?.navigate("Projects", { screen: "ProjectsHome" });
+              } else {
+                navigation.navigate("ProjectsHome");
+              }
+            }}
           />
         )}
 
@@ -591,7 +601,9 @@ export default function RequestsScreen({ navigation }: Props) {
               })}
 
               <SquishyPressable
-                onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
+                onPress={() =>
+                  navigation.navigate("ProjectMembers", { projectId: project.id, fromHome })
+                }
                 accessibilityRole="button"
                 accessibilityLabel={`Open member management for ${project.name}`}
                 style={styles.ManageLink}

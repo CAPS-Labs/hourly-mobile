@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import TopFadeScrollView from "../components/TopFadeScrollView";
+import TopFadeFlatList from "../components/TopFadeFlatList";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -10,6 +10,8 @@ import PopOnChange from "../components/PopOnChange";
 import SquishyPressable from "../components/SquishyPressable";
 import StaggerItem from "../components/StaggerItem";
 import { Colors } from "../constants/colors";
+import ListFilters from "../components/ListFilters";
+import type { FilterOption } from "../components/ListFilters";
 import { useAppState } from "../context/AppStateContext";
 import {
   accessLabel,
@@ -40,6 +42,8 @@ export default function ProjectsScreen({ navigation }: Props) {
     viewerId,
     membershipsFor,
   } = useAppState();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
 
   const admin = isAdmin(viewerRole);
   const isFocused = useIsFocused();
@@ -51,174 +55,261 @@ export default function ProjectsScreen({ navigation }: Props) {
   const listed = joinedProjects(projects, projectMemberships, viewerRole);
   const joinable = joinableProjects(projects, projectMemberships, viewerRole);
 
+  // Finished shifts live in the project's archive, so each row counts and marks
+  // only what can still be joined.
+  const rows = listed.map((project) => {
+    const upcoming = opportunitiesInProject(project.id).filter(
+      (opportunity) => !hasEnded(opportunity)
+    );
+    const inProject = upcoming.some((opportunity) =>
+      opportunity.signedUpIds.includes(viewerId)
+    );
+    const canManage = canManageProject(project.id, projectMemberships, viewerRole);
+    const pendingCount = canManage
+      ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
+      : 0;
+
+    return { project, upcoming, inProject, canManage, pendingCount };
+  });
+
+  const managesAny = rows.some((row) => row.canManage);
+  const filterOptions: FilterOption[] = [
+    { value: "all", label: "All" },
+    { value: "upcoming", label: "Upcoming" },
+    ...(managesAny ? [{ value: "pending", label: "Pending" }] : []),
+    { value: "open", label: "Open" },
+  ];
+
+  // Losing the last project the viewer manages removes the Pending chip, so the
+  // list falls back to All instead of hiding every project.
+  const activeFilter = filter === "pending" && !managesAny ? "all" : filter;
+  const search = query.trim().toLowerCase();
+  const filteredRows = rows.filter((row) => {
+    if (
+      search &&
+      !`${row.project.name} ${row.project.description}`.toLowerCase().includes(search)
+    ) {
+      return false;
+    }
+
+    if (activeFilter === "upcoming") {
+      return row.upcoming.length > 0;
+    }
+
+    if (activeFilter === "pending") {
+      return row.pendingCount > 0;
+    }
+
+    if (activeFilter === "open") {
+      return row.project.access === "open";
+    }
+
+    return true;
+  });
+
+  const hasFilters = search.length > 0 || activeFilter !== "all";
+
+  const clearFilters = () => {
+    setQuery("");
+    setFilter("all");
+  };
+
+  const header = (
+    <>
+      <View style={styles.Header}>
+        <Text style={styles.Title}>Projects</Text>
+
+        <View style={styles.HeaderActions}>
+          {admin && (
+            <SquishyPressable
+              onPress={() => navigation.navigate("ProjectEditor", {})}
+              accessibilityRole="button"
+              accessibilityLabel="Create a new project"
+              style={styles.NewButton}
+              pressedScale={0.94}
+            >
+              <Text style={styles.NewButtonText}>＋ New</Text>
+            </SquishyPressable>
+          )}
+
+          <AccountMenu inline />
+        </View>
+      </View>
+
+      <Text style={styles.Subtitle}>
+        Browse opportunities with {organization.name} by project. Open a project to see its
+        shifts and sign up.
+      </Text>
+
+      <ListFilters
+        query={query}
+        onChangeQuery={setQuery}
+        placeholder="Search projects"
+        accessibilityLabel="Search projects by name or description"
+        options={filterOptions}
+        selected={activeFilter}
+        onSelect={setFilter}
+        style={styles.Filters}
+      />
+    </>
+  );
+
+  const footer =
+    !admin && joinable.length > 0 ? (
+      <StaggerItem index={filteredRows.length} resetKey={`${search}:${activeFilter}`}>
+        <SquishyPressable
+          onPress={() => navigation.navigate("JoinProjects")}
+          accessibilityRole="button"
+          accessibilityLabel="Open the list of projects available to join"
+          style={styles.JoinCard}
+          pressedScale={0.98}
+        >
+          <View style={styles.ProjectInfo}>
+            <Text style={styles.JoinTitle}>Explore other projects</Text>
+            <Text style={styles.JoinBody}>
+              {joinable.length === 1
+                ? "1 project open to requests"
+                : `${joinable.length} projects open to requests`}
+            </Text>
+          </View>
+
+          <Text style={styles.Chevron}>›</Text>
+        </SquishyPressable>
+      </StaggerItem>
+    ) : undefined;
+
   return (
     <View style={styles.Screen}>
-      <TopFadeScrollView
-        style={{ flex: 1 }}
+      <TopFadeFlatList
+        style={styles.List}
         contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.Header}>
-          <Text style={styles.Title}>Projects</Text>
+        keyboardShouldPersistTaps="handled"
+        data={filteredRows}
+        keyExtractor={(row) => String(row.project.id)}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          listed.length === 0 ? (
+            <EmptyState
+              title="No projects yet"
+              message={
+                admin
+                  ? "Create a project to start adding shifts and members."
+                  : joinable.length > 0
+                  ? "Explore projects open to requests, or ask an admin to add you to one."
+                  : "Ask an admin to add you to a project."
+              }
+              actionLabel={
+                admin ? "New project" : joinable.length > 0 ? "Explore projects" : undefined
+              }
+              onAction={
+                admin
+                  ? () => navigation.navigate("ProjectEditor", {})
+                  : joinable.length > 0
+                  ? () => navigation.navigate("JoinProjects")
+                  : undefined
+              }
+            />
+          ) : (
+            <View>
+              <Text style={styles.Empty}>No projects match your search and filters.</Text>
 
-          <View style={styles.HeaderActions}>
-            {admin && (
-              <SquishyPressable
-                onPress={() => navigation.navigate("ProjectEditor", {})}
-                accessibilityRole="button"
-                accessibilityLabel="Create a new project"
-                style={styles.NewButton}
-                pressedScale={0.94}
-              >
-                <Text style={styles.NewButtonText}>＋ New</Text>
-              </SquishyPressable>
-            )}
-
-            <AccountMenu inline />
-          </View>
-        </View>
-
-        <Text style={styles.Subtitle}>
-          Browse opportunities with {organization.name} by project. Open a project to see its
-          shifts and sign up.
-        </Text>
-
-        {listed.length === 0 && (
-          <EmptyState
-            title="No projects yet"
-            message={
-              admin
-                ? "Create a project to start adding shifts and members."
-                : joinable.length > 0
-                ? "Explore projects open to requests, or ask an admin to add you to one."
-                : "Ask an admin to add you to a project."
-            }
-            actionLabel={
-              admin ? "New project" : joinable.length > 0 ? "Explore projects" : undefined
-            }
-            onAction={
-              admin
-                ? () => navigation.navigate("ProjectEditor", {})
-                : joinable.length > 0
-                ? () => navigation.navigate("JoinProjects")
-                : undefined
-            }
-          />
-        )}
-
-        {listed.map((project, index) => {
-          // Finished shifts live in the project's archive, so the card counts
-          // and marks only what can still be joined.
-          const upcoming = opportunitiesInProject(project.id).filter(
-            (opportunity) => !hasEnded(opportunity)
-          );
-          const inProject = upcoming.some((opportunity) =>
-            opportunity.signedUpIds.includes(viewerId)
-          );
-          const canManage = canManageProject(project.id, projectMemberships, viewerRole);
-          const pendingCount = canManage
-            ? membershipsFor(project.id).filter((entry) => entry.status === "pending").length
-            : 0;
-
-          return (
-            <StaggerItem key={project.id} index={index}>
-            <View style={styles.ProjectCard}>
-              <SquishyPressable
-                onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
-                accessibilityRole="button"
-                accessibilityLabel={`Open project ${project.name}`}
-                style={styles.ProjectMain}
-                pressedScale={0.985}
-              >
-                <View style={styles.ProjectInfo}>
-                  <Text style={styles.ProjectName}>{project.name}</Text>
-                  <Text style={styles.ProjectDescription}>{project.description}</Text>
-                  <Text style={styles.ProjectMeta}>
-                    {upcoming.length === 0
-                      ? "No upcoming shifts"
-                      : `${upcoming.length} upcoming ${
-                          upcoming.length === 1 ? "shift" : "shifts"
-                        }`}
-                    {inProject && <Text style={styles.YouAreIn}> · You're in</Text>}
-                  </Text>
-                </View>
-
-                <Text style={styles.Chevron}>›</Text>
-              </SquishyPressable>
-
-              {canManage && (
-                <View style={styles.AccessRow}>
-                  <View style={styles.LockChip}>
-                    <Text style={styles.LockChipText}>{accessLabel(project.access)}</Text>
-                  </View>
-
-                  <View style={styles.AdminActions}>
-                    {pendingCount > 0 && (
-                      <SquishyPressable
-                        onPress={() => navigation.navigate("Requests")}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Review ${pendingCount} pending requests for ${project.name}`}
-                        style={styles.PendingChip}
-                        pressedScale={0.94}
-                      >
-                        <PopOnChange value={pendingCount} active={isFocused}>
-                          <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
-                        </PopOnChange>
-                      </SquishyPressable>
-                    )}
-
-                    <SquishyPressable
-                      onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open member management for ${project.name}`}
-                      style={styles.EditButton}
-                      pressedScale={0.94}
-                    >
-                      <Text style={styles.EditButtonText}>Members</Text>
-                    </SquishyPressable>
-
-                    <SquishyPressable
-                      onPress={() =>
-                        navigation.navigate("ProjectEditor", { projectId: project.id })
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit project ${project.name}`}
-                      style={styles.EditButton}
-                      pressedScale={0.94}
-                    >
-                      <Text style={styles.EditButtonText}>Edit</Text>
-                    </SquishyPressable>
-                  </View>
-                </View>
+              {hasFilters && (
+                <SquishyPressable
+                  onPress={clearFilters}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear project search and filters"
+                  style={styles.ClearButton}
+                  pressedScale={0.96}
+                >
+                  <Text style={styles.ClearButtonText}>Clear filters</Text>
+                </SquishyPressable>
               )}
             </View>
+          )
+        }
+        renderItem={({ item: row, index }) => {
+          const { project, upcoming, inProject, canManage, pendingCount } = row;
+
+          return (
+            <StaggerItem index={index} resetKey={`${search}:${activeFilter}`}>
+              <View style={styles.ProjectCard}>
+                <SquishyPressable
+                  onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open project ${project.name}`}
+                  style={styles.ProjectMain}
+                  pressedScale={0.985}
+                >
+                  <View style={styles.ProjectInfo}>
+                    <Text style={styles.ProjectName}>{project.name}</Text>
+                    <Text style={styles.ProjectDescription}>{project.description}</Text>
+                    <Text style={styles.ProjectMeta}>
+                      {upcoming.length === 0
+                        ? "No upcoming shifts"
+                        : `${upcoming.length} upcoming ${
+                            upcoming.length === 1 ? "shift" : "shifts"
+                          }`}
+                      {inProject && <Text style={styles.YouAreIn}> · You're in</Text>}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.Chevron}>›</Text>
+                </SquishyPressable>
+
+                {canManage && (
+                  <View style={styles.AccessRow}>
+                    <View style={styles.LockChip}>
+                      <Text style={styles.LockChipText}>{accessLabel(project.access)}</Text>
+                    </View>
+
+                    <View style={styles.AdminActions}>
+                      {pendingCount > 0 && (
+                        <SquishyPressable
+                          onPress={() => navigation.navigate("Requests")}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Review ${pendingCount} pending requests for ${project.name}`}
+                          style={styles.PendingChip}
+                          pressedScale={0.94}
+                        >
+                          <PopOnChange value={pendingCount} active={isFocused}>
+                            <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
+                          </PopOnChange>
+                        </SquishyPressable>
+                      )}
+
+                      <SquishyPressable
+                        onPress={() =>
+                          navigation.navigate("ProjectMembers", { projectId: project.id })
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open member management for ${project.name}`}
+                        style={styles.EditButton}
+                        pressedScale={0.94}
+                      >
+                        <Text style={styles.EditButtonText}>Members</Text>
+                      </SquishyPressable>
+
+                      <SquishyPressable
+                        onPress={() =>
+                          navigation.navigate("ProjectEditor", { projectId: project.id })
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit project ${project.name}`}
+                        style={styles.EditButton}
+                        pressedScale={0.94}
+                      >
+                        <Text style={styles.EditButtonText}>Edit</Text>
+                      </SquishyPressable>
+                    </View>
+                  </View>
+                )}
+              </View>
             </StaggerItem>
           );
-        })}
-
-        {!admin && joinable.length > 0 && (
-          <StaggerItem index={listed.length}>
-            <SquishyPressable
-              onPress={() => navigation.navigate("JoinProjects")}
-              accessibilityRole="button"
-              accessibilityLabel="Open the list of projects available to join"
-              style={styles.JoinCard}
-              pressedScale={0.98}
-            >
-              <View style={styles.ProjectInfo}>
-                <Text style={styles.JoinTitle}>Explore other projects</Text>
-                <Text style={styles.JoinBody}>
-                  {joinable.length === 1
-                    ? "1 project open to requests"
-                    : `${joinable.length} projects open to requests`}
-                </Text>
-              </View>
-
-              <Text style={styles.Chevron}>›</Text>
-            </SquishyPressable>
-          </StaggerItem>
-        )}
-      </TopFadeScrollView>
+        }}
+        ListFooterComponent={footer}
+      />
     </View>
   );
 }
@@ -227,6 +318,9 @@ const styles = StyleSheet.create({
   Screen: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  List: {
+    flex: 1,
   },
   Content: {
     paddingHorizontal: 20,
@@ -266,7 +360,29 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 8,
-    marginBottom: 22,
+    marginBottom: 18,
+  },
+  Filters: {
+    marginBottom: 18,
+  },
+  Empty: {
+    color: Colors.secondaryText,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  ClearButton: {
+    alignSelf: "flex-start",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    marginTop: 12,
+  },
+  ClearButtonText: {
+    color: Colors.text,
+    fontSize: 12,
+    fontWeight: "600",
   },
   ProjectCard: {
     backgroundColor: Colors.card,

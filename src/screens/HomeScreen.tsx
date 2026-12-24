@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import TopFadeScrollView from "../components/TopFadeScrollView";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
-import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 
 import AnimatedNumber from "../components/AnimatedNumber";
 import EmptyState from "../components/EmptyState";
@@ -18,7 +17,6 @@ import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { HomeStackParamList } from "../navigation/HomeStack";
 import type { HourEntry } from "../types/models";
 import { useTabTopPadding } from "../utils/useTabTopPadding";
@@ -118,7 +116,6 @@ function AdminDashboard() {
   const isFocused = useIsFocused();
   const topPadding = useTabTopPadding();
   const navigation = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-  const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
   // The Home stack owns its own editor screen, so posting returns to the
   // calendar instead of dropping the admin off in the Projects tab.
   const postEvent = () => navigation.navigate("OpportunityEditor", {});
@@ -182,8 +179,10 @@ function AdminDashboard() {
           </Text>
 
           {pendingRequestCount > 0 && (
+            // Requests lives in the Home stack too, so Back returns here and the
+            // Home tab stays selected.
             <SquishyPressable
-              onPress={() => tabs?.navigate("Projects", { screen: "Requests" })}
+              onPress={() => navigation.navigate("Requests", { fromHome: true })}
               accessibilityRole="button"
               accessibilityLabel="Open pending project requests"
               style={styles.AttentionButton}
