@@ -87,10 +87,17 @@ export default function RequestsScreen() {
   ) => {
     const name = memberName(userId);
 
-    setProjectMembership(projectId, userId, status);
+    const revision = setProjectMembership(projectId, userId, status);
     showToast(`${name} ${status === "approved" ? "approved for" : "denied for"} ${projectName}`, "success", {
       label: "Undo",
-      onPress: () => undoProjectDecision(projectId, userId, status),
+      onPress: () => {
+        if (!undoProjectDecision(projectId, userId, status, revision)) {
+          showToast(
+            "Undo is no longer available because this membership changed.",
+            "error"
+          );
+        }
+      },
     });
   };
 

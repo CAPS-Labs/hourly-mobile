@@ -32,6 +32,11 @@ import {
 } from "../domain/events";
 import { useAuth } from "./AuthContext";
 import {
+  bumpMembershipRevision,
+  canUndoMembershipDecision,
+} from "./membershipRevisions";
+import type { MembershipRevisions } from "./membershipRevisions";
+import {
   AccessStatus,
   Project,
   ProjectAccess,
@@ -134,12 +139,17 @@ type AppState = {
     projectId: number,
     userId: string,
     status: AccessStatus | null
-  ) => void;
+  ) => number;
   /**
    * Undo a membership decision, but only while it is still the latest one.
-   * Does nothing when a newer decision replaced it.
+   * Returns false when a newer change replaced it.
    */
-  undoProjectDecision: (projectId: number, userId: string, decision: AccessStatus) => void;
+  undoProjectDecision: (
+    projectId: number,
+    userId: string,
+    decision: AccessStatus,
+    revision: number
+  ) => boolean;
   /** Give or take away the running of one project. */
   setCoordinator: (projectId: number, userId: string, coordinator: boolean) => void;
   setMemberRole: (userId: string, role: OrganizationRole) => void;
@@ -269,6 +279,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
+  // One number per membership; any later change makes an old Undo stale.
+  const membershipRevisionsRef = useRef<MembershipRevisions>({});
+  const bumpRevision = useCallback((projectId: number, userId: string) => {
+    return bumpMembershipRevision(
+      membershipRevisionsRef.current,
+      projectId,
+      userId
+    );
+  }, []);
 
   // Management powers follow the roster, so a grant made there takes effect
   // immediately.
@@ -690,6 +709,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   // previous denial) to "pending"; approving is an admin action for later.
   const requestProjectAccess = useCallback(
     (projectId: number) => {
+      const currentEntry = allProjectMemberships.find(
+        (entry) => entry.projectId === projectId && entry.userId === viewerId
+      );
+
+      if (!currentEntry || currentEntry.status === "denied") {
+        bumpRevision(projectId, viewerId);
+      }
+
       setAllProjectMemberships((current) => {
         const existing = current.find(
           (entry) => entry.projectId === projectId && entry.userId === viewerId
@@ -710,13 +737,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : [...current, requested];
       });
     },
-    [viewerId]
+    [allProjectMemberships, bumpRevision, viewerId]
   );
 
   // Only a request still waiting can be recalled. An approval or a denial is a
   // decision someone already made, so this never clears one by accident.
   const cancelProjectAccessRequest = useCallback(
     (projectId: number) => {
+      const hasPending = allProjectMemberships.some(
+        (entry) =>
+          entry.projectId === projectId &&
+          entry.userId === viewerId &&
+          entry.status === "pending"
+      );
+
+      if (hasPending) {
+        bumpRevision(projectId, viewerId);
+      }
+
       setAllProjectMemberships((current) =>
         current.filter(
           (entry) =>
@@ -728,7 +766,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         )
       );
     },
-    [viewerId]
+    [allProjectMemberships, bumpRevision, viewerId]
   );
 
   const projectMemberships = useMemo(
@@ -754,6 +792,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const setProjectMembership = useCallback(
     (projectId: number, userId: string, status: AccessStatus | null) => {
+      const revision = bumpRevision(projectId, userId);
+
       setAllProjectMemberships((current) => {
         const existing = current.find(
           (entry) => entry.projectId === projectId && entry.userId === userId
@@ -794,8 +834,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (status !== "approved" && project && project.access !== "open") {
         dropSignUps(projectId, userId);
       }
+
+      return revision;
     },
-    [dropSignUps, projects]
+    [bumpRevision, dropSignUps, projects]
   );
 
   // Latest memberships for checks made from toast callbacks, which run outside
@@ -804,24 +846,36 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   membershipsRef.current = allProjectMemberships;
 
   const undoProjectDecision = useCallback(
-    (projectId: number, userId: string, decision: AccessStatus) => {
-      const existing = membershipsRef.current.find(
-        (entry) => entry.projectId === projectId && entry.userId === userId
-      );
-
-      // Undo only while this decision is still the latest one, so a later Add
-      // or other decision is never overwritten.
-      if (!existing || existing.status !== decision) {
-        return;
+    (
+      projectId: number,
+      userId: string,
+      decision: AccessStatus,
+      revision: number
+    ) => {
+      // Undo only while this decision is still the latest one, so a later Add,
+      // remove, coordinator change, or same-status decision is never overwritten.
+      if (
+        !canUndoMembershipDecision(
+          membershipRevisionsRef.current,
+          membershipsRef.current,
+          projectId,
+          userId,
+          decision,
+          revision
+        )
+      ) {
+        return false;
       }
 
       setProjectMembership(projectId, userId, "pending");
+      return true;
     },
     [setProjectMembership]
   );
 
   const setCoordinator = useCallback(
     (projectId: number, userId: string, coordinator: boolean) => {
+      bumpRevision(projectId, userId);
       const membership = allProjectMemberships.find(
         (entry) => entry.projectId === projectId && entry.userId === userId
       );
@@ -896,7 +950,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         dropSignUps(projectId, userId);
       }
     },
-    [allProjectMemberships, dropSignUps, projects]
+    [allProjectMemberships, bumpRevision, dropSignUps, projects]
   );
 
   const setMemberRole = useCallback(
@@ -964,6 +1018,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       // Somebody who left cannot come back with a code made before they left.
       void enrollmentGrantRepository.revokeForUser(userId).catch(() => undefined);
 
+      allProjectMemberships
+        .filter((entry) => entry.userId === userId)
+        .forEach((entry) => bumpRevision(entry.projectId, userId));
+
       setRosterMembers((current) => current.filter((member) => member.id !== userId));
       setAllProjectMemberships((current) =>
         current.filter((entry) => entry.userId !== userId)
@@ -974,7 +1032,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       return null;
     },
-    [dropSignUps]
+    [allProjectMemberships, bumpRevision, dropSignUps]
   );
 
   const createProject = useCallback((input: ProjectInput) => {
