@@ -13,6 +13,7 @@ import {
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import QRCode from "react-native-qrcode-svg";
 
+import ConfirmDialog from "../components/ConfirmDialog";
 import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import SignInCodeCard from "../components/SignInCodeCard";
 import { useToast } from "../components/Toast";
@@ -72,6 +73,11 @@ export default function AdmitScreen({ navigation }: Props) {
   const [grantError, setGrantError] = useState<string | null>(null);
   const [makingGrant, setMakingGrant] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [decision, setDecision] = useState<{
+    request: (typeof waiting)[number];
+    status: "approved" | "denied";
+  } | null>(null);
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
 
   // Someone can ask to join while this screen is open, so the list is read
   // again on a timer instead of only when the screen mounts. The timer runs
@@ -365,7 +371,7 @@ export default function AdmitScreen({ navigation }: Props) {
             </Pressable>
 
             <Pressable
-              onPress={closeRoom}
+              onPress={() => setDeactivateOpen(true)}
               accessibilityRole="button"
               accessibilityLabel="Deactivate the current room code"
               style={({ pressed }) => [styles.GhostButton, pressed && { opacity: 0.8 }]}
@@ -392,7 +398,7 @@ export default function AdmitScreen({ navigation }: Props) {
               <View style={styles.RequestActions}>
                 <Pressable
                   disabled={decidingId !== null}
-                  onPress={() => decide(request, "approved")}
+                  onPress={() => setDecision({ request, status: "approved" })}
                   accessibilityRole="button"
                   accessibilityLabel={`Approve ${request.displayName}'s registration request`}
                   style={({ pressed }) => [
@@ -410,7 +416,7 @@ export default function AdmitScreen({ navigation }: Props) {
 
                 <Pressable
                   disabled={decidingId !== null}
-                  onPress={() => decide(request, "denied")}
+                  onPress={() => setDecision({ request, status: "denied" })}
                   accessibilityRole="button"
                   accessibilityLabel={`Deny ${request.displayName}'s registration request`}
                   style={({ pressed }) => [
@@ -461,6 +467,42 @@ export default function AdmitScreen({ navigation }: Props) {
         </Pressable>
       </ScrollView>
       <KeyboardDismissBar />
+
+      <ConfirmDialog
+        visible={decision !== null}
+        title={decision?.status === "approved" ? "Approve registration?" : "Deny registration?"}
+        message={
+          decision
+            ? decision.status === "approved"
+              ? `Add ${decision.request.displayName} to ${organizationName}'s roster and approve their registration?`
+              : `Deny ${decision.request.displayName}'s request to join ${organizationName}? They will not be admitted with this request.`
+            : ""
+        }
+        confirmLabel={decision?.status === "approved" ? "Approve" : "Deny"}
+        destructive={decision?.status === "denied"}
+        onCancel={() => setDecision(null)}
+        onConfirm={() => {
+          const pending = decision;
+          setDecision(null);
+
+          if (pending) {
+            void decide(pending.request, pending.status);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        visible={deactivateOpen}
+        title="Deactivate this code?"
+        message="The room closes at once. Nobody new can register with this code."
+        confirmLabel="Deactivate"
+        destructive
+        onCancel={() => setDeactivateOpen(false)}
+        onConfirm={() => {
+          setDeactivateOpen(false);
+          void closeRoom();
+        }}
+      />
 
       <Modal
         visible={pickerOpen}

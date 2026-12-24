@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import {
+  FlatList,
   KeyboardAvoidingView,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -146,11 +146,14 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <FlatList
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
-      >
+        data={entries.slice(0, 6)}
+        keyExtractor={(entry) => String(entry.id)}
+        ListHeaderComponent={
+          <>
         {back}
 
         <Text style={styles.Title}>{member.name}</Text>
@@ -179,29 +182,28 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
         )}
 
         <Text style={styles.SectionLabel}>Recent submissions</Text>
+          </>
+        }
+        ListEmptyComponent={<Text style={styles.Empty}>Nothing submitted yet.</Text>}
+        renderItem={({ item: entry }) => {
+          const label =
+            entry.projectName ||
+            projects.find((project) => project.id === entry.projectId)?.name ||
+            "Unposted project";
 
-        {entries.length === 0 ? (
-          <Text style={styles.Empty}>Nothing submitted yet.</Text>
-        ) : (
-          entries.slice(0, 6).map((entry) => {
-            const label =
-              entry.projectName ||
-              projects.find((project) => project.id === entry.projectId)?.name ||
-              "Unposted project";
-
-            return (
-              <View key={entry.id} style={styles.Card}>
-                <View style={styles.CardRow}>
-                  <Text style={styles.CardName}>{label}</Text>
-                  <Text style={styles.CardHours}>{entry.hours} hrs</Text>
-                </View>
-                <Text style={styles.EntryMeta}>{loggedAtLabel(entry.createdAt)}</Text>
-                {!!entry.notes && <Text style={styles.EntryNotes}>{entry.notes}</Text>}
+          return (
+            <View style={styles.Card}>
+              <View style={styles.CardRow}>
+                <Text style={styles.CardName}>{label}</Text>
+                <Text style={styles.CardHours}>{entry.hours} hrs</Text>
               </View>
-            );
-          })
-        )}
-
+              <Text style={styles.EntryMeta}>{loggedAtLabel(entry.createdAt)}</Text>
+              {!!entry.notes && <Text style={styles.EntryNotes}>{entry.notes}</Text>}
+            </View>
+          );
+        }}
+        ListFooterComponent={
+          <>
         <Text style={styles.SectionLabel}>Project coordinator</Text>
 
         <Text style={styles.SectionHint}>
@@ -333,7 +335,9 @@ export default function MemberDetailScreen({ navigation, route }: Props) {
             from the organization.
           </Text>
         )}
-      </ScrollView>
+          </>
+        }
+      />
 
       <Modal
         visible={removeOpen}

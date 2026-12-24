@@ -1,29 +1,44 @@
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useNavigation, useRoute } from "@react-navigation/native";
+import type { RouteProp } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
+import ConfirmDialog from "../components/ConfirmDialog";
+import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { accessLabel, canManageProject } from "../domain/access";
+import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
+import type { ProjectMembership } from "../types/models";
 
-type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectMembers">;
+type Navigation = NativeStackNavigationProp<ProjectsStackParamList>;
+type Route = RouteProp<ProjectsStackParamList, "ProjectMembers">;
 
 /**
  * One project's roster: who is waiting, who is in, and who can be added.
  * Kept separate from the project form so approvals commit immediately instead
  * of waiting on a Save button that the form's text fields need.
  */
-export default function ProjectMembersScreen({ navigation, route }: Props) {
+export default function ProjectMembersScreen() {
+  const navigation = useNavigation<Navigation>();
+  const route = useRoute<Route>();
+  const tabs = navigation.getParent<BottomTabNavigationProp<AppTabsParamList>>();
+  const fromHome = route.params.fromHome === true;
   const {
     projects,
     viewerRole,
     members,
     membershipsFor,
     setProjectMembership,
+    undoProjectDecision,
     projectMemberships,
   } = useAppState();
+  const { showToast } = useToast();
+  const [removing, setRemoving] = useState<ProjectMembership | null>(null);
 
   const project = projects.find((entry) => entry.id === route.params.projectId);
 
@@ -79,6 +94,27 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
       )
   );
 
+  const decideRequest = (entry: ProjectMembership, status: "approved" | "denied") => {
+    const name = memberName(entry.userId);
+
+    const revision = setProjectMembership(project.id, entry.userId, status);
+    showToast(
+      `${name} ${status === "approved" ? "approved for" : "denied for"} ${project.name}`,
+      "success",
+      {
+        label: "Undo",
+        onPress: () => {
+          if (!undoProjectDecision(project.id, entry.userId, revision)) {
+            showToast(
+              "Undo is no longer available because this membership changed.",
+              "error"
+            );
+          }
+        },
+      }
+    );
+  };
+
   return (
     <View style={styles.Screen}>
       <ScrollView
@@ -102,7 +138,16 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
             </Text>
 
             <Pressable
-              onPress={() => navigation.navigate("ProjectEditor", { projectId: project.id })}
+              onPress={() => {
+                if (fromHome) {
+                  tabs?.navigate("Projects", {
+                    screen: "ProjectEditor",
+                    params: { projectId: project.id },
+                  });
+                } else {
+                  navigation.navigate("ProjectEditor", { projectId: project.id });
+                }
+              }}
               accessibilityRole="button"
               accessibilityLabel={`Change access settings for ${project.name}`}
               style={({ pressed }) => [styles.NoticeButton, pressed && { opacity: 0.75 }]}
@@ -127,9 +172,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
 
                       <View style={styles.MemberActions}>
                         <Pressable
-                          onPress={() =>
-                            setProjectMembership(project.id, entry.userId, "approved")
-                          }
+                          onPress={() => decideRequest(entry, "approved")}
                           accessibilityRole="button"
                           accessibilityLabel={`Approve ${memberName(entry.userId)} for this project`}
                           style={({ pressed }) => [
@@ -141,7 +184,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                         </Pressable>
 
                         <Pressable
-                          onPress={() => setProjectMembership(project.id, entry.userId, "denied")}
+                          onPress={() => decideRequest(entry, "denied")}
                           accessibilityRole="button"
                           accessibilityLabel={`Deny ${memberName(entry.userId)} access to this project`}
                           style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
@@ -171,7 +214,7 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
                   <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
 
                   <Pressable
-                    onPress={() => setProjectMembership(project.id, entry.userId, null)}
+                    onPress={() => setRemoving(entry)}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${memberName(entry.userId)} from this project`}
                     style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
@@ -205,6 +248,26 @@ export default function ProjectMembersScreen({ navigation, route }: Props) {
           </>
         )}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={removing !== null}
+        title="Remove from project?"
+        message={
+          removing
+            ? `${memberName(removing.userId)} loses access to ${project.name}, and their sign-ups for its shifts are removed.`
+            : ""
+        }
+        confirmLabel="Remove"
+        destructive
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          if (removing) {
+            setProjectMembership(project.id, removing.userId, null);
+          }
+
+          setRemoving(null);
+        }}
+      />
     </View>
   );
 }
