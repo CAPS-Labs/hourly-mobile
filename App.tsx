@@ -5,6 +5,7 @@ import {
   initialWindowMetrics,
 } from "react-native-safe-area-context";
 
+import ErrorBoundary from "./src/components/ErrorBoundary";
 import { ToastProvider } from "./src/components/Toast";
 import { AppStateProvider } from "./src/context/AppStateContext";
 import { AuthProvider } from "./src/context/AuthContext";
@@ -31,24 +32,26 @@ const fallbackMetrics = {
 
 export default function App() {
   return (
-    <SafeAreaProvider
-      initialMetrics={
-        Platform.OS === "web" || initialWindowMetrics == null
-          ? fallbackMetrics
-          : initialWindowMetrics
-      }
-    >
-      <AuthProvider>
-        <AppStateProvider>
-          <YearGoalProvider>
-            <ToastProvider>
-              {/* The app is always dark, so keep the status-bar text light. */}
-              <StatusBar style="light" />
-              <RootNavigation />
-            </ToastProvider>
-          </YearGoalProvider>
-        </AppStateProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider
+        initialMetrics={
+          Platform.OS === "web" || initialWindowMetrics == null
+            ? fallbackMetrics
+            : initialWindowMetrics
+        }
+      >
+        <AuthProvider>
+          <AppStateProvider>
+            <YearGoalProvider>
+              <ToastProvider>
+                {/* The app is always dark, so keep the status-bar text light. */}
+                <StatusBar style="light" />
+                <RootNavigation />
+              </ToastProvider>
+            </YearGoalProvider>
+          </AppStateProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }

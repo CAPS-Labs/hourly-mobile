@@ -21,6 +21,7 @@ import {
 import { useReducedMotion } from "react-native-reanimated";
 
 import { Colors } from "../constants/colors";
+import { useAuth } from "../context/AuthContext";
 import { hapticTick } from "../utils/haptics";
 
 /** How long a plain message stays on screen before the next one shows. */
@@ -87,6 +88,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const opacity = useRef(new Animated.Value(0)).current;
   const translateX = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
+  const { session } = useAuth();
+  const sessionId = session?.userId ?? null;
+  const lastSessionId = useRef(sessionId);
 
   const clearHideTimer = useCallback(() => {
     if (hideTimer.current) {
@@ -168,7 +172,6 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     },
     [clearHideTimer, dismissCurrent]
   );
-
   const showToast = useCallback(
     (message: string, type: ToastKind = "success", action?: ToastAction) => {
       const next: ToastMessage = {
@@ -215,6 +218,29 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     advance();
     run();
   }, [advance, clearHideTimer]);
+
+  // An Undo belongs to the session that showed it. Signing out clears the toast
+  // on screen and everything queued, so the action cannot run afterwards.
+  useEffect(() => {
+    if (lastSessionId.current === sessionId) {
+      return;
+    }
+
+    lastSessionId.current = sessionId;
+
+    if (sessionId === null) {
+      clearHideTimer();
+      visible.current = null;
+      queued.current = [];
+      opacity.stopAnimation();
+      translateX.stopAnimation();
+      translateY.stopAnimation();
+      opacity.setValue(0);
+      translateX.setValue(0);
+      translateY.setValue(0);
+      setCurrent(null);
+    }
+  }, [clearHideTimer, opacity, sessionId, translateX, translateY]);
 
   useEffect(() => {
     if (!current) {
