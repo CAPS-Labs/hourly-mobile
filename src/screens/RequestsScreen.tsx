@@ -91,7 +91,7 @@ export default function RequestsScreen() {
     showToast(`${name} ${status === "approved" ? "approved for" : "denied for"} ${projectName}`, "success", {
       label: "Undo",
       onPress: () => {
-        if (!undoProjectDecision(projectId, userId, status, revision)) {
+        if (!undoProjectDecision(projectId, userId, revision)) {
           showToast(
             "Undo is no longer available because this membership changed.",
             "error"

@@ -104,7 +104,7 @@ export default function ProjectMembersScreen() {
       {
         label: "Undo",
         onPress: () => {
-          if (!undoProjectDecision(project.id, entry.userId, status, revision)) {
+          if (!undoProjectDecision(project.id, entry.userId, revision)) {
             showToast(
               "Undo is no longer available because this membership changed.",
               "error"

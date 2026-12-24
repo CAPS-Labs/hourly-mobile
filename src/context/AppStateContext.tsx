@@ -33,7 +33,7 @@ import {
 import { useAuth } from "./AuthContext";
 import {
   bumpMembershipRevision,
-  canUndoMembershipDecision,
+  isMembershipRevisionCurrent,
 } from "./membershipRevisions";
 import type { MembershipRevisions } from "./membershipRevisions";
 import {
@@ -141,13 +141,12 @@ type AppState = {
     status: AccessStatus | null
   ) => number;
   /**
-   * Undo a membership decision, but only while it is still the latest one.
+   * Undo a membership decision, but only while its revision is still current.
    * Returns false when a newer change replaced it.
    */
   undoProjectDecision: (
     projectId: number,
     userId: string,
-    decision: AccessStatus,
     revision: number
   ) => boolean;
   /** Give or take away the running of one project. */
@@ -279,6 +278,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [entries, setEntries] = useState<HourEntry[]>([]);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
+  // Latest project access for Undo callbacks, which run after a later render.
+  const projectsRef = useRef<Project[]>(projects);
+  projectsRef.current = projects;
   // One number per membership; any later change makes an old Undo stale.
   const membershipRevisionsRef = useRef<MembershipRevisions>({});
   const bumpRevision = useCallback((projectId: number, userId: string) => {
@@ -829,7 +831,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       // A project open to everyone needs no membership to sign up in, so only a
       // restricted one takes the shifts back when access is denied or removed.
-      const project = projects.find((entry) => entry.id === projectId);
+      const project = projectsRef.current.find((entry) => entry.id === projectId);
 
       if (status !== "approved" && project && project.access !== "open") {
         dropSignUps(projectId, userId);
@@ -837,30 +839,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
       return revision;
     },
-    [bumpRevision, dropSignUps, projects]
+    [bumpRevision, dropSignUps]
   );
 
-  // Latest memberships for checks made from toast callbacks, which run outside
-  // the render that created them.
-  const membershipsRef = useRef(allProjectMemberships);
-  membershipsRef.current = allProjectMemberships;
-
   const undoProjectDecision = useCallback(
-    (
-      projectId: number,
-      userId: string,
-      decision: AccessStatus,
-      revision: number
-    ) => {
+    (projectId: number, userId: string, revision: number) => {
       // Undo only while this decision is still the latest one, so a later Add,
       // remove, coordinator change, or same-status decision is never overwritten.
       if (
-        !canUndoMembershipDecision(
+        !isMembershipRevisionCurrent(
           membershipRevisionsRef.current,
-          membershipsRef.current,
           projectId,
           userId,
-          decision,
           revision
         )
       ) {
