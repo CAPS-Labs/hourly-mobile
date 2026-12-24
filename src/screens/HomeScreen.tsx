@@ -6,7 +6,6 @@ import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import HomeCalendar from "../components/HomeCalendar";
 import ShiftNotices from "../components/ShiftNotices";
 import SubmitHoursModal from "../components/SubmitHoursModal";
-import AccountMenu from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
@@ -28,19 +27,14 @@ export default function HomeScreen() {
 }
 
 /**
- * The name, slogan and account control. The avatar is in the flow rather than
- * fixed over the page: a floating one would sit on the calendar's last column
- * while scrolling and take the taps meant for those days.
+ * The name and slogan. The shell avatar stays fixed over this row, so the text
+ * reserves a gutter on the right and never runs under it.
  */
 function HomeHeader({ name, slogan }: { name: string; slogan: string }) {
   return (
     <View style={styles.HeaderRow}>
-      <View style={styles.HeaderText}>
-        <Text style={styles.OrganizationName}>{name}</Text>
-        <Text style={styles.OrganizationSlogan}>{slogan}</Text>
-      </View>
-
-      <AccountMenu inline />
+      <Text style={styles.OrganizationName}>{name}</Text>
+      <Text style={styles.OrganizationSlogan}>{slogan}</Text>
     </View>
   );
 }
@@ -231,16 +225,11 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 76,
+    paddingTop: 64,
     paddingBottom: 40,
   },
   HeaderRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
-  },
-  HeaderText: {
-    flex: 1,
+    paddingRight: 52,
   },
   OrganizationName: {
     color: Colors.text,

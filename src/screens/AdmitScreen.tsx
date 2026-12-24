@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
+    paddingTop: 64,
     paddingBottom: 60,
   },
   BackRow: {
@@ -542,6 +542,7 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: "700",
     letterSpacing: -0.5,
+    paddingRight: 52,
   },
   Subtitle: {
     color: Colors.secondaryText,

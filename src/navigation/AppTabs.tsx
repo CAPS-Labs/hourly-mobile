@@ -33,10 +33,6 @@ const Tab = createBottomTabNavigator<AppTabsParamList>();
 export default function AppTabs() {
   const { viewerRole, calendarFailed, calendarReady, retryCalendar } = useAppState();
   const admin = isAdmin(viewerRole);
-  // Home carries its own account control in its header, because a fixed avatar
-  // would cover the calendar's last column. The shell keeps the floating one
-  // for the other tabs.
-  const [focusedTab, setFocusedTab] = useState<string | null>(null);
   // On Android the keyboard can leave the tab bar sitting above it. Hide the
   // bar while the keyboard is open so it never covers the form.
   const [keyboardVisible, setKeyboardVisible] = useState(false);
@@ -113,26 +109,17 @@ export default function AppTabs() {
           <Tab.Screen
             name="MyService"
             options={{ tabBarLabel: admin ? "Roster" : "My Service" }}
-            listeners={{ focus: () => setFocusedTab("MyService") }}
           >
             {() => (admin ? <RosterStack /> : <MyServiceScreen />)}
           </Tab.Screen>
   
-          <Tab.Screen
-            name="Home"
-            component={HomeStack}
-            listeners={{ focus: () => setFocusedTab("Home") }}
-          />
+          <Tab.Screen name="Home" component={HomeStack} />
   
-          <Tab.Screen
-            name="Projects"
-            component={ProjectsStack}
-            listeners={{ focus: () => setFocusedTab("Projects") }}
-          />
+          <Tab.Screen name="Projects" component={ProjectsStack} />
         </Tab.Navigator>
       )}
 
-      <AccountMenu hidden={focusedTab === "Home" && calendarReady} />
+      <AccountMenu />
     </View>
   );
 }
