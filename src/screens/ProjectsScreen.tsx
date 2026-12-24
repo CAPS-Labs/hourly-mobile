@@ -185,19 +185,22 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
+    paddingTop: 64,
     paddingBottom: 40,
   },
   Header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
+    paddingRight: 52,
   },
   Title: {
     color: Colors.text,
     fontSize: 28,
     fontWeight: "700",
     letterSpacing: -0.5,
+    flexShrink: 1,
   },
   NewButton: {
     backgroundColor: Colors.primary,
