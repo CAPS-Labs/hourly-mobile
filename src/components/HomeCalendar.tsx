@@ -58,9 +58,11 @@ export default function HomeCalendar({ events, scope, onCreateEvent }: Props) {
     // Members see the goal deadline marked on the period's last day. The admin
     // Home has no goal content; admins see goal info on the Roster tab.
     if (scope === "member") {
+      // Append rather than prepend so the deadline never pushes an existing
+      // mark type out of the three dots the calendar can show.
       marks[currentPeriod.endDate] = [
-        "deadline",
         ...(marks[currentPeriod.endDate] ?? []),
+        "deadline",
       ];
     }
 

@@ -31,6 +31,10 @@ export type GoalPeriodFormInput = {
 type YearGoalValue = {
   /** False until the saved settings have been read from AsyncStorage. */
   hydrated: boolean;
+  /** True when the saved settings could not be read, so nothing may be saved. */
+  loadFailed: boolean;
+  /** Reads the saved settings again after a failed load. */
+  retryLoad: () => void;
   /** The period every member's requirement is measured against. */
   currentPeriod: GoalPeriod;
   /** Earlier periods, newest first. Editing the current period never changes these. */
@@ -66,18 +70,26 @@ export function YearGoalProvider({ children }: { children: React.ReactNode }) {
   );
   const settingsRef = useRef(settings);
   const [hydrated, setHydrated] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  // Set when a save starts, so a load that finishes late cannot replace what
+  // the admin just saved.
+  const editedRef = useRef(false);
+  // Identifies the newest load, so a stale one is ignored.
+  const loadIdRef = useRef(0);
 
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
 
-  useEffect(() => {
-    let stopped = false;
+  const loadSettings = useCallback(() => {
+    const loadId = loadIdRef.current + 1;
+    loadIdRef.current = loadId;
+    setLoadFailed(false);
 
     yearGoalRepository
       .load()
       .then((stored) => {
-        if (stopped) {
+        if (loadId !== loadIdRef.current || editedRef.current) {
           return;
         }
 
@@ -86,22 +98,35 @@ export function YearGoalProvider({ children }: { children: React.ReactNode }) {
         setHydrated(true);
       })
       .catch(() => {
-        // Keep the calendar-year default, but let the admin edit it: saving
-        // will try the store again.
-        if (!stopped) {
-          setHydrated(true);
+        if (loadId !== loadIdRef.current || editedRef.current) {
+          return;
         }
+
+        // Without the stored settings the provider cannot know the history it
+        // would overwrite, so it refuses to save until a load succeeds.
+        setHydrated(false);
+        setLoadFailed(true);
       });
+  }, []);
+
+  useEffect(() => {
+    loadSettings();
 
     return () => {
-      stopped = true;
+      loadIdRef.current += 1;
     };
-  }, []);
+  }, [loadSettings]);
 
   const saveCurrentPeriod = useCallback(
     async (input: GoalPeriodFormInput): Promise<string | null> => {
       if (!isAdmin(viewerRole)) {
         return "Only organization admins can change the year goal.";
+      }
+
+      if (!hydrated) {
+        return loadFailed
+          ? "The year goal settings could not be loaded. Try again."
+          : "The year goal settings are still loading. Try again in a moment.";
       }
 
       const error = validateGoalInput(input);
@@ -143,6 +168,8 @@ export function YearGoalProvider({ children }: { children: React.ReactNode }) {
 
       const next: YearGoalSettings = { current: nextPeriod, history };
 
+      editedRef.current = true;
+
       try {
         await yearGoalRepository.save(next);
       } catch {
@@ -153,7 +180,7 @@ export function YearGoalProvider({ children }: { children: React.ReactNode }) {
       setSettings(next);
       return null;
     },
-    [viewerRole]
+    [hydrated, loadFailed, viewerRole]
   );
 
   const progressFor = useCallback(
@@ -165,12 +192,22 @@ export function YearGoalProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<YearGoalValue>(
     () => ({
       hydrated,
+      loadFailed,
+      retryLoad: loadSettings,
       currentPeriod: settings.current,
       history: settings.history,
       progressFor,
       saveCurrentPeriod,
     }),
-    [hydrated, progressFor, saveCurrentPeriod, settings.current, settings.history]
+    [
+      hydrated,
+      loadFailed,
+      loadSettings,
+      progressFor,
+      saveCurrentPeriod,
+      settings.current,
+      settings.history,
+    ]
   );
 
   return (

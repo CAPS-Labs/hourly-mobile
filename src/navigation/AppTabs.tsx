@@ -7,6 +7,7 @@ import type { NavigatorScreenParams } from "@react-navigation/native";
 import AccountMenu, { InlineAccountPresenceContext } from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
+import { useYearGoal } from "../context/YearGoalContext";
 import { isAdmin } from "../domain/access";
 import { hapticTick } from "../utils/haptics";
 import MyServiceScreen from "../screens/MyServiceScreen";
@@ -35,6 +36,14 @@ const Tab = createBottomTabNavigator<AppTabsParamList>();
  */
 export default function AppTabs() {
   const { viewerRole, calendarFailed, calendarReady, retryCalendar } = useAppState();
+  const {
+    hydrated: goalReady,
+    loadFailed: goalFailed,
+    retryLoad: retryGoal,
+  } = useYearGoal();
+  // Goal progress is meaningless until the stored goal period is read, so the
+  // tabs wait for that too instead of showing the default 30-hour period.
+  const contentReady = calendarReady && goalReady;
   const admin = isAdmin(viewerRole);
   // Each root tab draws its own account icon in its header. The shell keeps a
   // floating copy for stack screens, and hides it while an inline icon is
@@ -75,9 +84,10 @@ export default function AppTabs() {
   return (
     <InlineAccountPresenceContext.Provider value={setInlineAccountVisible}>
       <View style={{ flex: 1 }}>
-      {/* Without the account's calendar nothing on it can be edited, so the tabs
-          wait behind this rather than accept changes the load would drop. */}
-      {!calendarReady && (
+      {/* Without the account's calendar nothing on it can be edited, and goal
+          results need the stored goal period. The tabs wait behind this rather
+          than accept changes a load would drop or show default-period results. */}
+      {!contentReady && (
         <View style={styles.Gate}>
           {calendarFailed ? (
             <>
@@ -95,13 +105,29 @@ export default function AppTabs() {
                 <Text style={styles.GateButtonText}>Try again</Text>
               </Pressable>
             </>
+          ) : goalFailed ? (
+            <>
+              <Text style={styles.GateTitle}>Year goal unavailable</Text>
+              <Text style={styles.GateText}>
+                This phone's year goal settings couldn't be read, so goal progress and settings
+                wait until they load.
+              </Text>
+              <Pressable
+                onPress={retryGoal}
+                accessibilityRole="button"
+                accessibilityLabel="Retry loading the year goal"
+                style={({ pressed }) => [styles.GateButton, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.GateButtonText}>Try again</Text>
+              </Pressable>
+            </>
           ) : (
             <ActivityIndicator color={Colors.secondaryText} style={styles.GateSpinner} />
           )}
         </View>
       )}
 
-      {calendarReady && (
+      {contentReady && (
         <Tab.Navigator
           key={admin ? "admin" : "member"}
           initialRouteName="Home"
