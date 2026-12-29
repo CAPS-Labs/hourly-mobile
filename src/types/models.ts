@@ -114,6 +114,15 @@ export type ShiftNotice = {
   createdAt: string;
 };
 
+/** A member's choice for the local hour-log reminders. */
+export type ReminderSettings = {
+  enabled: boolean;
+  /** Local hour, 0 to 23. */
+  hour: number;
+  /** Local minute, 0 to 59. */
+  minute: number;
+};
+
 export type HourEntry = {
   id: number;
   /** The member whose hours these are. */
