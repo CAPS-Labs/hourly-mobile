@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -11,12 +11,15 @@ import {
 } from "react-native";
 
 import KeyboardDismissBar from "./KeyboardDismissBar";
+import UnsavedChangesModal from "./UnsavedChangesModal";
 import { useToast } from "./Toast";
 import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import { useAppState } from "../context/AppStateContext";
+import { draftRepository } from "../data/draftRepository";
 import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { memberProjects } from "../domain/access";
+import { hapticSuccess } from "../utils/haptics";
 
 /** The selector row for work that never became a posted project. */
 const UNPOSTED_LABEL = "Unposted Project";
@@ -35,12 +38,58 @@ type SubmitHoursModalProps = {
   initial?: HourPrefill;
 };
 
+type HoursDraft = {
+  hoursInput: string;
+  notesInput: string;
+  selectedProjectId: number | null;
+  unpostedSelected: boolean;
+  projectNameInput: string;
+};
+
+const EMPTY_DRAFT: HoursDraft = {
+  hoursInput: "",
+  notesInput: "",
+  selectedProjectId: null,
+  unpostedSelected: false,
+  projectNameInput: "",
+};
+
+/** Reads a saved hours draft, ignoring anything that is not a valid form. */
+function parseHoursDraft(value: unknown): HoursDraft | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const draft = value as Partial<HoursDraft>;
+
+  if (
+    typeof draft.hoursInput !== "string" ||
+    typeof draft.notesInput !== "string" ||
+    typeof draft.projectNameInput !== "string" ||
+    typeof draft.unpostedSelected !== "boolean" ||
+    !(draft.selectedProjectId === null || Number.isInteger(draft.selectedProjectId)) ||
+    draft.hoursInput.length > 12 ||
+    draft.notesInput.length > 2000 ||
+    draft.projectNameInput.length > 200
+  ) {
+    return null;
+  }
+
+  return {
+    hoursInput: draft.hoursInput,
+    notesInput: draft.notesInput,
+    selectedProjectId: draft.selectedProjectId ?? null,
+    unpostedSelected: draft.unpostedSelected,
+    projectNameInput: draft.projectNameInput,
+  };
+}
+
 /**
  * Full-screen form for logging hours against a service project. Resets its own
  * inputs on every dismissal so reopening always starts blank.
  */
 export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHoursModalProps) {
-  const { organization, projects, projectMemberships, submitHours } = useAppState();
+  const { organization, projects, projectMemberships, viewerId, submitHours } = useAppState();
   const { showToast } = useToast();
   const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
@@ -52,27 +101,75 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [unpostedSelected, setUnpostedSelected] = useState(false);
   const [projectNameInput, setProjectNameInput] = useState("");
+  const [baseline, setBaseline] = useState<HoursDraft>(EMPTY_DRAFT);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const openingRef = useRef(false);
 
-  // Prefill only when the form opens, so it never overwrites what the person
-  // is typing afterwards. The key covers the case of a different event being
-  // opened without the modal ever closing.
+  const draftKey = `hours:${viewerId}`;
   const initialKey = initial ? JSON.stringify(initial) : "";
+  const dirty =
+    hoursInput !== baseline.hoursInput ||
+    notesInput !== baseline.notesInput ||
+    selectedProjectId !== baseline.selectedProjectId ||
+    unpostedSelected !== baseline.unpostedSelected ||
+    projectNameInput !== baseline.projectNameInput;
 
+  // Fill the form when it opens: a saved draft comes back first, otherwise the
+  // caller's prefill or a blank form. The key covers a different event being
+  // opened without the modal ever closing. Typing after it opens is never
+  // overwritten.
   useEffect(() => {
-    if (!visible || !initial) {
+    if (!visible) {
+      openingRef.current = false;
       return;
     }
 
-    const unposted = initial.projectId == null;
-    setHoursInput(initial.hours != null ? String(initial.hours) : "");
-    setNotesInput(initial.notes ?? "");
-    setUnpostedSelected(unposted);
-    setSelectedProjectId(unposted ? null : initial.projectId ?? null);
-    setProjectNameInput(initial.projectName ?? "");
-    setPickerVisible(false);
-    setSubmitting(false);
-    setSubmitError(null);
-  }, [visible, initialKey]);
+    let cancelled = false;
+    const apply = (fields: HoursDraft) => {
+      if (cancelled) {
+        return;
+      }
+
+      setHoursInput(fields.hoursInput);
+      setNotesInput(fields.notesInput);
+      setSelectedProjectId(fields.selectedProjectId);
+      setUnpostedSelected(fields.unpostedSelected);
+      setProjectNameInput(fields.projectNameInput);
+      setBaseline(fields);
+      setPickerVisible(false);
+      setSubmitting(false);
+      setSubmitError(null);
+      setConfirmOpen(false);
+      setDraftError(null);
+    };
+
+    const fallback = (): HoursDraft => {
+      if (!initial) {
+        return EMPTY_DRAFT;
+      }
+
+      const unposted = initial.projectId == null;
+      return {
+        hoursInput: initial.hours != null ? String(initial.hours) : "",
+        notesInput: initial.notes ?? "",
+        selectedProjectId: unposted ? null : initial.projectId ?? null,
+        unpostedSelected: unposted,
+        projectNameInput: initial.projectName ?? "",
+      };
+    };
+
+    openingRef.current = true;
+    draftRepository
+      .load(draftKey, parseHoursDraft)
+      .then((draft) => apply(draft ?? fallback()))
+      .catch(() => apply(fallback()));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, initialKey, draftKey]);
 
   // Only projects this member actually serves in can receive hours: open ones
   // plus the restricted ones they have been approved for.
@@ -103,11 +200,68 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
     setSubmitError(null);
     setUnpostedSelected(false);
     setProjectNameInput("");
+    setBaseline(EMPTY_DRAFT);
+    setConfirmOpen(false);
+    setSavingDraft(false);
+    setDraftError(null);
   };
 
-  const close = () => {
+  const finishClose = () => {
     reset();
     onClose();
+  };
+
+  const requestClose = () => {
+    if (submitting) {
+      return;
+    }
+
+    if (!dirty || openingRef.current) {
+      finishClose();
+      return;
+    }
+
+    setDraftError(null);
+    setConfirmOpen(true);
+  };
+
+  const saveDraft = async () => {
+    if (savingDraft) {
+      return;
+    }
+
+    setSavingDraft(true);
+    setDraftError(null);
+
+    try {
+      await draftRepository.save(draftKey, {
+        hoursInput,
+        notesInput,
+        selectedProjectId,
+        unpostedSelected,
+        projectNameInput,
+      });
+      void hapticSuccess();
+      showToast("Draft saved");
+      finishClose();
+    } catch {
+      setDraftError("Your draft could not be saved. Try again.");
+      setSavingDraft(false);
+    }
+  };
+
+  const discard = async () => {
+    if (savingDraft) {
+      return;
+    }
+
+    setSavingDraft(true);
+    try {
+      await draftRepository.clear(draftKey);
+    } catch {
+      // A draft that cannot be cleared must not trap the person in the form.
+    }
+    finishClose();
   };
 
   const handleSubmit = async () => {
@@ -132,8 +286,9 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       return;
     }
 
+    void draftRepository.clear(draftKey).catch(() => undefined);
     showToast("Hours submitted");
-    close();
+    finishClose();
   };
 
   return (
@@ -141,7 +296,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
       visible={visible}
       animationType="slide"
       transparent={false}
-      onRequestClose={close}
+      onRequestClose={requestClose}
     >
       <KeyboardAvoidingView
         style={styles.Screen}
@@ -229,7 +384,7 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
         </Pressable>
 
         <Pressable
-          onPress={close}
+          onPress={requestClose}
           style={({ pressed }) => [
             styles.Button,
             styles.ButtonGhost,
@@ -308,6 +463,22 @@ export default function SubmitHoursModal({ visible, onClose, initial }: SubmitHo
           </View>
         </View>
       </Modal>
+
+      <UnsavedChangesModal
+        visible={confirmOpen}
+        title="Unsaved hours entry"
+        message="This hours entry is not submitted yet. Save a draft to keep it for later, discard it, or stay."
+        saving={savingDraft}
+        error={draftError}
+        onSaveDraft={() => void saveDraft()}
+        onDiscard={() => void discard()}
+        onStay={() => {
+          if (!savingDraft) {
+            setConfirmOpen(false);
+            setDraftError(null);
+          }
+        }}
+      />
     </Modal>
   );
 }

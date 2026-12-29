@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -16,12 +16,41 @@ import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import { useToast } from "../components/Toast";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import { draftRepository } from "../data/draftRepository";
 import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
+import useUnsavedChangesGuard from "../hooks/useUnsavedChangesGuard";
 import { canManageProject, isAdmin } from "../domain/access";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import { ProjectAccess } from "../types/models";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectEditor">;
+
+type ProjectDraft = {
+  name: string;
+  description: string;
+  access: ProjectAccess;
+};
+
+/** Reads a saved draft, ignoring anything that is not a complete project form. */
+function parseProjectDraft(value: unknown): ProjectDraft | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const draft = value as Partial<ProjectDraft>;
+
+  if (
+    typeof draft.name !== "string" ||
+    typeof draft.description !== "string" ||
+    (draft.access !== "open" && draft.access !== "request" && draft.access !== "invite") ||
+    draft.name.length > 200 ||
+    draft.description.length > 4000
+  ) {
+    return null;
+  }
+
+  return { name: draft.name, description: draft.description, access: draft.access };
+}
 
 const ACCESS_OPTIONS: { value: ProjectAccess; label: string; detail: string }[] = [
   {
@@ -51,6 +80,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
     projects,
     createProject,
     updateProject,
+    viewerId,
     viewerRole,
     membershipsFor,
     projectMemberships,
@@ -60,10 +90,51 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
 
   const projectId = route.params?.projectId;
   const project = projects.find((entry) => entry.id === projectId);
+  const baseName = project ? project.name : "";
+  const baseDescription = project ? project.description : "";
+  const baseAccess: ProjectAccess = project ? project.access : "open";
 
-  const [name, setName] = useState(project ? project.name : "");
-  const [description, setDescription] = useState(project ? project.description : "");
-  const [access, setAccess] = useState<ProjectAccess>(project ? project.access : "open");
+  const [name, setName] = useState(baseName);
+  const [description, setDescription] = useState(baseDescription);
+  const [access, setAccess] = useState<ProjectAccess>(baseAccess);
+
+  const draftKey = `project:${viewerId}:${projectId ?? "new"}`;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    draftRepository
+      .load(draftKey, parseProjectDraft)
+      .then((draft) => {
+        if (cancelled || !draft) {
+          return;
+        }
+
+        setName(draft.name);
+        setDescription(draft.description);
+        setAccess(draft.access);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftKey]);
+
+  const dirty =
+    name !== baseName || description !== baseDescription || access !== baseAccess;
+
+  const { allowLeave, guard } = useUnsavedChangesGuard({
+    dirty,
+    title: "Unsaved project changes",
+    message:
+      "This project has changes that are not saved yet. Save a draft to keep them for later, discard them, or stay.",
+    onSaveDraft: async () => {
+      await draftRepository.save(draftKey, { name, description, access });
+      return null;
+    },
+    onDiscard: () => draftRepository.clear(draftKey),
+  });
 
   const back = (
     <Pressable
@@ -128,7 +199,8 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
       showToast("Project created");
     }
 
-    navigation.goBack();
+    void draftRepository.clear(draftKey).catch(() => undefined);
+    allowLeave(() => navigation.goBack());
   };
 
   return (
@@ -266,6 +338,7 @@ export default function ProjectEditorScreen({ navigation, route }: Props) {
         {!canSave && <Text style={styles.Hint}>Give the project a name to save it.</Text>}
       </ScrollView>
       <KeyboardDismissBar />
+      {guard}
     </KeyboardAvoidingView>
   );
 }

@@ -21,7 +21,9 @@ import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import { draftRepository } from "../data/draftRepository";
 import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
+import useUnsavedChangesGuard from "../hooks/useUnsavedChangesGuard";
 import { useAuth } from "../context/AuthContext";
 import type { EnrollmentGrant } from "../data/enrollmentGrantRepository";
 import { isAdmin } from "../domain/access";
@@ -36,6 +38,34 @@ const DURATIONS = [
   { minutes: 24 * 60, label: "24 hours" },
 ];
 
+const DEFAULT_MINUTES = DURATIONS[0].minutes;
+const DEFAULT_PLACES = "20";
+
+type AdmitDraft = {
+  minutes: number;
+  placesInput: string;
+};
+
+/** Reads a saved room-code draft, ignoring anything that is not a valid form. */
+function parseAdmitDraft(value: unknown): AdmitDraft | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const draft = value as Partial<AdmitDraft>;
+  const minutesValid = DURATIONS.some((duration) => duration.minutes === draft.minutes);
+
+  if (
+    !minutesValid ||
+    typeof draft.placesInput !== "string" ||
+    draft.placesInput.length > 6
+  ) {
+    return null;
+  }
+
+  return { minutes: draft.minutes as number, placesInput: draft.placesInput };
+}
+
 /**
  * The door, in one place: a room code anyone can register with, the accounts
  * waiting on that code, and a single-use code for one person who is signed out.
@@ -45,6 +75,7 @@ const DURATIONS = [
 export default function AdmitScreen({ navigation }: Props) {
   const {
     members,
+    viewerId,
     viewerRole,
     addMember,
   } = useAppState();
@@ -62,8 +93,44 @@ export default function AdmitScreen({ navigation }: Props) {
   const { showToast } = useToast();
   const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
-  const [minutes, setMinutes] = useState(DURATIONS[0].minutes);
-  const [placesInput, setPlacesInput] = useState("20");
+  const [minutes, setMinutes] = useState(DEFAULT_MINUTES);
+  const [placesInput, setPlacesInput] = useState(DEFAULT_PLACES);
+
+  const draftKey = `admit:${viewerId}`;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    draftRepository
+      .load(draftKey, parseAdmitDraft)
+      .then((draft) => {
+        if (cancelled || !draft) {
+          return;
+        }
+
+        setMinutes(draft.minutes);
+        setPlacesInput(draft.placesInput);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftKey]);
+
+  const { allowLeave, guard } = useUnsavedChangesGuard({
+    dirty:
+      !roomCode &&
+      (minutes !== DEFAULT_MINUTES || placesInput !== DEFAULT_PLACES),
+    title: "Unsaved room code settings",
+    message:
+      "The room code settings have changes that are not saved yet. Save a draft to keep them for later, discard them, or stay.",
+    onSaveDraft: async () => {
+      await draftRepository.save(draftKey, { minutes, placesInput });
+      return null;
+    },
+    onDiscard: () => draftRepository.clear(draftKey),
+  });
   const [makingRoom, setMakingRoom] = useState(false);
   const [roomError, setRoomError] = useState<string | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
@@ -150,6 +217,7 @@ export default function AdmitScreen({ navigation }: Props) {
       }
 
       setNow(Date.now());
+      void draftRepository.clear(draftKey).catch(() => undefined);
       showToast("Room code generated. Show it at the door");
     } catch {
       setRoomError("The room code couldn't be generated. Try again.");
@@ -467,6 +535,7 @@ export default function AdmitScreen({ navigation }: Props) {
         </Pressable>
       </ScrollView>
       <KeyboardDismissBar />
+      {guard}
 
       <ConfirmDialog
         visible={decision !== null}

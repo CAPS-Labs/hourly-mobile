@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -14,7 +14,9 @@ import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import KeyboardDismissBar from "../../components/KeyboardDismissBar";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import { draftRepository } from "../../data/draftRepository";
 import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
+import useUnsavedChangesGuard from "../../hooks/useUnsavedChangesGuard";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Register">;
@@ -22,6 +24,38 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Register">;
 const DEVICE_LABEL =
   Platform.select({ ios: "iPhone", android: "Android phone", default: "This device" }) ??
   "This device";
+
+type RegisterDraft = {
+  firstName: string;
+  lastName: string;
+  deviceLabel: string;
+};
+
+/** Reads a saved registration draft, ignoring incomplete or oversized values. */
+function parseRegisterDraft(value: unknown): RegisterDraft | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const draft = value as Partial<RegisterDraft>;
+
+  if (
+    typeof draft.firstName !== "string" ||
+    typeof draft.lastName !== "string" ||
+    typeof draft.deviceLabel !== "string" ||
+    draft.firstName.length > 50 ||
+    draft.lastName.length > 50 ||
+    draft.deviceLabel.length > 80
+  ) {
+    return null;
+  }
+
+  return {
+    firstName: draft.firstName,
+    lastName: draft.lastName,
+    deviceLabel: draft.deviceLabel,
+  };
+}
 
 /**
  * Registration behind a join ticket. Three fields and no password: the name is
@@ -36,6 +70,44 @@ export default function RegisterScreen({ navigation, route }: Props) {
   const [lastName, setLastName] = useState("");
   const [deviceLabel, setDeviceLabel] = useState(DEVICE_LABEL);
   const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+
+  const draftKey = `register:${ticket.host}:${ticket.organization.name}`;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    draftRepository
+      .load(draftKey, parseRegisterDraft)
+      .then((draft) => {
+        if (cancelled || !draft) {
+          return;
+        }
+
+        setFirstName(draft.firstName);
+        setLastName(draft.lastName);
+        setDeviceLabel(draft.deviceLabel);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftKey]);
+
+  const { guard } = useUnsavedChangesGuard({
+    dirty:
+      !submitted &&
+      (firstName !== "" || lastName !== "" || deviceLabel !== DEVICE_LABEL),
+    title: "Unsaved registration details",
+    message:
+      "Your name and device details are not submitted yet. Save a draft to keep them for later, discard them, or stay.",
+    onSaveDraft: async () => {
+      await draftRepository.save(draftKey, { firstName, lastName, deviceLabel });
+      return null;
+    },
+    onDiscard: () => draftRepository.clear(draftKey),
+  });
   // Creating the account writes the new member's id, so a second tap must not
   // land while the first is still being saved.
   const [busy, setBusy] = useState(false);
@@ -61,6 +133,9 @@ export default function RegisterScreen({ navigation, route }: Props) {
 
       if (message) {
         setError(message);
+      } else {
+        setSubmitted(true);
+        void draftRepository.clear(draftKey).catch(() => undefined);
       }
     } catch {
       setError("Your account could not be created. Try again.");
@@ -170,6 +245,7 @@ export default function RegisterScreen({ navigation, route }: Props) {
         <Text style={styles.HintText}>An admin must approve you before you can start.</Text>
       </ScrollView>
       <KeyboardDismissBar />
+      {guard}
     </KeyboardAvoidingView>
   );
 }
