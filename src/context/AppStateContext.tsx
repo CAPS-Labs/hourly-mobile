@@ -140,6 +140,8 @@ type AppState = {
     userId: string,
     status: AccessStatus | null
   ) => number;
+  /** Changes whenever this membership changes, so an old Undo can check it is still current. */
+  projectMembershipRevision: (projectId: number, userId: string) => number;
   /**
    * Undo a membership decision, but only while its revision is still current.
    * Returns false when a newer change replaced it.
@@ -792,6 +794,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [allProjectMemberships]
   );
 
+  const projectMembershipRevision = useCallback(
+    (projectId: number, userId: string) =>
+      membershipRevisionsRef.current[`${projectId}:${userId}`] ?? 0,
+    []
+  );
+
   const setProjectMembership = useCallback(
     (projectId: number, userId: string, status: AccessStatus | null) => {
       const revision = bumpRevision(projectId, userId);
@@ -1337,6 +1345,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     updateProject,
     membershipsFor,
     setProjectMembership,
+    projectMembershipRevision,
     undoProjectDecision,
     setCoordinator,
     setMemberRole,

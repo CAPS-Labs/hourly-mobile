@@ -1,7 +1,12 @@
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
+import StaggerItem from "../components/StaggerItem";
+import StatusPill from "../components/StatusPill";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import {
@@ -66,7 +71,7 @@ export default function JoinProjectsScreen({ navigation }: Props) {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -80,20 +85,24 @@ export default function JoinProjectsScreen({ navigation }: Props) {
         </Text>
 
         {available.length === 0 && waiting.length === 0 && (
-          <Text style={styles.Empty}>
-            Nothing is open to join right now. An admin can add you to a project directly.
-          </Text>
+          <EmptyState
+            title="Nothing to join right now"
+            message="New projects open to requests will show up here. An admin can also add you to a project directly."
+            actionLabel="Back to projects"
+            onAction={() => navigation.navigate("ProjectsHome")}
+          />
         )}
 
         {available.length > 0 && (
           <>
             <Text style={styles.SectionTitle}>Available to join</Text>
 
-            {available.map((project) => {
+            {available.map((project, index) => {
               const denied = statusInProject(project.id, projectMemberships) === "denied";
 
               return (
-                <View key={project.id} style={styles.Card}>
+                <StaggerItem key={project.id} index={index}>
+                <View style={styles.Card}>
                   <View style={styles.CardInfo}>
                     <Text style={styles.CardName}>{project.name}</Text>
                     <Text style={styles.CardBody}>{project.description}</Text>
@@ -104,17 +113,19 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                     )}
                   </View>
 
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => requestProjectAccess(project.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`Submit a request to join ${project.name}`}
-                    style={({ pressed }) => [styles.RequestButton, pressed && { opacity: 0.75 }]}
+                    style={styles.RequestButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.RequestButtonText}>
                       {denied ? "Ask again" : "Request to join"}
                     </Text>
-                  </Pressable>
+                  </SquishyPressable>
                 </View>
+                </StaggerItem>
               );
             })}
           </>
@@ -124,8 +135,9 @@ export default function JoinProjectsScreen({ navigation }: Props) {
           <>
             <Text style={styles.SectionTitle}>Waiting for approval</Text>
 
-            {waiting.map((project) => (
-              <View key={project.id} style={styles.Card}>
+            {waiting.map((project, index) => (
+              <StaggerItem key={project.id} index={available.length + index}>
+              <View style={styles.Card}>
                 <View style={styles.CardInfo}>
                   <Text style={styles.CardName}>{project.name}</Text>
                   <Text style={styles.CardBody}>
@@ -134,25 +146,25 @@ export default function JoinProjectsScreen({ navigation }: Props) {
                 </View>
 
                 <View style={styles.PendingActions}>
-                  <View style={styles.PendingChip}>
-                    <Text style={styles.PendingChipText}>Pending</Text>
-                  </View>
+                  <StatusPill status="pending" style={styles.PendingPill} />
 
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => cancelProjectAccessRequest(project.id)}
                     accessibilityRole="button"
                     accessibilityLabel={`Cancel your pending request to join ${project.name}`}
                     hitSlop={8}
-                    style={({ pressed }) => [styles.RecallButton, pressed && { opacity: 0.7 }]}
+                    style={styles.RecallButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.RecallText}>Cancel</Text>
-                  </Pressable>
+                  </SquishyPressable>
                 </View>
               </View>
+              </StaggerItem>
             ))}
           </>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
     </View>
   );
 }
@@ -188,11 +200,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 8,
     marginBottom: 22,
-  },
-  Empty: {
-    color: Colors.secondaryText,
-    fontSize: 14,
-    lineHeight: 20,
   },
   SectionTitle: {
     color: Colors.secondaryText,
@@ -248,20 +255,12 @@ const styles = StyleSheet.create({
   PendingActions: {
     alignItems: "flex-end",
   },
-  PendingChip: {
-    backgroundColor: "rgba(74, 144, 226, 0.18)",
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  PendingChipText: {
-    color: "#4A90E2",
-    fontSize: 11,
-    fontWeight: "600",
+  PendingPill: {
+    alignSelf: "flex-end",
   },
   RecallButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,

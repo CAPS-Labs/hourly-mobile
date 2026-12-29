@@ -1,7 +1,8 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import SheetModal from "./SheetModal";
+import SquishyPressable from "./SquishyPressable";
 import { Colors } from "../constants/colors";
 
 type Props = {
@@ -54,56 +55,48 @@ export default function UnsavedChangesModal({
         )}
 
         {canSaveDraft && (
-          <Pressable
+          <SquishyPressable
             disabled={saving}
             onPress={onSaveDraft}
             accessibilityRole="button"
             accessibilityLabel="Save draft and leave without submitting"
             accessibilityState={{ disabled: saving }}
-            style={({ pressed }) => [
+            style={[
               styles.Button,
               styles.PrimaryButton,
               saving && styles.ButtonDisabled,
-              pressed && { opacity: 0.85 },
             ]}
+            pressedScale={0.98}
           >
             <Text style={styles.PrimaryText}>
               {saving ? "Saving draft…" : "Save draft"}
             </Text>
-          </Pressable>
+          </SquishyPressable>
         )}
 
-        <Pressable
+        <SquishyPressable
           disabled={saving}
           onPress={onDiscard}
           accessibilityRole="button"
           accessibilityLabel="Discard changes and leave"
           accessibilityState={{ disabled: saving }}
-          style={({ pressed }) => [
-            styles.Button,
-            styles.DangerButton,
-            saving && styles.ButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.Button, styles.DangerButton, saving && styles.ButtonDisabled]}
+          pressedScale={0.98}
         >
           <Text style={styles.DangerText}>Discard and leave</Text>
-        </Pressable>
+        </SquishyPressable>
 
-        <Pressable
+        <SquishyPressable
           disabled={saving}
           onPress={onStay}
           accessibilityRole="button"
           accessibilityLabel="Stay on this form"
           accessibilityState={{ disabled: saving }}
-          style={({ pressed }) => [
-            styles.Button,
-            styles.StayButton,
-            saving && styles.ButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.Button, styles.StayButton, saving && styles.ButtonDisabled]}
+          pressedScale={0.98}
         >
           <Text style={styles.StayText}>Stay</Text>
-        </Pressable>
+        </SquishyPressable>
       </View>
     </SheetModal>
   );
@@ -112,7 +105,7 @@ export default function UnsavedChangesModal({
 const styles = StyleSheet.create({
   Backdrop: {
     justifyContent: "flex-end",
-    backgroundColor: "rgba(0, 0, 0, 0.6)",
+    backgroundColor: Colors.backdrop,
   },
   Sheet: {
     backgroundColor: Colors.card,
@@ -136,7 +129,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   Error: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 13,
     lineHeight: 19,
     marginTop: 12,
@@ -154,12 +147,12 @@ const styles = StyleSheet.create({
   },
   DangerButton: {
     borderWidth: 1,
-    borderColor: "rgba(240, 180, 180, 0.45)",
-    backgroundColor: "rgba(142, 47, 47, 0.35)",
+    borderColor: Colors.dangerBorderSoft,
+    backgroundColor: Colors.dangerSoft,
   },
   StayButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ButtonDisabled: {
     opacity: 0.5,
@@ -170,7 +163,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   DangerText: {
-    color: "#F0B4B4",
+    color: Colors.danger,
     fontSize: 15,
     fontWeight: "600",
   },
