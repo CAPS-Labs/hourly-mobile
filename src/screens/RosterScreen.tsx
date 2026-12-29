@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { Colors } from "../constants/colors";
@@ -34,10 +34,46 @@ export default function RosterScreen({ navigation }: Props) {
     organizationTotalHours,
     viewerRole,
     membershipsOf,
+    yearlyGoalHours,
+    setYearlyGoal,
   } = useAppState();
   const { waiting } = useAuth();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [goalVisible, setGoalVisible] = useState(false);
+  const [goalInput, setGoalInput] = useState("");
+  const [goalError, setGoalError] = useState<string | null>(null);
+  const [savingGoal, setSavingGoal] = useState(false);
+
+  const openGoalEditor = () => {
+    setGoalInput(String(yearlyGoalHours));
+    setGoalError(null);
+    setGoalVisible(true);
+  };
+
+  const saveGoal = async () => {
+    if (savingGoal) {
+      return;
+    }
+
+    const hours = Number(goalInput);
+
+    if (!Number.isFinite(hours) || hours <= 0) {
+      setGoalError("Enter a number of hours greater than zero.");
+      return;
+    }
+
+    setSavingGoal(true);
+    const error = await setYearlyGoal(hours);
+    setSavingGoal(false);
+
+    if (error) {
+      setGoalError(error);
+      return;
+    }
+
+    setGoalVisible(false);
+  };
 
   if (!isAdmin(viewerRole)) {
     return (
@@ -105,6 +141,21 @@ export default function RosterScreen({ navigation }: Props) {
           </Text>
         </View>
         <Text style={styles.AdmitAction}>Open</Text>
+      </Pressable>
+
+      <Pressable
+        onPress={openGoalEditor}
+        accessibilityRole="button"
+        accessibilityLabel={`Edit the yearly goal of ${yearlyGoalHours} hours per member`}
+        style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
+      >
+        <View>
+          <Text style={styles.AdmitTitle}>Year goal</Text>
+          <Text style={styles.AdmitMeta}>
+            {yearlyGoalHours} hours per member, mid-September to mid-June
+          </Text>
+        </View>
+        <Text style={styles.AdmitAction}>Edit</Text>
       </Pressable>
 
       <View style={styles.SummaryRow}>
@@ -192,6 +243,69 @@ export default function RosterScreen({ navigation }: Props) {
           </Pressable>
         )}
       />
+
+      <Modal
+        visible={goalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setGoalVisible(false)}
+      >
+        <View style={styles.Backdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setGoalVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close year goal editor"
+          />
+
+          <View style={styles.GoalCard} accessibilityViewIsModal>
+            <Text style={styles.GoalLabel}>Year goal</Text>
+            <Text style={styles.GoalTitle}>Hours per member</Text>
+            <Text style={styles.GoalHint}>
+              Members work toward this goal from mid-September to mid-June.
+            </Text>
+
+            <TextInput
+              value={goalInput}
+              onChangeText={setGoalInput}
+              keyboardType="numeric"
+              keyboardAppearance="dark"
+              placeholder="e.g. 30"
+              placeholderTextColor="#777"
+              accessibilityLabel="Year goal in hours"
+              style={styles.GoalInput}
+            />
+
+            {!!goalError && (
+              <Text style={styles.GoalError} accessibilityLiveRegion="polite">
+                {goalError}
+              </Text>
+            )}
+
+            <Pressable
+              onPress={saveGoal}
+              disabled={savingGoal}
+              accessibilityRole="button"
+              accessibilityLabel="Save year goal"
+              style={({ pressed }) => [
+                styles.GoalSave,
+                (pressed || savingGoal) && { opacity: 0.85 },
+              ]}
+            >
+              <Text style={styles.GoalSaveText}>{savingGoal ? "Saving…" : "Save"}</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setGoalVisible(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel year goal edit"
+              style={({ pressed }) => [styles.GoalCancel, pressed && { opacity: 0.85 }]}
+            >
+              <Text style={styles.GoalCancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -339,5 +453,85 @@ const styles = StyleSheet.create({
     color: Colors.text,
     fontSize: 17,
     fontWeight: "700",
+  },
+  Backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0, 0, 0, 0.65)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  GoalCard: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: "#211F1F",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.08)",
+    padding: 22,
+  },
+  GoalLabel: {
+    color: Colors.secondaryText,
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  GoalTitle: {
+    color: Colors.text,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    marginTop: 6,
+  },
+  GoalHint: {
+    color: Colors.secondaryText,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  GoalInput: {
+    backgroundColor: Colors.card,
+    color: Colors.text,
+    fontSize: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
+    marginTop: 16,
+  },
+  GoalError: {
+    color: "#F0B4B4",
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 10,
+  },
+  GoalSave: {
+    backgroundColor: Colors.primary,
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: "center",
+    marginTop: 18,
+  },
+  GoalSaveText: {
+    color: Colors.text,
+    fontSize: 16,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+  },
+  GoalCancel: {
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderRadius: 999,
+    paddingVertical: 14,
+    alignItems: "center",
+    marginTop: 10,
+  },
+  GoalCancelText: {
+    color: Colors.secondaryText,
+    fontSize: 16,
+    fontWeight: "600",
+    letterSpacing: 0.3,
   },
 });

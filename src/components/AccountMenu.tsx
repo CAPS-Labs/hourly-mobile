@@ -1,7 +1,9 @@
 import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 
+import TimeField from "./TimeField";
 import { Colors } from "../constants/colors";
+import { requestReminderPermission } from "../services/hourReminderNotifications";
 import { useAuth } from "../context/AuthContext";
 import { useAppState } from "../context/AppStateContext";
 
@@ -37,8 +39,59 @@ type AccountMenuProps = {
  */
 export default function AccountMenu({ inline = false, hidden = false }: AccountMenuProps) {
   const { session, signOut } = useAuth();
-  const { viewerRole } = useAppState();
+  const { viewerRole, reminderSettings, updateReminderSettings } = useAppState();
   const [open, setOpen] = useState(false);
+  const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  const [savingReminder, setSavingReminder] = useState(false);
+
+  const openMenu = () => {
+    setReminderMessage(null);
+    setOpen(true);
+  };
+
+  // Permission is asked only when the member turns reminders on. A refusal
+  // leaves the switch off and explains how to change it, and the app keeps
+  // working as before.
+  const toggleReminders = async (next: boolean) => {
+    if (savingReminder) {
+      return;
+    }
+
+    setReminderMessage(null);
+
+    if (next) {
+      setSavingReminder(true);
+      const granted = await requestReminderPermission();
+      setSavingReminder(false);
+
+      if (!granted) {
+        setReminderMessage(
+          "Notifications are off for Hourly. Turn them on in your phone settings to get reminders."
+        );
+        return;
+      }
+    }
+
+    setSavingReminder(true);
+    const error = await updateReminderSettings({ ...reminderSettings, enabled: next });
+    setSavingReminder(false);
+    setReminderMessage(error);
+  };
+
+  const changeReminderTime = async (time: { hour: number; minute: number }) => {
+    if (savingReminder) {
+      return;
+    }
+
+    setSavingReminder(true);
+    const error = await updateReminderSettings({
+      ...reminderSettings,
+      hour: time.hour,
+      minute: time.minute,
+    });
+    setSavingReminder(false);
+    setReminderMessage(error);
+  };
 
   if (!session || hidden) {
     return null;
@@ -47,7 +100,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
   return (
     <>
       <Pressable
-        onPress={() => setOpen(true)}
+        onPress={openMenu}
         accessibilityRole="button"
         accessibilityLabel={`Open account menu for ${session.displayName}`}
         hitSlop={8}
@@ -84,6 +137,53 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
 
             <View style={styles.Divider} />
             <Text style={styles.Meta}>{session.deviceLabel}</Text>
+
+            <View style={styles.Divider} />
+            <Text style={styles.CardLabel}>Log your hours reminder</Text>
+
+            {Platform.OS === "web" ? (
+              <Text style={styles.Meta}>
+                Reminders work on phones. Open Hourly in Expo Go or the app on your phone.
+              </Text>
+            ) : (
+              <>
+                <View style={styles.SettingRow}>
+                  <View style={styles.SettingText}>
+                    <Text style={styles.SettingLabel}>Remind me</Text>
+                    <Text style={styles.SettingHint}>
+                      Only while you are behind, before the period ends.
+                    </Text>
+                  </View>
+                  <Switch
+                    value={reminderSettings.enabled}
+                    onValueChange={toggleReminders}
+                    disabled={savingReminder}
+                    trackColor={{ false: "#3a3a3a", true: Colors.primary }}
+                    thumbColor={reminderSettings.enabled ? Colors.text : "#d0d0d0"}
+                    accessibilityRole="switch"
+                    accessibilityLabel="Hour log reminders"
+                    accessibilityState={{ checked: reminderSettings.enabled }}
+                  />
+                </View>
+
+                {reminderSettings.enabled && (
+                  <View style={styles.TimeRow}>
+                    <Text style={styles.SettingLabel}>Time of day</Text>
+                    <TimeField
+                      value={{ hour: reminderSettings.hour, minute: reminderSettings.minute }}
+                      onChange={changeReminderTime}
+                      label="Reminder time"
+                    />
+                  </View>
+                )}
+              </>
+            )}
+
+            {!!reminderMessage && (
+              <Text style={styles.ReminderMessage} accessibilityLiveRegion="polite">
+                {reminderMessage}
+              </Text>
+            )}
 
             <Pressable
               onPress={signOut}
@@ -183,6 +283,37 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: "rgba(255, 255, 255, 0.08)",
     marginVertical: 16,
+  },
+  SettingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 10,
+  },
+  SettingText: {
+    flex: 1,
+  },
+  SettingLabel: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  SettingHint: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
+  },
+  TimeRow: {
+    marginTop: 14,
+    gap: 8,
+  },
+  ReminderMessage: {
+    color: "#F0B4B4",
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 12,
   },
   Button: {
     paddingVertical: 14,
