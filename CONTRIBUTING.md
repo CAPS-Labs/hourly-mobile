@@ -1,11 +1,11 @@
 # Contributions Guide
-This guide is intended to serve as a reference/style guide for contributions to the Orderly project. **Please read through this and make sure all commits, PRs, branches, etc. follow these standards.**
+This guide is intended to serve as a reference/style guide for contributions to the Hourly project. **Please read through this and make sure all commits, PRs, branches, etc. follow these standards.**
 
 ## Commits
 In general, commits should be in small, readable chunks. Edits to the code included in each commit should be logically related (i.e. when changing how a form reacts to user input, group logic changes, style changes, and display changes in their own commits). Try to avoid individual commits that are massive (i.e. 500 lines changed in 1 commit). Sometimes it might be avoidable, but as a general rule, **keep them small**.
 
 ### Commit Messages
-Commit messages should be in present tense imperative (i.e. `Add new button` instead of `Added new button`). Commit messages should be descriptive of the commit that was made. Avoid messages like `Update login component`. Of course, don't be _TOO_ descriptive. It doesn't have to be a novel like Sophia would write:grin:, but it should describe the changes each commit makes. Include what files/components were changed and what was added/removed/altered.
+Commit messages should be in present tense imperative (i.e. `Add new button` instead of `Added new button`). Commit messages should be descriptive of the commit that was made. Avoid messages like `Update login component`. Of course, don't be _TOO_ descriptive. It doesn't have to be a novel like Sophia would write :grin:, but it should describe the changes each commit makes. Include what files/components were changed and what was added/removed/altered.
 
 ## Pull Requests (PRs)
 ### When to Submit
