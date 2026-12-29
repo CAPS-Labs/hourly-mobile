@@ -16,7 +16,9 @@ import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import { normalizeHostInput } from "../../domain/codes";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import { sessionDraftStore } from "../../data/sessionDraftStore";
 import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
+import useUnsavedChangesGuard from "../../hooks/useUnsavedChangesGuard";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Connect">;
@@ -26,13 +28,45 @@ type Props = NativeStackScreenProps<AuthStackParamList, "Connect">;
  * The host is shown back and confirmed before any code or address is sent
  * (C1.2) — this step is not optional.
  */
+const DRAFT_KEY = "connect";
+
+function parseConnectDraft(value: unknown): { address: string } | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const draft = value as { address?: unknown };
+  if (typeof draft.address !== "string" || draft.address.length > 300) {
+    return null;
+  }
+
+  return { address: draft.address };
+}
+
 export default function ConnectScreen({ navigation }: Props) {
   const { host, connect } = useAuth();
   const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
+  const initialAddress = host ?? "";
 
-  const [address, setAddress] = useState(host ?? "");
+  const [address, setAddress] = useState(
+    () => sessionDraftStore.load(DRAFT_KEY, parseConnectDraft)?.address ?? initialAddress
+  );
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const { allowLeave, guard } = useUnsavedChangesGuard({
+    dirty: address !== initialAddress,
+    title: "Unsaved server address",
+    message:
+      "The server address is not confirmed yet. Save a draft to keep it for this session, discard it, or stay.",
+    onSaveDraft: () => {
+      sessionDraftStore.save(DRAFT_KEY, { address });
+      return null;
+    },
+    onDiscard: () => {
+      sessionDraftStore.clear(DRAFT_KEY);
+    },
+  });
 
   const checkAddress = () => {
     const result = normalizeHostInput(address);
@@ -59,12 +93,15 @@ export default function ConnectScreen({ navigation }: Props) {
     }
 
     setConfirming(null);
+    sessionDraftStore.clear(DRAFT_KEY);
 
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    } else {
-      navigation.replace("Entry");
-    }
+    allowLeave(() => {
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        navigation.replace("Entry");
+      }
+    });
   };
 
   return (
@@ -173,6 +210,7 @@ export default function ConnectScreen({ navigation }: Props) {
         )}
       </TopFadeScrollView>
       <KeyboardDismissBar />
+      {guard}
     </KeyboardAvoidingView>
   );
 }

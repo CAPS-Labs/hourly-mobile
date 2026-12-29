@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -21,7 +21,9 @@ import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
+import { draftRepository } from "../data/draftRepository";
 import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
+import useUnsavedChangesGuard from "../hooks/useUnsavedChangesGuard";
 import { canManageProject, isAdmin } from "../domain/access";
 import { combineDateAndTime, dateKeyOf, startOfMonth } from "../domain/dates";
 import type { Opportunity } from "../types/models";
@@ -39,6 +41,74 @@ type EditorRoute = RouteProp<
 
 const TOMORROW = () => new Date(Date.now() + 24 * 60 * 60 * 1000);
 
+type OpportunityDraft = {
+  projectId: number | null;
+  title: string;
+  where: string;
+  spotsInput: string;
+  dayKey: string;
+  startTime: TimeValue;
+  endTime: TimeValue;
+};
+
+function parseTimeValue(value: unknown): TimeValue | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const time = value as Partial<TimeValue>;
+
+  if (
+    !Number.isInteger(time.hour) ||
+    !Number.isInteger(time.minute) ||
+    (time.hour as number) < 0 ||
+    (time.hour as number) > 23 ||
+    (time.minute as number) < 0 ||
+    (time.minute as number) > 59
+  ) {
+    return null;
+  }
+
+  return { hour: time.hour as number, minute: time.minute as number };
+}
+
+/** Reads a saved draft, ignoring anything that is not a complete event form. */
+function parseOpportunityDraft(value: unknown): OpportunityDraft | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const draft = value as Partial<OpportunityDraft>;
+  const startTime = parseTimeValue(draft.startTime);
+  const endTime = parseTimeValue(draft.endTime);
+
+  if (
+    typeof draft.title !== "string" ||
+    typeof draft.where !== "string" ||
+    typeof draft.spotsInput !== "string" ||
+    typeof draft.dayKey !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(draft.dayKey) ||
+    draft.title.length > 200 ||
+    draft.where.length > 300 ||
+    draft.spotsInput.length > 6 ||
+    !startTime ||
+    !endTime ||
+    !(draft.projectId === null || Number.isInteger(draft.projectId))
+  ) {
+    return null;
+  }
+
+  return {
+    projectId: draft.projectId ?? null,
+    title: draft.title,
+    where: draft.where,
+    spotsInput: draft.spotsInput,
+    dayKey: draft.dayKey,
+    startTime,
+    endTime,
+  };
+}
+
 function timeValueOf(iso: string): TimeValue {
   const date = new Date(iso);
   return { hour: date.getHours(), minute: date.getMinutes() };
@@ -55,6 +125,7 @@ export default function OpportunityEditorScreen() {
     opportunities,
     createOpportunity,
     updateOpportunity,
+    viewerId,
     viewerRole,
     projectMemberships,
   } = useAppState();
@@ -66,9 +137,19 @@ export default function OpportunityEditorScreen() {
   const editing: Opportunity | null =
     opportunities.find((entry) => entry.id === route.params?.eventId) ?? null;
 
-  const [projectId, setProjectId] = useState<number | null>(
-    editing?.projectId ?? route.params?.projectId ?? null
-  );
+  const initialProjectId = editing?.projectId ?? route.params?.projectId ?? null;
+  const initialTitle = editing?.title ?? "";
+  const initialWhere = editing?.where ?? "";
+  const initialSpotsInput = editing && editing.spots > 0 ? String(editing.spots) : "";
+  const initialDayKey = dateKeyOf(editing ? editing.startsAt : TOMORROW());
+  const initialStartTime: TimeValue = editing
+    ? timeValueOf(editing.startsAt)
+    : { hour: 9, minute: 0 };
+  const initialEndTime: TimeValue = editing
+    ? timeValueOf(editing.endsAt)
+    : { hour: 11, minute: 0 };
+
+  const [projectId, setProjectId] = useState<number | null>(initialProjectId);
 
   const project = projects.find((entry) => entry.id === projectId) ?? null;
   const organizationWide = projectId === null;
@@ -77,23 +158,81 @@ export default function OpportunityEditorScreen() {
   const canChooseProject =
     !editing && isAdmin(viewerRole) && route.params?.projectId === undefined;
 
-  const [title, setTitle] = useState(editing?.title ?? "");
-  const [where, setWhere] = useState(editing?.where ?? "");
-  const [spotsInput, setSpotsInput] = useState(
-    editing && editing.spots > 0 ? String(editing.spots) : ""
-  );
-  const [dayKey, setDayKey] = useState(() =>
-    dateKeyOf(editing ? editing.startsAt : TOMORROW())
-  );
+  const [title, setTitle] = useState(initialTitle);
+  const [where, setWhere] = useState(initialWhere);
+  const [spotsInput, setSpotsInput] = useState(initialSpotsInput);
+  const [dayKey, setDayKey] = useState(initialDayKey);
   const [month, setMonth] = useState(() =>
     startOfMonth(editing ? new Date(editing.startsAt) : TOMORROW())
   );
-  const [startTime, setStartTime] = useState<TimeValue>(
-    editing ? timeValueOf(editing.startsAt) : { hour: 9, minute: 0 }
-  );
-  const [endTime, setEndTime] = useState<TimeValue>(
-    editing ? timeValueOf(editing.endsAt) : { hour: 11, minute: 0 }
-  );
+  const [startTime, setStartTime] = useState<TimeValue>(initialStartTime);
+  const [endTime, setEndTime] = useState<TimeValue>(initialEndTime);
+
+  const draftKey = `opportunity:${viewerId}:${
+    route.params?.eventId ?? `new:${route.params?.projectId ?? "org"}`
+  }`;
+
+  useEffect(() => {
+    let cancelled = false;
+
+    draftRepository
+      .load(draftKey, parseOpportunityDraft)
+      .then((draft) => {
+        if (cancelled || !draft) {
+          return;
+        }
+
+        setProjectId(draft.projectId);
+        setTitle(draft.title);
+        setWhere(draft.where);
+        setSpotsInput(draft.spotsInput);
+        setDayKey(draft.dayKey);
+        setStartTime(draft.startTime);
+        setEndTime(draft.endTime);
+
+        const [year, monthNumber, day] = draft.dayKey.split("-").map(Number);
+        const restored = new Date(year, monthNumber - 1, day);
+        if (!Number.isNaN(restored.getTime())) {
+          setMonth(startOfMonth(restored));
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftKey]);
+
+  const dirty =
+    projectId !== initialProjectId ||
+    title !== initialTitle ||
+    where !== initialWhere ||
+    spotsInput !== initialSpotsInput ||
+    dayKey !== initialDayKey ||
+    startTime.hour !== initialStartTime.hour ||
+    startTime.minute !== initialStartTime.minute ||
+    endTime.hour !== initialEndTime.hour ||
+    endTime.minute !== initialEndTime.minute;
+
+  const { allowLeave, guard } = useUnsavedChangesGuard({
+    dirty,
+    title: "Unsaved event changes",
+    message:
+      "This event has changes that are not saved yet. Save a draft to keep them for later, discard them, or stay.",
+    onSaveDraft: async () => {
+      await draftRepository.save(draftKey, {
+        projectId,
+        title,
+        where,
+        spotsInput,
+        dayKey,
+        startTime,
+        endTime,
+      });
+      return null;
+    },
+    onDiscard: () => draftRepository.clear(draftKey),
+  });
 
   const back = (
     <Pressable
@@ -177,7 +316,8 @@ export default function OpportunityEditorScreen() {
       showToast(organizationWide ? "Event posted" : "Opportunity created");
     }
 
-    navigation.goBack();
+    void draftRepository.clear(draftKey).catch(() => undefined);
+    allowLeave(() => navigation.goBack());
   };
 
   return (
@@ -343,6 +483,7 @@ export default function OpportunityEditorScreen() {
         )}
       </TopFadeScrollView>
       <KeyboardDismissBar />
+      {guard}
     </KeyboardAvoidingView>
   );
 }

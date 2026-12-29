@@ -19,7 +19,9 @@ import { KEYBOARD_EXTRA_INSET } from "../../constants/keyboard";
 import type { JoinTicket } from "../../context/AuthContext";
 import type { AuthStackParamList } from "../../navigation/AuthStack";
 import { useAuth } from "../../context/AuthContext";
+import { sessionDraftStore } from "../../data/sessionDraftStore";
 import useScrollToFocusedInput from "../../hooks/useScrollToFocusedInput";
+import useUnsavedChangesGuard from "../../hooks/useUnsavedChangesGuard";
 import { authStyles as styles } from "./authStyles";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Entry">;
@@ -38,12 +40,44 @@ type ConnectConfirm =
  * payload is routed by its prefix, never by probing the address (C9.2), and a
  * code from another server is confirmed before the app connects to it.
  */
+const DRAFT_KEY = "entry";
+
+function parseEntryDraft(value: unknown): { codeInput: string } | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const draft = value as { codeInput?: unknown };
+  if (typeof draft.codeInput !== "string" || draft.codeInput.length > 64) {
+    return null;
+  }
+
+  return { codeInput: draft.codeInput };
+}
+
 export default function EntryScreen({ navigation }: Props) {
   const { host, connect, resolveCode, enroll, notice, dismissNotice } = useAuth();
   const { scrollRef, handleInputFocus } = useScrollToFocusedInput();
 
-  const [codeInput, setCodeInput] = useState("");
+  const [codeInput, setCodeInput] = useState(
+    () => sessionDraftStore.load(DRAFT_KEY, parseEntryDraft)?.codeInput ?? ""
+  );
   const [error, setError] = useState<string | null>(null);
+
+  const { guard } = useUnsavedChangesGuard({
+    dirty: codeInput.trim().length > 0,
+    title: "Unsaved sign-in code",
+    message:
+      "You have typed a code that is not used yet. Save a draft to keep it for this session, discard it, or stay.",
+    onSaveDraft: () => {
+      // Codes are credentials, so the draft stays in memory and never goes to AsyncStorage.
+      sessionDraftStore.save(DRAFT_KEY, { codeInput });
+      return null;
+    },
+    onDiscard: () => {
+      sessionDraftStore.clear(DRAFT_KEY);
+    },
+  });
 
   const [scanVisible, setScanVisible] = useState(false);
 
@@ -73,6 +107,7 @@ export default function EntryScreen({ navigation }: Props) {
       }
 
       setCodeInput("");
+      sessionDraftStore.clear(DRAFT_KEY);
       navigation.navigate("Join", { ticket: resolved.ticket });
       return;
     }
@@ -81,6 +116,7 @@ export default function EntryScreen({ navigation }: Props) {
     // phone becomes, whether that is a first phone or another one. A code from
     // another server is confirmed before the app connects to it.
     setCodeInput("");
+    sessionDraftStore.clear(DRAFT_KEY);
     setConfirm({ kind: "enroll", host: resolved.host ?? host ?? "", code: resolved.code });
   };
 
@@ -260,6 +296,7 @@ export default function EntryScreen({ navigation }: Props) {
         )}
       </TopFadeScrollView>
       <KeyboardDismissBar />
+      {guard}
 
       <CodeScanner
         visible={scanVisible}
