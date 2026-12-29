@@ -54,9 +54,18 @@ export type PaceHint = {
   warning: boolean;
 };
 
-/** A number without a trailing ".0", for hours in copy. */
+/**
+ * A number without trailing zeros, for hours in copy. Keeps two decimals so a
+ * fractional requirement such as 30.01 never reads as a met goal of 30, and a
+ * small shortfall never reads as "0 hrs short".
+ */
 export function formatHours(value: number): string {
-  const rounded = Math.round(value * 10) / 10;
+  const rounded = Math.round(value * 100) / 100;
+
+  if (rounded === 0 && value > 0) {
+    return "<0.01";
+  }
+
   return Number.isInteger(rounded) ? `${rounded}` : `${rounded}`;
 }
 
@@ -259,6 +268,93 @@ export function isCloseToGoal(progress: GoalProgress): boolean {
 /** "24/30" for the small admin roster chip. */
 export function goalChipLabel(progress: GoalProgress): string {
   return `${formatHours(progress.hours)}/${formatHours(progress.requiredHours)}`;
+}
+
+/** Calendar months the period touches, oldest first, as YYYY-MM keys. */
+export function periodMonths(period: GoalPeriod): string[] {
+  const [startYear, startMonth] = period.startDate.split("-").map(Number);
+  const [endYear, endMonth] = period.endDate.split("-").map(Number);
+  const months: string[] = [];
+
+  if (!startYear || !startMonth || !endYear || !endMonth) {
+    return months;
+  }
+
+  let year = startYear;
+  let month = startMonth;
+
+  while (year < endYear || (year === endYear && month <= endMonth)) {
+    months.push(`${year}-${String(month).padStart(2, "0")}`);
+    month += 1;
+
+    if (month > 12) {
+      month = 1;
+      year += 1;
+    }
+
+    // A guard for bad data: never loop further than 30 years.
+    if (months.length > 360) {
+      break;
+    }
+  }
+
+  return months;
+}
+
+/** Approved hours per calendar month inside the period, keyed by YYYY-MM. */
+export function approvedHoursByMonth(
+  entries: HourEntry[],
+  userId: string,
+  period: GoalPeriod
+): Record<string, number> {
+  const totals: Record<string, number> = {};
+
+  entries.forEach((entry) => {
+    if (entry.userId !== userId || !isApprovedEntry(entry)) {
+      return;
+    }
+
+    const key = dateKeyOf(entry.createdAt);
+
+    if (key < period.startDate || key > period.endDate) {
+      return;
+    }
+
+    const month = key.slice(0, 7);
+    totals[month] = (totals[month] ?? 0) + entry.hours;
+  });
+
+  return totals;
+}
+
+/** How much of the period has passed: 0 before it starts, 1 once it ends. */
+export function periodElapsedFraction(
+  period: GoalPeriod,
+  now: Date = new Date()
+): number {
+  const today = dateKeyOf(now);
+
+  if (today <= period.startDate) {
+    return 0;
+  }
+
+  if (today >= period.endDate) {
+    return 1;
+  }
+
+  const total = daysBetweenKeys(period.startDate, period.endDate);
+
+  if (total <= 0) {
+    return 1;
+  }
+
+  return Math.min(1, Math.max(0, daysBetweenKeys(period.startDate, today) / total));
+}
+
+/** The first letter of a month for tight chart axes, e.g. "S" for 2026-09. */
+export function monthInitialLabel(monthKey: string): string {
+  const month = Number(monthKey.slice(5, 7));
+  return MONTHS[(month - 1) % 12]?.slice(0, 1) ?? "";
 }
 
 /** Validates the admin form. Returns a message, or null when it is good. */
