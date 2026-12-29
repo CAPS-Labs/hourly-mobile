@@ -12,8 +12,10 @@ import {
   Easing,
   LayoutChangeEvent,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   View,
   useWindowDimensions,
@@ -28,8 +30,10 @@ import {
   TAB_TOP_SPACING,
 } from "../constants/layout";
 import SquishyPressable from "./SquishyPressable";
+import TimeField from "./TimeField";
 import { useAuth } from "../context/AuthContext";
 import { useAppState } from "../context/AppStateContext";
+import { requestReminderPermission } from "../services/hourReminderNotifications";
 
 /** "Dee Okafor" becomes "DO"; a single word gives its first two letters. */
 function initialsFor(name: string) {
@@ -107,8 +111,10 @@ type AccountMenuProps = {
  */
 export default function AccountMenu({ inline = false, hidden = false }: AccountMenuProps) {
   const { session, signOut } = useAuth();
-  const { viewerRole } = useAppState();
+  const { viewerRole, reminderSettings, updateReminderSettings } = useAppState();
   const reduceMotion = useReducedMotion();
+  const [reminderMessage, setReminderMessage] = useState<string | null>(null);
+  const [savingReminder, setSavingReminder] = useState(false);
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
@@ -199,11 +205,92 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
     }
   }, [hidden, session, setStage, stopAnimations]);
 
+  // Permission is asked only when the member turns reminders on. A refusal
+  // keeps the switch off and explains how to change it; the app keeps working.
+  const toggleReminders = async (next: boolean) => {
+    if (savingReminder) {
+      return;
+    }
+
+    setReminderMessage(null);
+
+    if (next) {
+      setSavingReminder(true);
+      const granted = await requestReminderPermission();
+      setSavingReminder(false);
+
+      if (!granted) {
+        setReminderMessage(
+          "Notifications are off for Hourly. Turn them on in your phone settings to get reminders."
+        );
+        return;
+      }
+    }
+
+    setSavingReminder(true);
+    const error = await updateReminderSettings({ ...reminderSettings, enabled: next });
+    setSavingReminder(false);
+    setReminderMessage(error);
+  };
+
+  const changeReminderTime = async (time: { hour: number; minute: number }) => {
+    if (savingReminder) {
+      return;
+    }
+
+    setSavingReminder(true);
+    const error = await updateReminderSettings({
+      ...reminderSettings,
+      hour: time.hour,
+      minute: time.minute,
+    });
+    setSavingReminder(false);
+    setReminderMessage(error);
+  };
+
+  // The open card is sized to its content. Growing or shrinking it (showing
+  // the time picker, or a message) re-centers the card instead of clipping.
+  const handleOpenContentLayout = (event: LayoutChangeEvent) => {
+    if (stageRef.current !== "open") {
+      return;
+    }
+
+    const contentHeight = event.nativeEvent.layout.height;
+
+    if (cardContentHeightRef.current === contentHeight) {
+      return;
+    }
+
+    cardContentHeightRef.current = contentHeight;
+    const outerHeight = contentHeight + CARD_BORDER * 2;
+    const targetTop = Math.max(0, (windowHeight - outerHeight) / 2);
+
+    if (reduceMotion) {
+      top.setValue(targetTop);
+      height.setValue(outerHeight);
+      return;
+    }
+
+    Animated.parallel([
+      Animated.spring(top, {
+        toValue: targetTop,
+        ...MORPH_SPRING,
+        useNativeDriver: false,
+      }),
+      Animated.spring(height, {
+        toValue: outerHeight,
+        ...MORPH_SPRING,
+        useNativeDriver: false,
+      }),
+    ]).start();
+  };
+
   const openMorph = () => {
     if (stageRef.current !== "closed" || pendingMeasureRef.current) {
       return;
     }
 
+    setReminderMessage(null);
     pendingMeasureRef.current = true;
     const token = measureTokenRef.current + 1;
     measureTokenRef.current = token;
@@ -521,6 +608,53 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
       <View style={styles.Divider} />
       <Text style={styles.Meta}>{session.deviceLabel}</Text>
 
+      <View style={styles.Divider} />
+      <Text style={styles.CardLabel}>Log your hours reminder</Text>
+
+      {Platform.OS === "web" ? (
+        <Text style={styles.Meta}>
+          Reminders work on phones. Open Hourly in Expo Go or the app on your phone.
+        </Text>
+      ) : (
+        <>
+          <View style={styles.SettingRow}>
+            <View style={styles.SettingText}>
+              <Text style={styles.SettingLabel}>Remind me</Text>
+              <Text style={styles.SettingHint}>
+                Only while you are behind, before the period ends.
+              </Text>
+            </View>
+            <Switch
+              value={reminderSettings.enabled}
+              onValueChange={toggleReminders}
+              disabled={savingReminder}
+              trackColor={{ false: Colors.border, true: Colors.primary }}
+              thumbColor={reminderSettings.enabled ? Colors.text : Colors.secondaryText}
+              accessibilityRole="switch"
+              accessibilityLabel="Hour log reminders"
+              accessibilityState={{ checked: reminderSettings.enabled }}
+            />
+          </View>
+
+          {reminderSettings.enabled && (
+            <View style={styles.TimeRow}>
+              <Text style={styles.SettingLabel}>Time of day</Text>
+              <TimeField
+                value={{ hour: reminderSettings.hour, minute: reminderSettings.minute }}
+                onChange={changeReminderTime}
+                label="Reminder time"
+              />
+            </View>
+          )}
+        </>
+      )}
+
+      {!!reminderMessage && (
+        <Text style={styles.ReminderMessage} accessibilityLiveRegion="polite">
+          {reminderMessage}
+        </Text>
+      )}
+
       <SquishyPressable
         onPress={signOut}
         accessibilityRole="button"
@@ -635,6 +769,7 @@ export default function AccountMenu({ inline = false, hidden = false }: AccountM
               >
                 <Animated.View
                   pointerEvents={stage === "closing" ? "none" : "auto"}
+                  onLayout={handleOpenContentLayout}
                   style={[
                     styles.CardContent,
                     { width: contentWidth, opacity: contentOpacity },
@@ -744,6 +879,37 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: Colors.surfaceBold,
     marginVertical: 16,
+  },
+  SettingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    marginTop: 10,
+  },
+  SettingText: {
+    flex: 1,
+  },
+  SettingLabel: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  SettingHint: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
+  },
+  TimeRow: {
+    marginTop: 14,
+    gap: 8,
+  },
+  ReminderMessage: {
+    color: Colors.danger,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 12,
   },
   Button: {
     paddingVertical: 14,

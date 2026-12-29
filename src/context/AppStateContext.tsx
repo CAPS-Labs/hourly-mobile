@@ -21,6 +21,10 @@ import { hourRepository, NewHourEntry } from "../data/hourRepository";
 import { rosterRepository } from "../data/rosterRepository";
 import { signUpRepository } from "../data/signUpRepository";
 import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
+import {
+  DEFAULT_REMINDER_SETTINGS,
+  reminderSettingsRepository,
+} from "../data/reminderSettingsRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
 import { canManageProject, isAdmin } from "../domain/access";
 import { eventWhenLabel } from "../domain/dates";
@@ -47,6 +51,7 @@ import {
   OrganizationRole,
   Opportunity,
   ShiftNotice,
+  ReminderSettings,
 } from "../types/models";
 
 type ProjectInput = {
@@ -178,6 +183,13 @@ type AppState = {
   hoursFor: (userId: string) => HourEntry[];
   /** Resolves to an error message when the hour store refused the entry. */
   submitHours: (input: NewHourEntry) => Promise<string | null>;
+
+  /** The viewer's local hour-log reminder setting. */
+  reminderSettings: ReminderSettings;
+  /** False while the viewer's saved reminder setting is still being read. */
+  reminderSettingsReady: boolean;
+  /** Saves the viewer's reminder setting; resolves to an error message or null. */
+  updateReminderSettings: (next: ReminderSettings) => Promise<string | null>;
 };
 
 const AppStateContext = createContext<AppState | null>(null);
@@ -278,6 +290,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [calendarFailed, setCalendarFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [entries, setEntries] = useState<HourEntry[]>([]);
+  const [reminderSettings, setReminderSettingsValue] =
+    useState<ReminderSettings>(DEFAULT_REMINDER_SETTINGS);
+  const [reminderSettingsReady, setReminderSettingsReady] = useState(false);
   const [allProjectMemberships, setAllProjectMemberships] =
     useState<ProjectMembership[]>(PROJECT_MEMBERSHIPS);
   // Latest project access for Undo callbacks, which run after a later render.
@@ -345,6 +360,53 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           ]
     );
   }, [session?.userId, session?.displayName, session?.role]);
+
+  // Each account keeps its own reminder choice, so it is read again whenever
+  // the signed-in account changes and nothing is scheduled before it loads.
+  useEffect(() => {
+    let cancelled = false;
+
+    setReminderSettingsValue(DEFAULT_REMINDER_SETTINGS);
+    setReminderSettingsReady(false);
+
+    if (!viewerKey) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    reminderSettingsRepository
+      .load(viewerKey)
+      .catch(() => DEFAULT_REMINDER_SETTINGS)
+      .then((settings) => {
+        if (!cancelled) {
+          setReminderSettingsValue(settings);
+          setReminderSettingsReady(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerKey]);
+
+  const updateReminderSettings = useCallback(
+    async (next: ReminderSettings): Promise<string | null> => {
+      if (!viewerKey) {
+        return "Sign in again to change reminders.";
+      }
+
+      try {
+        await reminderSettingsRepository.save(viewerKey, next);
+      } catch {
+        return "Reminder settings could not be saved. Try again.";
+      }
+
+      setReminderSettingsValue(next);
+      return null;
+    },
+    [viewerKey]
+  );
 
   // The roster outlives the app process too: role changes and the people an
   // admin approved have to be there after a relaunch. A failed read leaves the
@@ -1357,6 +1419,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     recentHours,
     hoursFor,
     submitHours,
+    reminderSettings,
+    reminderSettingsReady,
+    updateReminderSettings,
   };
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

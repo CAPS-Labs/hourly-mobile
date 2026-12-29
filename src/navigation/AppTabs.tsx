@@ -9,6 +9,7 @@ import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { useYearGoal } from "../context/YearGoalContext";
 import { isAdmin } from "../domain/access";
+import useHourReminders from "../hooks/useHourReminders";
 import { hapticTick } from "../utils/haptics";
 import MyServiceScreen from "../screens/MyServiceScreen";
 import HomeStack, { HomeStackParamList } from "./HomeStack";
@@ -45,6 +46,7 @@ export default function AppTabs() {
   // tabs wait for that too instead of showing the default 30-hour period.
   const contentReady = calendarReady && goalReady;
   const admin = isAdmin(viewerRole);
+  useHourReminders();
   // Each root tab draws its own account icon in its header. The shell keeps a
   // floating copy for stack screens, and hides it while an inline icon is
   // focused so there is only one account control on screen.
