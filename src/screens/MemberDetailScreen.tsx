@@ -26,10 +26,14 @@ import type { RosterStackParamList } from "../navigation/RosterStack";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "MemberDetail">;
 
-/** Soft toggle colours used by the coordinator and administrator switches. */
+/**
+ * Soft toggle colours used by the coordinator and administrator switches. The
+ * on state shows a removal action (stop coordinating, remove administrator),
+ * so it stays neutral gray instead of reading as an approval in green.
+ */
 const TOGGLE_PALETTE = {
   idle: { background: Colors.surfaceSoft, border: Colors.borderStrong, text: Colors.text },
-  active: { background: Colors.successSoft, border: Colors.successBorder, text: Colors.success },
+  active: { background: Colors.surfaceBold, border: Colors.borderMedium, text: Colors.secondaryText },
 };
 
 /** The sign-in code button does not change colour, only its label. */

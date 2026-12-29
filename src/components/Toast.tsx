@@ -31,7 +31,7 @@ const ACTION_TOAST_MS = 5000;
 /** Distance below its resting place the toast springs up from. */
 const ENTER_OFFSET = 18;
 
-type ToastKind = "success" | "error";
+type ToastKind = "success" | "error" | "neutral";
 type DismissDirection = "auto" | "left" | "right" | "up";
 
 export type ToastAction = {
@@ -422,7 +422,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             pointerEvents="auto"
             style={[
               styles.Toast,
-              current.type === "error" ? styles.Error : styles.Success,
+              current.type === "error"
+                ? styles.Error
+                : current.type === "neutral"
+                ? styles.Neutral
+                : styles.Success,
               { transform: [{ translateX }, { translateY }] },
             ]}
           >
@@ -436,7 +440,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 hitSlop={8}
                 style={({ pressed }) => [styles.ActionButton, pressed && { opacity: 0.75 }]}
               >
-                <Text style={styles.ActionText}>{current.action.label}</Text>
+                <Text
+                  style={[
+                    styles.ActionText,
+                    current.type !== "success" && styles.ActionTextNeutral,
+                  ]}
+                >
+                  {current.action.label}
+                </Text>
               </Pressable>
             )}
           </Animated.View>
@@ -472,6 +483,10 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.toastError,
     borderColor: Colors.toastErrorBorder,
   },
+  Neutral: {
+    backgroundColor: Colors.toastNeutral,
+    borderColor: Colors.toastNeutralBorder,
+  },
   Text: {
     color: Colors.text,
     fontSize: 14,
@@ -490,5 +505,8 @@ const styles = StyleSheet.create({
     color: Colors.successBright,
     fontSize: 13,
     fontWeight: "700",
+  },
+  ActionTextNeutral: {
+    color: Colors.toastNeutralAction,
   },
 });

@@ -368,7 +368,7 @@ export default function RequestsScreen() {
 
     showToast(
       `${name} ${status === "approved" ? "approved for" : "denied for"} ${projectName}`,
-      "success",
+      status === "approved" ? "success" : "neutral",
       {
         label: "Undo",
         onPress: () => undoDecision(projectId, userId, revision),
@@ -580,7 +580,7 @@ export default function RequestsScreen() {
                         accessibilityLabel={`Deny ${memberName(entry.userId)} access to ${project.name}`}
                         style={[
                           styles.DenyButton,
-                          isConfirming && confirmingStatus === "denied" && styles.ConfirmSuccess,
+                          isConfirming && confirmingStatus === "denied" && styles.ConfirmNeutral,
                           isConfirming && confirmingStatus !== "denied" && styles.RowActionDimmed,
                         ]}
                         pressedScale={0.94}
@@ -589,7 +589,7 @@ export default function RequestsScreen() {
                         <Text
                           style={[
                             styles.DenyText,
-                            isConfirming && confirmingStatus === "denied" && styles.ConfirmSuccessText,
+                            isConfirming && confirmingStatus === "denied" && styles.ConfirmNeutralText,
                           ]}
                         >
                           Deny
@@ -732,6 +732,13 @@ const styles = StyleSheet.create({
   ConfirmSuccess: {
     backgroundColor: Colors.success,
     borderColor: Colors.success,
+  },
+  ConfirmNeutral: {
+    backgroundColor: Colors.buttonNeutral,
+    borderColor: Colors.borderBold,
+  },
+  ConfirmNeutralText: {
+    color: Colors.text,
   },
   ConfirmSuccessText: {
     color: Colors.background,

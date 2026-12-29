@@ -105,7 +105,7 @@ export default function ProjectMembersScreen() {
     void hapticSuccess();
     showToast(
       `${name} ${status === "approved" ? "approved for" : "denied for"} ${project.name}`,
-      "success",
+      status === "approved" ? "success" : "neutral",
       {
         label: "Undo",
         onPress: () => {

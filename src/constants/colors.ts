@@ -71,6 +71,11 @@ export const Colors = {
   toastSuccess: "#22301f",
   toastError: "#3a1f1f",
   toastErrorBorder: "#a04a4a",
+  // Neutral toasts for outcomes that are neither a success nor an error, such
+  // as a denied request or a removed member.
+  toastNeutral: "#2a2a2a",
+  toastNeutralBorder: "rgba(255, 255, 255, 0.24)",
+  toastNeutralAction: "#FFFFFF",
 
   // Overlays and neutrals.
   backdrop: "rgba(0, 0, 0, 0.6)",

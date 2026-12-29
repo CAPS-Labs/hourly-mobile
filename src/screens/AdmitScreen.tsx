@@ -305,7 +305,7 @@ export default function AdmitScreen({ navigation }: Props) {
       if (status === "approved") {
         showToast(`${decided.displayName} is on the roster`);
       } else {
-        showToast(`${decided.displayName}'s request was denied`);
+        showToast(`${decided.displayName}'s request was denied`, "neutral");
       }
     } catch {
       showToast("That request couldn't be updated. Try again", "error");
