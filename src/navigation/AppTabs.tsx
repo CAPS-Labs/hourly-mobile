@@ -7,6 +7,7 @@ import AccountMenu from "../components/AccountMenu";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
+import useHourReminders from "../hooks/useHourReminders";
 import MyServiceScreen from "../screens/MyServiceScreen";
 import HomeStack, { HomeStackParamList } from "./HomeStack";
 import ProjectsStack, { ProjectsStackParamList } from "./ProjectsStack";
@@ -33,6 +34,7 @@ const Tab = createBottomTabNavigator<AppTabsParamList>();
 export default function AppTabs() {
   const { viewerRole, calendarFailed, calendarReady, retryCalendar } = useAppState();
   const admin = isAdmin(viewerRole);
+  useHourReminders();
   // Home carries its own account control in its header, because a fixed avatar
   // would cover the calendar's last column. The shell keeps the floating one
   // for the other tabs.
