@@ -1,5 +1,6 @@
-import { goalPeriodFor, shortfallHours } from "./goal";
-import type { GoalPeriod } from "./goal";
+import { daysBetweenKeys, formatHours, todayKey } from "./yearGoal";
+import type { GoalProgress } from "./yearGoal";
+import type { GoalPeriod } from "../types/models";
 
 /** The hour and minute a member picked for reminders, in local time. */
 export type ReminderTime = {
@@ -15,6 +16,9 @@ export type ReminderKind = "weekly" | "final";
  * One local notification to schedule: a weekly nudge while the member is
  * behind, plus a last one a few days before the period ends. Dates are local
  * so the chosen time of day means the same thing on the phone.
+ *
+ * The goal period, its dates and the shortfall all come from the shared year
+ * goal rules in domain/yearGoal, so there is one source of truth.
  */
 export type PlannedReminder = {
   kind: ReminderKind;
@@ -49,12 +53,6 @@ function numberWord(value: number): string {
   return value >= 0 && value < NUMBER_WORDS.length ? NUMBER_WORDS[value] : `${value}`;
 }
 
-/** "6" or "2.5" — hours as people write them. */
-export function formatHours(hours: number): string {
-  const rounded = Math.round(hours * 100) / 100;
-  return Number.isInteger(rounded) ? `${rounded}` : `${rounded}`;
-}
-
 /** "6 hours", "1 hour", "2.5 hours". */
 export function hoursPhrase(hours: number): string {
   const label = formatHours(hours);
@@ -86,15 +84,10 @@ export function timeLeftPhrase(daysLeft: number): string {
   return "plenty of time left";
 }
 
-/** Whole calendar days from one moment to the end of the period, rounded up. */
-function daysUntilEnd(from: Date, period: GoalPeriod): number {
-  const endDay = new Date(
-    period.endsAt.getFullYear(),
-    period.endsAt.getMonth(),
-    period.endsAt.getDate()
-  ).getTime();
-  const fromDay = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
-  return Math.max(0, Math.ceil((endDay - fromDay) / DAY_MS));
+/** A YYYY-MM-DD key as a local calendar day at midnight. */
+function localDay(key: string): Date {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day, 0, 0, 0, 0);
 }
 
 function atTime(day: Date, time: ReminderTime): Date {
@@ -103,39 +96,36 @@ function atTime(day: Date, time: ReminderTime): Date {
 
 /**
  * The reminders to schedule right now for one member. Returns no reminders
- * when the period is closed, when the goal is already met, or when the chosen
- * time has already passed on the last day. Nothing is ever dated after the
- * period ends.
+ * when the period is not active, when the goal is already met, or when the
+ * chosen time has already passed on the last day. Nothing is ever dated after
+ * the period ends.
  */
 export function planHourReminders(params: {
   now: Date;
-  hours: number;
-  goalHours: number;
+  period: GoalPeriod;
+  progress: GoalProgress;
   time: ReminderTime;
 }): PlannedReminder[] {
-  const { now, hours, goalHours, time } = params;
-  const period = goalPeriodFor(now);
+  const { now, period, progress, time } = params;
 
-  if (!period) {
+  if (progress.status !== "active" || progress.met || progress.shortfall <= 0) {
     return [];
   }
 
-  const shortfall = shortfallHours(hours, goalHours);
-
-  if (shortfall <= 0) {
-    return [];
-  }
-
-  const reminders: PlannedReminder[] = [];
-  const endDate = period.endsAt;
-  // The end date the member sees: June 15. The chosen time on that day is the
-  // last moment a reminder can go out, and the period still ends after it.
-  const lastDay = atTime(endDate, { hour: 23, minute: 59 });
-  const finalTarget = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() - FINAL_REMINDER_DAYS_BEFORE);
+  const endDay = localDay(period.endDate);
+  // The last moment reminders may go out on the end date itself.
+  const endMoment = atTime(endDay, { hour: 23, minute: 59 });
+  // The end date the member sees, with the chosen time on that day.
+  const finalTarget = new Date(
+    endDay.getFullYear(),
+    endDay.getMonth(),
+    endDay.getDate() - FINAL_REMINDER_DAYS_BEFORE
+  );
   const finalDate = atTime(finalTarget, time);
 
-  const hoursLabel = hoursPhrase(shortfall);
+  const hoursLabel = hoursPhrase(progress.shortfall);
   const title = "Log your hours";
+  const reminders: PlannedReminder[] = [];
 
   // The reminder a few days before the end. If that day has passed but the
   // period is still open, it goes out at the next chosen time before the end.
@@ -143,18 +133,18 @@ export function planHourReminders(params: {
 
   if (finalDate.getTime() > now.getTime()) {
     finalAt = finalDate;
-  } else if (now.getTime() <= lastDay.getTime()) {
+  } else if (now.getTime() <= endMoment.getTime()) {
     finalAt = atTime(now, time);
     if (finalAt.getTime() <= now.getTime()) {
       finalAt = new Date(finalAt.getTime() + DAY_MS);
     }
-    if (finalAt.getTime() > endDate.getTime()) {
+    if (finalAt.getTime() > endMoment.getTime()) {
       finalAt = null;
     }
   }
 
   if (finalAt) {
-    const daysLeft = daysUntilEnd(finalAt, period);
+    const daysLeft = Math.max(0, daysBetweenKeys(todayKey(finalAt), period.endDate));
     reminders.push({
       kind: "final",
       date: finalAt,
@@ -165,7 +155,7 @@ export function planHourReminders(params: {
 
   // Weekly reminders while the member is behind, up to the few-days-before
   // reminder so the two never pile up near the end.
-  const weeklyCutoff = finalAt ? finalAt.getTime() : endDate.getTime();
+  const weeklyCutoff = finalAt ? finalAt.getTime() : endMoment.getTime();
   const firstWeekly = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const daysUntilWeekly = (WEEKLY_DAY - firstWeekly.getDay() + 7) % 7;
   firstWeekly.setDate(firstWeekly.getDate() + daysUntilWeekly);
@@ -182,10 +172,10 @@ export function planHourReminders(params: {
     count < MAX_WEEKLY_REMINDERS &&
     weekly.getTime() > now.getTime() &&
     weekly.getTime() < weeklyCutoff &&
-    weekly.getTime() <= endDate.getTime();
+    weekly.getTime() <= endMoment.getTime();
     count += 1
   ) {
-    const daysLeft = daysUntilEnd(weekly, period);
+    const daysLeft = Math.max(0, daysBetweenKeys(todayKey(weekly), period.endDate));
     const weeksLeft = Math.max(1, Math.round(daysLeft / 7));
     const phrase =
       daysLeft <= 20 ? timeLeftPhrase(daysLeft) : `${numberWord(weeksLeft)} weeks left`;

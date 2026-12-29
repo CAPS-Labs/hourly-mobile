@@ -1,16 +1,26 @@
 import React, { useState } from "react";
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeFlatList from "../components/TopFadeFlatList";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AccountMenu from "../components/AccountMenu";
+import AnimatedNumber from "../components/AnimatedNumber";
+import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
+import StaggerItem from "../components/StaggerItem";
+import YearEndSummaryCard from "../components/YearEndSummaryCard";
 import { Colors } from "../constants/colors";
 import ListFilters from "../components/ListFilters";
 import type { FilterOption } from "../components/ListFilters";
 import MessageScreen from "./errors/MessageScreen";
 import { useAppState } from "../context/AppStateContext";
 import { useAuth } from "../context/AuthContext";
+import { useYearGoal } from "../context/YearGoalContext";
 import { isAdmin } from "../domain/access";
 import { loggedAtLabel } from "../domain/dates";
+import { formatGoalDeadline, goalChipLabel } from "../domain/yearGoal";
 import type { RosterStackParamList } from "../navigation/RosterStack";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 type Props = NativeStackScreenProps<RosterStackParamList, "RosterHome">;
 
@@ -34,48 +44,16 @@ export default function RosterScreen({ navigation }: Props) {
     organizationTotalHours,
     viewerRole,
     membershipsOf,
-    yearlyGoalHours,
-    setYearlyGoal,
   } = useAppState();
   const { waiting } = useAuth();
+  const { currentPeriod, progressFor } = useYearGoal();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [goalVisible, setGoalVisible] = useState(false);
-  const [goalInput, setGoalInput] = useState("");
-  const [goalError, setGoalError] = useState<string | null>(null);
-  const [savingGoal, setSavingGoal] = useState(false);
+  const [needsOnly, setNeedsOnly] = useState(false);
+  const topPadding = useTabTopPadding();
+  const admin = isAdmin(viewerRole);
 
-  const openGoalEditor = () => {
-    setGoalInput(String(yearlyGoalHours));
-    setGoalError(null);
-    setGoalVisible(true);
-  };
-
-  const saveGoal = async () => {
-    if (savingGoal) {
-      return;
-    }
-
-    const hours = Number(goalInput);
-
-    if (!Number.isFinite(hours) || hours <= 0) {
-      setGoalError("Enter a number of hours greater than zero.");
-      return;
-    }
-
-    setSavingGoal(true);
-    const error = await setYearlyGoal(hours);
-    setSavingGoal(false);
-
-    if (error) {
-      setGoalError(error);
-      return;
-    }
-
-    setGoalVisible(false);
-  };
-
-  if (!isAdmin(viewerRole)) {
+  if (!admin) {
     return (
       <MessageScreen
         title="Admins only"
@@ -87,44 +65,57 @@ export default function RosterScreen({ navigation }: Props) {
   const coordinatesSomething = (userId: string) =>
     membershipsOf(userId).some((entry) => entry.coordinator && entry.status === "approved");
 
+  // Search matches the member name, the same way the old list filter worked.
   const search = query.trim().toLowerCase();
-  const filteredRoster = roster.filter((member) => {
+
+  // The goal chip, the Needs hours filter and this roster are admin-only.
+  // Search, the roster filters and Needs hours apply together.
+  const rows = roster.filter((member) => {
     if (search && !member.name.toLowerCase().includes(search)) {
       return false;
     }
 
-    if (filter === "admins") {
-      return member.role === "admin";
+    if (filter === "admins" && member.role !== "admin") {
+      return false;
     }
 
-    if (filter === "coordinators") {
-      return coordinatesSomething(member.id);
+    if (filter === "coordinators" && !coordinatesSomething(member.id)) {
+      return false;
     }
 
-    if (filter === "withHours") {
-      return member.hours > 0;
+    if (filter === "withHours" && member.hours <= 0) {
+      return false;
     }
 
-    if (filter === "noHours") {
-      return member.hours === 0;
+    if (filter === "noHours" && member.hours !== 0) {
+      return false;
+    }
+
+    if (needsOnly && !progressFor(member.id).short) {
+      return false;
     }
 
     return true;
   });
 
-  const hasFilters = search.length > 0 || filter !== "all";
-
   const clearFilters = () => {
     setQuery("");
     setFilter("all");
+    setNeedsOnly(false);
   };
 
   const header = (
     <>
-      <Text style={styles.Title}>Roster</Text>
-      <Text style={styles.Subtitle}>
-        Everyone serving with {organization.name}, by last name.
-      </Text>
+      <View style={styles.HeaderRow}>
+        <View style={styles.HeaderText}>
+          <Text style={styles.Title}>Roster</Text>
+          <Text style={styles.Subtitle}>
+            Everyone serving with {organization.name}, by last name.
+          </Text>
+        </View>
+
+        <AccountMenu inline />
+      </View>
 
       <Pressable
         onPress={() => navigation.navigate("Admit")}
@@ -144,18 +135,16 @@ export default function RosterScreen({ navigation }: Props) {
       </Pressable>
 
       <Pressable
-        onPress={openGoalEditor}
+        onPress={() => navigation.navigate("GoalSettings")}
         accessibilityRole="button"
-        accessibilityLabel={`Edit the yearly goal of ${yearlyGoalHours} hours per member`}
+        accessibilityLabel="Open the year goal settings"
         style={({ pressed }) => [styles.AdmitRow, pressed && { opacity: 0.85 }]}
       >
         <View>
           <Text style={styles.AdmitTitle}>Year goal</Text>
-          <Text style={styles.AdmitMeta}>
-            {yearlyGoalHours} hours per member, mid-September to mid-June
-          </Text>
+          <Text style={styles.AdmitMeta}>{formatGoalDeadline(currentPeriod)}</Text>
         </View>
-        <Text style={styles.AdmitAction}>Edit</Text>
+        <Text style={styles.AdmitAction}>Edit goal</Text>
       </Pressable>
 
       <View style={styles.SummaryRow}>
@@ -165,7 +154,7 @@ export default function RosterScreen({ navigation }: Props) {
         </View>
 
         <View style={styles.SummaryTile}>
-          <Text style={styles.SummaryValue}>{organizationTotalHours}</Text>
+          <AnimatedNumber value={organizationTotalHours} style={styles.SummaryValue} />
           <Text style={styles.SummaryLabel}>Hours logged</Text>
         </View>
       </View>
@@ -180,28 +169,57 @@ export default function RosterScreen({ navigation }: Props) {
         onSelect={setFilter}
         style={styles.Filters}
       />
+
+      <View style={styles.FilterRow}>
+        <SquishyPressable
+          onPress={() => setNeedsOnly((current) => !current)}
+          accessibilityRole="button"
+          accessibilityLabel="Show only members short of the year goal"
+          accessibilityState={{ selected: needsOnly }}
+          style={[styles.FilterChip, needsOnly && styles.FilterChipActive]}
+          pressedScale={0.94}
+        >
+          <Text style={[styles.FilterChipText, needsOnly && styles.FilterChipTextActive]}>
+            Needs hours
+          </Text>
+        </SquishyPressable>
+
+        <Text style={styles.FilterHint}>
+          {needsOnly ? "Showing members short of the goal" : "Filter the roster"}
+        </Text>
+      </View>
+
+      <YearEndSummaryCard style={styles.YearEndCard} />
     </>
   );
 
   return (
     <View style={styles.Screen}>
-      <FlatList
+      <TopFadeFlatList
         style={styles.List}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        data={filteredRoster}
+        data={rows}
         keyExtractor={(member) => member.id}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <View>
-            <Text style={styles.Empty}>
-              {hasFilters
-                ? "No volunteers match your search and filters."
-                : "No volunteers on the roster yet."}
-            </Text>
+          roster.length === 0 ? (
+            <EmptyState
+              title="No volunteers yet"
+              message="Open Admission and share a room code to add the first volunteer to the roster."
+              actionLabel="Open admission"
+              onAction={() => navigation.navigate("Admit")}
+            />
+          ) : needsOnly && search.length === 0 && filter === "all" ? (
+            <EmptyState
+              title="Everyone met the goal"
+              message="No one is short of the year goal right now."
+            />
+          ) : (
+            <View>
+              <Text style={styles.Empty}>No volunteers match your search and filters.</Text>
 
-            {hasFilters && (
               <Pressable
                 onPress={clearFilters}
                 accessibilityRole="button"
@@ -210,102 +228,57 @@ export default function RosterScreen({ navigation }: Props) {
               >
                 <Text style={styles.ClearButtonText}>Clear filters</Text>
               </Pressable>
-            )}
-          </View>
-        }
-        renderItem={({ item: member }) => (
-          <Pressable
-            onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
-            accessibilityRole="button"
-            accessibilityLabel={`Open details and actions for ${member.name}`}
-            style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
-          >
-            <View style={styles.RowMain}>
-              <Text style={styles.MemberName}>{member.name}</Text>
-
-              <View style={styles.Badges}>
-                {member.role === "admin" && (
-                  <Text style={styles.AdminBadge}>Administrator</Text>
-                )}
-                {coordinatesSomething(member.id) && (
-                  <Text style={styles.CoordinatorBadge}>Coordinator</Text>
-                )}
-              </View>
-
-              <Text style={styles.MemberMeta}>
-                {member.lastLoggedAt
-                  ? `Last logged ${loggedAtLabel(member.lastLoggedAt)}`
-                  : "No hours logged yet"}
-              </Text>
             </View>
+          )
+        }
+        renderItem={({ item: member, index }) => {
+          const goal = progressFor(member.id);
 
-            <Text style={styles.MemberHours}>{member.hours} hrs</Text>
-          </Pressable>
-        )}
+          return (
+            <StaggerItem index={index} resetKey={`${search}:${filter}:${needsOnly}`}>
+              <Pressable
+                onPress={() => navigation.navigate("MemberDetail", { userId: member.id })}
+                accessibilityRole="button"
+                accessibilityLabel={`Open details and actions for ${member.name}`}
+                style={({ pressed }) => [styles.Row, pressed && { opacity: 0.8 }]}
+              >
+                <View style={styles.RowMain}>
+                  <Text style={styles.MemberName}>{member.name}</Text>
+
+                  <View style={styles.Badges}>
+                    {member.role === "admin" && (
+                      <Text style={styles.AdminBadge}>Administrator</Text>
+                    )}
+                    {coordinatesSomething(member.id) && (
+                      <Text style={styles.CoordinatorBadge}>Coordinator</Text>
+                    )}
+                  </View>
+
+                  <Text style={styles.MemberMeta}>
+                    {member.lastLoggedAt
+                      ? `Last logged ${loggedAtLabel(member.lastLoggedAt)}`
+                      : "No hours logged yet"}
+                  </Text>
+                </View>
+
+                <View style={styles.RowRight}>
+                  <Text style={styles.MemberHours}>
+                    <AnimatedNumber value={member.hours} /> hrs
+                  </Text>
+
+                  {admin && (
+                    <View style={[styles.GoalChip, goal.met && styles.GoalChipMet]}>
+                      <Text style={[styles.GoalChipText, goal.met && styles.GoalChipTextMet]}>
+                        {goalChipLabel(goal)}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </Pressable>
+            </StaggerItem>
+          );
+        }}
       />
-
-      <Modal
-        visible={goalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setGoalVisible(false)}
-      >
-        <View style={styles.Backdrop}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => setGoalVisible(false)}
-            accessibilityRole="button"
-            accessibilityLabel="Close year goal editor"
-          />
-
-          <View style={styles.GoalCard} accessibilityViewIsModal>
-            <Text style={styles.GoalLabel}>Year goal</Text>
-            <Text style={styles.GoalTitle}>Hours per member</Text>
-            <Text style={styles.GoalHint}>
-              Members work toward this goal from mid-September to mid-June.
-            </Text>
-
-            <TextInput
-              value={goalInput}
-              onChangeText={setGoalInput}
-              keyboardType="numeric"
-              keyboardAppearance="dark"
-              placeholder="e.g. 30"
-              placeholderTextColor="#777"
-              accessibilityLabel="Year goal in hours"
-              style={styles.GoalInput}
-            />
-
-            {!!goalError && (
-              <Text style={styles.GoalError} accessibilityLiveRegion="polite">
-                {goalError}
-              </Text>
-            )}
-
-            <Pressable
-              onPress={saveGoal}
-              disabled={savingGoal}
-              accessibilityRole="button"
-              accessibilityLabel="Save year goal"
-              style={({ pressed }) => [
-                styles.GoalSave,
-                (pressed || savingGoal) && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={styles.GoalSaveText}>{savingGoal ? "Saving…" : "Save"}</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setGoalVisible(false)}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel year goal edit"
-              style={({ pressed }) => [styles.GoalCancel, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={styles.GoalCancelText}>Cancel</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -320,8 +293,15 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
     paddingBottom: 40,
+  },
+  HeaderRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  HeaderText: {
+    flex: 1,
   },
   Title: {
     color: Colors.text,
@@ -366,6 +346,44 @@ const styles = StyleSheet.create({
     marginTop: 22,
     marginBottom: 18,
   },
+  Filters: {
+    marginBottom: 14,
+  },
+  FilterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 14,
+  },
+  YearEndCard: {
+    marginTop: 0,
+    marginBottom: 14,
+  },
+  FilterChip: {
+    borderWidth: 1,
+    borderColor: Colors.borderMedium,
+    backgroundColor: Colors.surfaceSoft,
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+  },
+  FilterChipActive: {
+    backgroundColor: Colors.successSoft,
+    borderColor: Colors.successBorder,
+  },
+  FilterChipText: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  FilterChipTextActive: {
+    color: Colors.success,
+  },
+  FilterHint: {
+    color: Colors.secondaryText,
+    fontSize: 12,
+    flexShrink: 1,
+  },
   SummaryTile: {
     flex: 1,
     backgroundColor: Colors.card,
@@ -382,9 +400,6 @@ const styles = StyleSheet.create({
     color: Colors.secondaryText,
     fontSize: 12,
     marginTop: 6,
-  },
-  Filters: {
-    marginBottom: 14,
   },
   Empty: {
     color: Colors.secondaryText,
@@ -419,6 +434,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     paddingRight: 12,
   },
+  RowRight: {
+    alignItems: "flex-end",
+  },
   MemberName: {
     color: Colors.text,
     fontSize: 16,
@@ -431,14 +449,14 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   AdminBadge: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontSize: 11,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.4,
   },
   CoordinatorBadge: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 11,
     fontWeight: "600",
     textTransform: "uppercase",
@@ -454,84 +472,25 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "700",
   },
-  Backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.65)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  GoalCard: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: "#211F1F",
-    borderRadius: 20,
+  GoalChip: {
+    marginTop: 6,
+    borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-    padding: 22,
+    borderColor: Colors.borderSubtle,
+    backgroundColor: Colors.surfaceSoft,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
   },
-  GoalLabel: {
+  GoalChipMet: {
+    backgroundColor: Colors.successSoft,
+    borderColor: Colors.successBorder,
+  },
+  GoalChipText: {
     color: Colors.secondaryText,
     fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-  },
-  GoalTitle: {
-    color: Colors.text,
-    fontSize: 22,
     fontWeight: "700",
-    letterSpacing: -0.4,
-    marginTop: 6,
   },
-  GoalHint: {
-    color: Colors.secondaryText,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 6,
-  },
-  GoalInput: {
-    backgroundColor: Colors.card,
-    color: Colors.text,
-    fontSize: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-    marginTop: 16,
-  },
-  GoalError: {
-    color: "#F0B4B4",
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 10,
-  },
-  GoalSave: {
-    backgroundColor: Colors.primary,
-    borderRadius: 999,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginTop: 18,
-  },
-  GoalSaveText: {
-    color: Colors.text,
-    fontSize: 16,
-    fontWeight: "600",
-    letterSpacing: 0.3,
-  },
-  GoalCancel: {
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
-    borderRadius: 999,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginTop: 10,
-  },
-  GoalCancelText: {
-    color: Colors.secondaryText,
-    fontSize: 16,
-    fontWeight: "600",
-    letterSpacing: 0.3,
+  GoalChipTextMet: {
+    color: Colors.success,
   },
 });

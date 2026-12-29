@@ -25,13 +25,8 @@ import {
   DEFAULT_REMINDER_SETTINGS,
   reminderSettingsRepository,
 } from "../data/reminderSettingsRepository";
-import {
-  isValidYearlyGoal,
-  organizationGoalRepository,
-} from "../data/organizationGoalRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
 import { canManageProject, isAdmin } from "../domain/access";
-import { DEFAULT_YEARLY_GOAL_HOURS } from "../domain/goal";
 import { eventWhenLabel } from "../domain/dates";
 import {
   calendarToStore,
@@ -150,6 +145,8 @@ type AppState = {
     userId: string,
     status: AccessStatus | null
   ) => number;
+  /** Changes whenever this membership changes, so an old Undo can check it is still current. */
+  projectMembershipRevision: (projectId: number, userId: string) => number;
   /**
    * Undo a membership decision, but only while its revision is still current.
    * Returns false when a newer change replaced it.
@@ -186,13 +183,6 @@ type AppState = {
   hoursFor: (userId: string) => HourEntry[];
   /** Resolves to an error message when the hour store refused the entry. */
   submitHours: (input: NewHourEntry) => Promise<string | null>;
-
-  /** The organization's yearly hours goal, editable by an admin in Roster. */
-  yearlyGoalHours: number;
-  /** False while the saved goal is still being read. */
-  yearlyGoalReady: boolean;
-  /** Saves the yearly goal; resolves to an error message or null. */
-  setYearlyGoal: (hours: number) => Promise<string | null>;
 
   /** The viewer's local hour-log reminder setting. */
   reminderSettings: ReminderSettings;
@@ -300,8 +290,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [calendarFailed, setCalendarFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [entries, setEntries] = useState<HourEntry[]>([]);
-  const [yearlyGoalHours, setYearlyGoalValue] = useState(DEFAULT_YEARLY_GOAL_HOURS);
-  const [yearlyGoalReady, setYearlyGoalReady] = useState(false);
   const [reminderSettings, setReminderSettingsValue] =
     useState<ReminderSettings>(DEFAULT_REMINDER_SETTINGS);
   const [reminderSettingsReady, setReminderSettingsReady] = useState(false);
@@ -373,26 +361,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   }, [session?.userId, session?.displayName, session?.role]);
 
-  // The yearly goal is shared by everyone, so it is read once and saved by the
-  // admin from Roster. A failed read keeps the default goal in view.
-  useEffect(() => {
-    let cancelled = false;
-
-    organizationGoalRepository
-      .load()
-      .catch(() => DEFAULT_YEARLY_GOAL_HOURS)
-      .then((hours) => {
-        if (!cancelled) {
-          setYearlyGoalValue(hours);
-          setYearlyGoalReady(true);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Each account keeps its own reminder choice, so it is read again whenever
   // the signed-in account changes and nothing is scheduled before it loads.
   useEffect(() => {
@@ -421,21 +389,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [viewerKey]);
-
-  const setYearlyGoal = useCallback(async (hours: number): Promise<string | null> => {
-    if (!isValidYearlyGoal(hours)) {
-      return "Enter a goal between 1 and 500 hours.";
-    }
-
-    try {
-      await organizationGoalRepository.save(hours);
-    } catch {
-      return "The year goal could not be saved. Try again.";
-    }
-
-    setYearlyGoalValue(hours);
-    return null;
-  }, []);
 
   const updateReminderSettings = useCallback(
     async (next: ReminderSettings): Promise<string | null> => {
@@ -901,6 +854,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const pendingRequestCount = useMemo(
     () => allProjectMemberships.filter((entry) => entry.status === "pending").length,
     [allProjectMemberships]
+  );
+
+  const projectMembershipRevision = useCallback(
+    (projectId: number, userId: string) =>
+      membershipRevisionsRef.current[`${projectId}:${userId}`] ?? 0,
+    []
   );
 
   const setProjectMembership = useCallback(
@@ -1448,6 +1407,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     updateProject,
     membershipsFor,
     setProjectMembership,
+    projectMembershipRevision,
     undoProjectDecision,
     setCoordinator,
     setMemberRole,
@@ -1459,9 +1419,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     recentHours,
     hoursFor,
     submitHours,
-    yearlyGoalHours,
-    yearlyGoalReady,
-    setYearlyGoal,
     reminderSettings,
     reminderSettingsReady,
     updateReminderSettings,

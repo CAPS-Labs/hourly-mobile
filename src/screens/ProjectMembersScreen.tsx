@@ -1,11 +1,14 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import ConfirmDialog from "../components/ConfirmDialog";
+import EmptyState from "../components/EmptyState";
+import SquishyPressable from "../components/SquishyPressable";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
 import MessageScreen from "./errors/MessageScreen";
@@ -14,6 +17,7 @@ import { accessLabel, canManageProject } from "../domain/access";
 import type { AppTabsParamList } from "../navigation/AppTabs";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
 import type { ProjectMembership } from "../types/models";
+import { hapticSuccess } from "../utils/haptics";
 
 type Navigation = NativeStackNavigationProp<ProjectsStackParamList>;
 type Route = RouteProp<ProjectsStackParamList, "ProjectMembers">;
@@ -98,6 +102,7 @@ export default function ProjectMembersScreen() {
     const name = memberName(entry.userId);
 
     const revision = setProjectMembership(project.id, entry.userId, status);
+    void hapticSuccess();
     showToast(
       `${name} ${status === "approved" ? "approved for" : "denied for"} ${project.name}`,
       "success",
@@ -117,7 +122,7 @@ export default function ProjectMembersScreen() {
 
   return (
     <View style={styles.Screen}>
-      <ScrollView
+      <TopFadeScrollView
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
         showsVerticalScrollIndicator={false}
@@ -137,7 +142,7 @@ export default function ProjectMembersScreen() {
               grant. Switch it to Requests or Invite only to limit who can take part.
             </Text>
 
-            <Pressable
+            <SquishyPressable
               onPress={() => {
                 if (fromHome) {
                   tabs?.navigate("Projects", {
@@ -150,10 +155,11 @@ export default function ProjectMembersScreen() {
               }}
               accessibilityRole="button"
               accessibilityLabel={`Change access settings for ${project.name}`}
-              style={({ pressed }) => [styles.NoticeButton, pressed && { opacity: 0.75 }]}
+              style={styles.NoticeButton}
+              pressedScale={0.96}
             >
               <Text style={styles.NoticeButtonText}>Change access</Text>
-            </Pressable>
+            </SquishyPressable>
           </View>
         ) : (
           <>
@@ -164,33 +170,35 @@ export default function ProjectMembersScreen() {
                 </Text>
 
                 {pendingRequests.length === 0 ? (
-                  <Text style={styles.Hint}>No pending requests.</Text>
+                  <EmptyState
+                    title="No pending requests"
+                    message={`Nobody is waiting to join ${project.name} right now.`}
+                  />
                 ) : (
                   pendingRequests.map((entry) => (
                     <View key={entry.userId} style={styles.MemberRow}>
                       <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
 
                       <View style={styles.MemberActions}>
-                        <Pressable
+                        <SquishyPressable
                           onPress={() => decideRequest(entry, "approved")}
                           accessibilityRole="button"
                           accessibilityLabel={`Approve ${memberName(entry.userId)} for this project`}
-                          style={({ pressed }) => [
-                            styles.ApproveButton,
-                            pressed && { opacity: 0.75 },
-                          ]}
+                          style={styles.ApproveButton}
+                          pressedScale={0.94}
                         >
                           <Text style={styles.ApproveText}>Approve</Text>
-                        </Pressable>
+                        </SquishyPressable>
 
-                        <Pressable
+                        <SquishyPressable
                           onPress={() => decideRequest(entry, "denied")}
                           accessibilityRole="button"
                           accessibilityLabel={`Deny ${memberName(entry.userId)} access to this project`}
-                          style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
+                          style={styles.DenyButton}
+                          pressedScale={0.94}
                         >
                           <Text style={styles.DenyText}>Deny</Text>
-                        </Pressable>
+                        </SquishyPressable>
                       </View>
                     </View>
                   ))
@@ -203,24 +211,28 @@ export default function ProjectMembersScreen() {
             </Text>
 
             {approvedMembers.length === 0 ? (
-              <Text style={styles.Hint}>
-                {project.access === "invite"
-                  ? "Nobody yet. Add someone below and only they will see this project."
-                  : "Nobody has been approved yet."}
-              </Text>
+              <EmptyState
+                title="No one has access yet"
+                message={
+                  project.access === "invite"
+                    ? "Add someone below and only they will see this project."
+                    : "Approve a request above, or add someone below, to give them access."
+                }
+              />
             ) : (
               approvedMembers.map((entry) => (
                 <View key={entry.userId} style={styles.MemberRow}>
                   <Text style={styles.MemberName}>{memberName(entry.userId)}</Text>
 
-                  <Pressable
+                  <SquishyPressable
                     onPress={() => setRemoving(entry)}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${memberName(entry.userId)} from this project`}
-                    style={({ pressed }) => [styles.DenyButton, pressed && { opacity: 0.75 }]}
+                    style={styles.DenyButton}
+                    pressedScale={0.94}
                   >
                     <Text style={styles.DenyText}>Remove</Text>
-                  </Pressable>
+                  </SquishyPressable>
                 </View>
               ))
             )}
@@ -233,21 +245,22 @@ export default function ProjectMembersScreen() {
                   <View key={member.id} style={styles.MemberRow}>
                     <Text style={styles.MemberName}>{member.name}</Text>
 
-                    <Pressable
+                    <SquishyPressable
                       onPress={() => setProjectMembership(project.id, member.id, "approved")}
                       accessibilityRole="button"
                       accessibilityLabel={`Add ${member.name} to this project`}
-                      style={({ pressed }) => [styles.AddButton, pressed && { opacity: 0.75 }]}
+                      style={styles.AddButton}
+                      pressedScale={0.94}
                     >
                       <Text style={styles.AddText}>Add</Text>
-                    </Pressable>
+                    </SquishyPressable>
                   </View>
                 ))}
               </>
             )}
           </>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
 
       <ConfirmDialog
         visible={removing !== null}
@@ -341,12 +354,6 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 10,
   },
-  Hint: {
-    color: Colors.secondaryText,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: 2,
-  },
   MemberRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -381,7 +388,7 @@ const styles = StyleSheet.create({
   },
   DenyButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,

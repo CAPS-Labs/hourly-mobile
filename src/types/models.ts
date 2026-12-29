@@ -114,14 +114,11 @@ export type ShiftNotice = {
   createdAt: string;
 };
 
-/** A member's choice for the local hour-log reminders. */
-export type ReminderSettings = {
-  enabled: boolean;
-  /** Local hour, 0 to 23. */
-  hour: number;
-  /** Local minute, 0 to 59. */
-  minute: number;
-};
+/**
+ * Whether an hours entry counts toward the organization's goal. Entries saved
+ * before this status existed have no value and count as approved.
+ */
+export type HourApprovalStatus = "approved" | "pending" | "denied";
 
 export type HourEntry = {
   id: number;
@@ -135,4 +132,35 @@ export type HourEntry = {
   notes: string;
   /** ISO timestamp of when the hours were logged. */
   createdAt: string;
+  /** Only approved hours count toward the year goal. */
+  status?: HourApprovalStatus;
+};
+
+/**
+ * One goal period: the organization-wide hours requirement and the date range
+ * it applies to. Each period keeps its own settings, so editing the current
+ * period never changes a past one.
+ */
+export type GoalPeriod = {
+  id: string;
+  /** Local calendar date, YYYY-MM-DD. */
+  startDate: string;
+  /** Local calendar date, YYYY-MM-DD, after startDate. */
+  endDate: string;
+  requiredHours: number;
+};
+
+/** The current goal period plus the periods that came before it. */
+export type YearGoalSettings = {
+  current: GoalPeriod;
+  history: GoalPeriod[];
+};
+
+/** A member's choice for the local hour-log reminders. */
+export type ReminderSettings = {
+  enabled: boolean;
+  /** Local hour, 0 to 23. */
+  hour: number;
+  /** Local minute, 0 to 59. */
+  minute: number;
 };

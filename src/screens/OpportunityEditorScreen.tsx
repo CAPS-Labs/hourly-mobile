@@ -2,19 +2,20 @@ import React, { useState } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
+import TopFadeScrollView from "../components/TopFadeScrollView";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 
 import CalendarMonth from "../components/CalendarMonth";
+import GlowInput from "../components/GlowInput";
 import KeyboardDismissBar from "../components/KeyboardDismissBar";
 import TimeField from "../components/TimeField";
 import type { TimeValue } from "../components/TimeField";
+import SquishyPressable from "../components/SquishyPressable";
 import { useToast } from "../components/Toast";
 import { Colors } from "../constants/colors";
 import { KEYBOARD_EXTRA_INSET } from "../constants/keyboard";
@@ -24,6 +25,7 @@ import useScrollToFocusedInput from "../hooks/useScrollToFocusedInput";
 import { canManageProject, isAdmin } from "../domain/access";
 import { combineDateAndTime, dateKeyOf, startOfMonth } from "../domain/dates";
 import type { Opportunity } from "../types/models";
+import { hapticTick } from "../utils/haptics";
 
 /**
  * The form is reachable from the Projects tab and from the Home calendar, so it
@@ -184,7 +186,7 @@ export default function OpportunityEditorScreen() {
       behavior="padding"
       keyboardVerticalOffset={KEYBOARD_EXTRA_INSET}
     >
-      <ScrollView
+      <TopFadeScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={styles.Content}
@@ -209,32 +211,36 @@ export default function OpportunityEditorScreen() {
           <>
             <Text style={styles.FieldLabel}>Who sees it</Text>
             <View style={styles.PillRow}>
-              <Pressable
-                onPress={() => setProjectId(null)}
+              <SquishyPressable
+                onPress={() => {
+                  if (!organizationWide) {
+                    void hapticTick();
+                    setProjectId(null);
+                  }
+                }}
                 accessibilityRole="button"
                 accessibilityLabel="Set the opportunity audience to the whole organization"
-                style={({ pressed }) => [
-                  styles.Pill,
-                  organizationWide && styles.PillActive,
-                  pressed && { opacity: 0.8 },
-                ]}
+                style={[styles.Pill, organizationWide && styles.PillActive]}
+                pressedScale={0.94}
               >
                 <Text style={[styles.PillText, organizationWide && styles.PillTextActive]}>
                   Everyone
                 </Text>
-              </Pressable>
+              </SquishyPressable>
 
               {projects.map((entry) => (
-                <Pressable
+                <SquishyPressable
                   key={entry.id}
-                  onPress={() => setProjectId(entry.id)}
+                  onPress={() => {
+                    if (projectId !== entry.id) {
+                      void hapticTick();
+                      setProjectId(entry.id);
+                    }
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={`Set the opportunity audience to ${entry.name}`}
-                  style={({ pressed }) => [
-                    styles.Pill,
-                    projectId === entry.id && styles.PillActive,
-                    pressed && { opacity: 0.8 },
-                  ]}
+                  style={[styles.Pill, projectId === entry.id && styles.PillActive]}
+                  pressedScale={0.94}
                 >
                   <Text
                     style={[
@@ -244,19 +250,19 @@ export default function OpportunityEditorScreen() {
                   >
                     {entry.name}
                   </Text>
-                </Pressable>
+                </SquishyPressable>
               ))}
             </View>
           </>
         )}
 
         <Text style={styles.FieldLabel}>Title</Text>
-        <TextInput
+        <GlowInput
           value={title}
           onChangeText={setTitle}
           onFocus={handleInputFocus}
           placeholder={organizationWide ? "e.g. Fall Volunteer Meeting" : "e.g. Saturday Morning Shift"}
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardAppearance="dark"
           autoCorrect={false}
           style={styles.FieldInput}
@@ -286,12 +292,12 @@ export default function OpportunityEditorScreen() {
         </View>
 
         <Text style={styles.FieldLabel}>Where</Text>
-        <TextInput
+        <GlowInput
           value={where}
           onChangeText={setWhere}
           onFocus={handleInputFocus}
           placeholder="Community Center Lobby"
-          placeholderTextColor="#777"
+          placeholderTextColor={Colors.textMuted}
           keyboardAppearance="dark"
           style={styles.FieldInput}
         />
@@ -299,12 +305,12 @@ export default function OpportunityEditorScreen() {
         {!organizationWide && (
           <>
             <Text style={styles.FieldLabel}>Spots</Text>
-            <TextInput
+            <GlowInput
               value={spotsInput}
               onChangeText={setSpotsInput}
               onFocus={handleInputFocus}
               placeholder="Number of members needed"
-              placeholderTextColor="#777"
+              placeholderTextColor={Colors.textMuted}
               keyboardAppearance="dark"
               keyboardType="numeric"
               style={styles.FieldInput}
@@ -312,21 +318,17 @@ export default function OpportunityEditorScreen() {
           </>
         )}
 
-        <Pressable
+        <SquishyPressable
           disabled={!canSave}
           onPress={save}
           accessibilityRole="button"
           accessibilityLabel={editing ? "Save changes to this opportunity" : "Publish this event"}
-          style={({ pressed }) => [
-            styles.SaveButton,
-            !canSave && styles.SaveButtonDisabled,
-            pressed && { opacity: 0.85 },
-          ]}
+          style={[styles.SaveButton, !canSave && styles.SaveButtonDisabled]}
         >
           <Text style={styles.SaveButtonText}>
             {editing ? "Save changes" : organizationWide ? "Post event" : "Create opportunity"}
           </Text>
-        </Pressable>
+        </SquishyPressable>
 
         {!canSave && (
           <Text style={styles.Hint}>
@@ -339,7 +341,7 @@ export default function OpportunityEditorScreen() {
               : "A title, a date, an end time after the start and a whole number of spots are required."}
           </Text>
         )}
-      </ScrollView>
+      </TopFadeScrollView>
       <KeyboardDismissBar />
     </KeyboardAvoidingView>
   );
@@ -393,7 +395,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     marginBottom: 20,
   },
   PillRow: {
@@ -404,7 +406,7 @@ const styles = StyleSheet.create({
   },
   Pill: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 8,
     paddingHorizontal: 14,
@@ -425,7 +427,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderFaint,
     paddingHorizontal: 12,
     paddingVertical: 14,
     marginBottom: 22,

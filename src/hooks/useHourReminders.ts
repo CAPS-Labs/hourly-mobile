@@ -2,39 +2,36 @@ import { useEffect } from "react";
 import { AppState as DeviceAppState } from "react-native";
 
 import { useAppState } from "../context/AppStateContext";
+import { useYearGoal } from "../context/YearGoalContext";
 import { syncHourReminders } from "../services/hourReminderNotifications";
 
 /**
- * Keeps the phone's scheduled reminders in step with the member's own state:
- * hours, goal, setting and the clock. Runs whenever one of those changes and
- * when the app comes back to the foreground. On web it does nothing.
+ * Keeps the phone's scheduled reminders in step with the member's own progress
+ * toward the shared year goal, their reminder setting and the clock. Runs
+ * whenever one of those changes and when the app comes back to the foreground.
+ * On web it does nothing.
  */
 export default function useHourReminders(): void {
-  const {
-    viewerId,
-    personalHours,
-    yearlyGoalHours,
-    yearlyGoalReady,
-    reminderSettings,
-    reminderSettingsReady,
-    calendarReady,
-  } = useAppState();
+  const { viewerId, reminderSettings, reminderSettingsReady, calendarReady } = useAppState();
+  const { currentPeriod, progressFor, hydrated } = useYearGoal();
   const { enabled, hour, minute } = reminderSettings;
-  const ready = calendarReady && yearlyGoalReady && reminderSettingsReady;
+  const ready = calendarReady && reminderSettingsReady && hydrated;
 
   useEffect(() => {
     if (!ready) {
       return;
     }
 
+    const now = new Date();
     void syncHourReminders({
       userId: viewerId,
-      hours: personalHours,
-      goalHours: yearlyGoalHours,
+      period: currentPeriod,
+      progress: progressFor(viewerId, now),
       enabled,
       time: { hour, minute },
+      now,
     });
-  }, [ready, viewerId, personalHours, yearlyGoalHours, enabled, hour, minute]);
+  }, [ready, viewerId, progressFor, currentPeriod, enabled, hour, minute]);
 
   // Replanning on foreground catches a period end or a new day while the app
   // was in the background.
@@ -45,16 +42,18 @@ export default function useHourReminders(): void {
 
     const subscription = DeviceAppState.addEventListener("change", (state) => {
       if (state === "active") {
+        const now = new Date();
         void syncHourReminders({
           userId: viewerId,
-          hours: personalHours,
-          goalHours: yearlyGoalHours,
+          period: currentPeriod,
+          progress: progressFor(viewerId, now),
           enabled,
           time: { hour, minute },
+          now,
         });
       }
     });
 
     return () => subscription.remove();
-  }, [ready, viewerId, personalHours, yearlyGoalHours, enabled, hour, minute]);
+  }, [ready, viewerId, progressFor, currentPeriod, enabled, hour, minute]);
 }

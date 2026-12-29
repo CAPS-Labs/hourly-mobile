@@ -2,6 +2,8 @@ import { Platform } from "react-native";
 
 import { planHourReminders } from "../domain/reminders";
 import type { ReminderTime } from "../domain/reminders";
+import type { GoalProgress } from "../domain/yearGoal";
+import type { GoalPeriod } from "../types/models";
 
 /**
  * Schedules local hour-log reminders with expo-notifications. There is no
@@ -107,14 +109,15 @@ async function cancelOurNotifications(module: NotificationsModule): Promise<void
 }
 
 /**
- * Rebuilds this phone's hour-log reminders from the member's current hours,
- * goal, setting and the clock. Old reminders of this kind are removed first,
- * so a met goal, a closed period or a turned-off setting leaves none behind.
+ * Rebuilds this phone's hour-log reminders from the member's current progress,
+ * goal period, setting and the clock. Old reminders of this kind are removed
+ * first, so a met goal, a closed period or a turned-off setting leaves none
+ * behind.
  */
 export async function syncHourReminders(params: {
   userId: string;
-  hours: number;
-  goalHours: number;
+  period: GoalPeriod;
+  progress: GoalProgress;
   enabled: boolean;
   time: ReminderTime;
   now?: Date;
@@ -142,8 +145,8 @@ export async function syncHourReminders(params: {
 
   const planned = planHourReminders({
     now: params.now ?? new Date(),
-    hours: params.hours,
-    goalHours: params.goalHours,
+    period: params.period,
+    progress: params.progress,
     time: params.time,
   });
 
