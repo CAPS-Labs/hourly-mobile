@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   ClearButton: {
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 7,
     paddingHorizontal: 12,

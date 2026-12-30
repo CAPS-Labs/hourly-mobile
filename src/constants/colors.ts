@@ -56,6 +56,7 @@ export const Colors = {
 
   // Success and notice surfaces.
   successSoft: "rgba(143, 208, 138, 0.14)",
+  successBorderSoft: "rgba(143, 208, 138, 0.45)",
   successBorder: "rgba(143, 208, 138, 0.6)",
   successNotice: "rgba(143, 208, 138, 0.10)",
   successNoticeBorder: "rgba(143, 208, 138, 0.28)",
@@ -87,6 +88,11 @@ export const Colors = {
   white: "#ffffff",
   calendarDot: "#E4E4E4",
 };
+
+/** The success colour with a variable opacity, for animated glows. */
+export function successAlpha(opacity: number): string {
+  return `rgba(143, 208, 138, ${opacity})`;
+}
 
 /** Spacing steps for padding, gaps and margins. */
 export const Spacing = {

@@ -66,11 +66,11 @@ const styles = StyleSheet.create({
   Backdrop: {
     flex: 1,
     justifyContent: "center",
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    backgroundColor: Colors.backdropHeavy,
     padding: 20,
   },
   Card: {
-    backgroundColor: "#1F1F1F",
+    backgroundColor: Colors.surfaceRaised,
     borderRadius: 20,
     padding: 20,
   },
@@ -96,12 +96,12 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   DangerButton: {
-    backgroundColor: "#8E2F2F",
+    backgroundColor: Colors.dangerButtonStrong,
     marginTop: 18,
   },
   CancelButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
   },
   ConfirmText: {
     color: Colors.text,

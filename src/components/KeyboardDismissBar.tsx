@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     backgroundColor: Colors.background,
     borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.08)",
+    borderTopColor: Colors.borderSubtle,
     // The keyboard avoidance adds an extra gap above the keyboard; pull the
     // bar into that gap so it sits flush on the keyboard edge on iOS.
     marginBottom: Platform.OS === "ios" ? -KEYBOARD_EXTRA_INSET : 0,
