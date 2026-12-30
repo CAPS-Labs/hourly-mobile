@@ -14,7 +14,7 @@ export default function Card({ children }: CardProps) {
   return (
 
     <LinearGradient
-      colors={[Colors.primary, "#292b30e8"]}
+      colors={[Colors.primary, Colors.cardGradientEnd]}
       start={{ x: 0, y: 0 }}
       end={{ x: 0, y: 1 }}
       style={styles.card}
@@ -32,7 +32,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     margin: 12,
 
-    shadowColor: "#000",
+    shadowColor: Colors.shadow,
     shadowOpacity: 0.08,
     shadowRadius: 10,
     shadowOffset: { width: 4, height: 4 },

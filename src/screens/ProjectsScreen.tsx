@@ -1,7 +1,14 @@
 import React, { useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import TopFadeFlatList from "../components/TopFadeFlatList";
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
+import AccountMenu from "../components/AccountMenu";
+import EmptyState from "../components/EmptyState";
+import PopOnChange from "../components/PopOnChange";
+import SquishyPressable from "../components/SquishyPressable";
+import StaggerItem from "../components/StaggerItem";
 import { Colors } from "../constants/colors";
 import ListFilters from "../components/ListFilters";
 import type { FilterOption } from "../components/ListFilters";
@@ -15,6 +22,7 @@ import {
 } from "../domain/access";
 import { hasEnded } from "../domain/events";
 import type { ProjectsStackParamList } from "../navigation/ProjectsStack";
+import { useTabTopPadding } from "../utils/useTabTopPadding";
 
 type Props = NativeStackScreenProps<ProjectsStackParamList, "ProjectsHome">;
 
@@ -38,6 +46,8 @@ export default function ProjectsScreen({ navigation }: Props) {
   const [filter, setFilter] = useState("all");
 
   const admin = isAdmin(viewerRole);
+  const isFocused = useIsFocused();
+  const topPadding = useTabTopPadding();
 
   // The list holds what the viewer can use today. Projects that still need an
   // approval live on the join screen, reached from the card at the bottom, so no
@@ -109,16 +119,21 @@ export default function ProjectsScreen({ navigation }: Props) {
       <View style={styles.Header}>
         <Text style={styles.Title}>Projects</Text>
 
-        {admin && (
-          <Pressable
-            onPress={() => navigation.navigate("ProjectEditor", {})}
-            accessibilityRole="button"
-            accessibilityLabel="Create a new project"
-            style={({ pressed }) => [styles.NewButton, pressed && { opacity: 0.75 }]}
-          >
-            <Text style={styles.NewButtonText}>＋ New</Text>
-          </Pressable>
-        )}
+        <View style={styles.HeaderActions}>
+          {admin && (
+            <SquishyPressable
+              onPress={() => navigation.navigate("ProjectEditor", {})}
+              accessibilityRole="button"
+              accessibilityLabel="Create a new project"
+              style={styles.NewButton}
+              pressedScale={0.94}
+            >
+              <Text style={styles.NewButtonText}>＋ New</Text>
+            </SquishyPressable>
+          )}
+
+          <AccountMenu inline />
+        </View>
       </View>
 
       <Text style={styles.Subtitle}>
@@ -141,123 +156,156 @@ export default function ProjectsScreen({ navigation }: Props) {
 
   const footer =
     !admin && joinable.length > 0 ? (
-      <Pressable
-        onPress={() => navigation.navigate("JoinProjects")}
-        accessibilityRole="button"
-        accessibilityLabel="Open the list of projects available to join"
-        style={({ pressed }) => [styles.JoinCard, pressed && styles.CardPressed]}
-      >
-        <View style={styles.ProjectInfo}>
-          <Text style={styles.JoinTitle}>Explore other projects</Text>
-          <Text style={styles.JoinBody}>
-            {joinable.length === 1
-              ? "1 project open to requests"
-              : `${joinable.length} projects open to requests`}
-          </Text>
-        </View>
+      <StaggerItem index={filteredRows.length} resetKey={`${search}:${activeFilter}`}>
+        <SquishyPressable
+          onPress={() => navigation.navigate("JoinProjects")}
+          accessibilityRole="button"
+          accessibilityLabel="Open the list of projects available to join"
+          style={styles.JoinCard}
+          pressedScale={0.98}
+        >
+          <View style={styles.ProjectInfo}>
+            <Text style={styles.JoinTitle}>Explore other projects</Text>
+            <Text style={styles.JoinBody}>
+              {joinable.length === 1
+                ? "1 project open to requests"
+                : `${joinable.length} projects open to requests`}
+            </Text>
+          </View>
 
-        <Text style={styles.Chevron}>›</Text>
-      </Pressable>
+          <Text style={styles.Chevron}>›</Text>
+        </SquishyPressable>
+      </StaggerItem>
     ) : undefined;
 
   return (
     <View style={styles.Screen}>
-      <FlatList
+      <TopFadeFlatList
         style={styles.List}
-        contentContainerStyle={styles.Content}
+        contentContainerStyle={[styles.Content, { paddingTop: topPadding }]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         data={filteredRows}
         keyExtractor={(row) => String(row.project.id)}
         ListHeaderComponent={header}
         ListEmptyComponent={
-          <View>
-            <Text style={styles.Empty}>
-              {listed.length === 0
-                ? "You are not in any projects yet."
-                : "No projects match your search and filters."}
-            </Text>
+          listed.length === 0 ? (
+            <EmptyState
+              title="No projects yet"
+              message={
+                admin
+                  ? "Create a project to start adding shifts and members."
+                  : joinable.length > 0
+                  ? "Explore projects open to requests, or ask an admin to add you to one."
+                  : "Ask an admin to add you to a project."
+              }
+              actionLabel={
+                admin ? "New project" : joinable.length > 0 ? "Explore projects" : undefined
+              }
+              onAction={
+                admin
+                  ? () => navigation.navigate("ProjectEditor", {})
+                  : joinable.length > 0
+                  ? () => navigation.navigate("JoinProjects")
+                  : undefined
+              }
+            />
+          ) : (
+            <View>
+              <Text style={styles.Empty}>No projects match your search and filters.</Text>
 
-            {listed.length > 0 && hasFilters && (
-              <Pressable
-                onPress={clearFilters}
-                accessibilityRole="button"
-                accessibilityLabel="Clear project search and filters"
-                style={({ pressed }) => [styles.ClearButton, pressed && { opacity: 0.75 }]}
-              >
-                <Text style={styles.ClearButtonText}>Clear filters</Text>
-              </Pressable>
-            )}
-          </View>
+              {hasFilters && (
+                <SquishyPressable
+                  onPress={clearFilters}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear project search and filters"
+                  style={styles.ClearButton}
+                  pressedScale={0.96}
+                >
+                  <Text style={styles.ClearButtonText}>Clear filters</Text>
+                </SquishyPressable>
+              )}
+            </View>
+          )
         }
-        renderItem={({ item: row }) => {
+        renderItem={({ item: row, index }) => {
           const { project, upcoming, inProject, canManage, pendingCount } = row;
 
           return (
-            <View style={styles.ProjectCard}>
-              <Pressable
-                onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
-                accessibilityRole="button"
-                accessibilityLabel={`Open project ${project.name}`}
-                style={({ pressed }) => [styles.ProjectMain, pressed && styles.CardPressed]}
-              >
-                <View style={styles.ProjectInfo}>
-                  <Text style={styles.ProjectName}>{project.name}</Text>
-                  <Text style={styles.ProjectDescription}>{project.description}</Text>
-                  <Text style={styles.ProjectMeta}>
-                    {upcoming.length === 0
-                      ? "No upcoming shifts"
-                      : `${upcoming.length} upcoming ${
-                          upcoming.length === 1 ? "shift" : "shifts"
-                        }`}
-                    {inProject && <Text style={styles.YouAreIn}> · You're in</Text>}
-                  </Text>
-                </View>
-
-                <Text style={styles.Chevron}>›</Text>
-              </Pressable>
-
-              {canManage && (
-                <View style={styles.AccessRow}>
-                  <View style={styles.LockChip}>
-                    <Text style={styles.LockChipText}>{accessLabel(project.access)}</Text>
+            <StaggerItem index={index} resetKey={`${search}:${activeFilter}`}>
+              <View style={styles.ProjectCard}>
+                <SquishyPressable
+                  onPress={() => navigation.navigate("ProjectDetail", { projectId: project.id })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open project ${project.name}`}
+                  style={styles.ProjectMain}
+                  pressedScale={0.985}
+                >
+                  <View style={styles.ProjectInfo}>
+                    <Text style={styles.ProjectName}>{project.name}</Text>
+                    <Text style={styles.ProjectDescription}>{project.description}</Text>
+                    <Text style={styles.ProjectMeta}>
+                      {upcoming.length === 0
+                        ? "No upcoming shifts"
+                        : `${upcoming.length} upcoming ${
+                            upcoming.length === 1 ? "shift" : "shifts"
+                          }`}
+                      {inProject && <Text style={styles.YouAreIn}> · You're in</Text>}
+                    </Text>
                   </View>
 
-                  <View style={styles.AdminActions}>
-                    {pendingCount > 0 && (
-                      <Pressable
-                        onPress={() => navigation.navigate("Requests")}
+                  <Text style={styles.Chevron}>›</Text>
+                </SquishyPressable>
+
+                {canManage && (
+                  <View style={styles.AccessRow}>
+                    <View style={styles.LockChip}>
+                      <Text style={styles.LockChipText}>{accessLabel(project.access)}</Text>
+                    </View>
+
+                    <View style={styles.AdminActions}>
+                      {pendingCount > 0 && (
+                        <SquishyPressable
+                          onPress={() => navigation.navigate("Requests")}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Review ${pendingCount} pending requests for ${project.name}`}
+                          style={styles.PendingChip}
+                          pressedScale={0.94}
+                        >
+                          <PopOnChange value={pendingCount} active={isFocused}>
+                            <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
+                          </PopOnChange>
+                        </SquishyPressable>
+                      )}
+
+                      <SquishyPressable
+                        onPress={() =>
+                          navigation.navigate("ProjectMembers", { projectId: project.id })
+                        }
                         accessibilityRole="button"
-                        accessibilityLabel={`Review ${pendingCount} pending requests for ${project.name}`}
-                        style={({ pressed }) => [styles.PendingChip, pressed && { opacity: 0.75 }]}
+                        accessibilityLabel={`Open member management for ${project.name}`}
+                        style={styles.EditButton}
+                        pressedScale={0.94}
                       >
-                        <Text style={styles.PendingChipText}>{pendingCount} pending</Text>
-                      </Pressable>
-                    )}
+                        <Text style={styles.EditButtonText}>Members</Text>
+                      </SquishyPressable>
 
-                    <Pressable
-                      onPress={() => navigation.navigate("ProjectMembers", { projectId: project.id })}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open member management for ${project.name}`}
-                      style={({ pressed }) => [styles.EditButton, pressed && { opacity: 0.75 }]}
-                    >
-                      <Text style={styles.EditButtonText}>Members</Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={() =>
-                        navigation.navigate("ProjectEditor", { projectId: project.id })
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit project ${project.name}`}
-                      style={({ pressed }) => [styles.EditButton, pressed && { opacity: 0.75 }]}
-                    >
-                      <Text style={styles.EditButtonText}>Edit</Text>
-                    </Pressable>
+                      <SquishyPressable
+                        onPress={() =>
+                          navigation.navigate("ProjectEditor", { projectId: project.id })
+                        }
+                        accessibilityRole="button"
+                        accessibilityLabel={`Edit project ${project.name}`}
+                        style={styles.EditButton}
+                        pressedScale={0.94}
+                      >
+                        <Text style={styles.EditButtonText}>Edit</Text>
+                      </SquishyPressable>
+                    </View>
                   </View>
-                </View>
-              )}
-            </View>
+                )}
+              </View>
+            </StaggerItem>
           );
         }}
         ListFooterComponent={footer}
@@ -276,13 +324,19 @@ const styles = StyleSheet.create({
   },
   Content: {
     paddingHorizontal: 20,
-    paddingTop: 100,
     paddingBottom: 40,
   },
   Header: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
+    gap: 12,
+  },
+  HeaderActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    minHeight: 40,
   },
   Title: {
     color: Colors.text,
@@ -340,9 +394,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  CardPressed: {
-    opacity: 0.8,
-  },
   ProjectInfo: {
     flex: 1,
     paddingRight: 12,
@@ -359,12 +410,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   ProjectMeta: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 12,
     marginTop: 8,
   },
   YouAreIn: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontWeight: "600",
   },
   Chevron: {
@@ -380,7 +431,7 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   LockChip: {
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    backgroundColor: Colors.borderFaint,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 10,
@@ -395,20 +446,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   PendingChip: {
-    backgroundColor: "rgba(74, 144, 226, 0.18)",
+    backgroundColor: Colors.accentBlueSoft,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 10,
     marginRight: 8,
   },
   PendingChipText: {
-    color: "#4A90E2",
+    color: Colors.accentBlue,
     fontSize: 11,
     fontWeight: "600",
   },
   EditButton: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 6,
     paddingHorizontal: 12,
@@ -422,9 +473,9 @@ const styles = StyleSheet.create({
   JoinCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.03)",
+    backgroundColor: Colors.surfaceTint,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.14)",
+    borderColor: Colors.border,
     borderRadius: 14,
     padding: 16,
     marginTop: 4,
