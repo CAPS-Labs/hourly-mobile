@@ -18,7 +18,7 @@ import {
   OPPORTUNITIES,
 } from "../data/mockData";
 import { hourRepository, NewHourEntry } from "../data/hourRepository";
-import { rosterRepository } from "../data/rosterRepository";
+import { rosterRepository, RosterUnreadableError } from "../data/rosterRepository";
 import { signUpRepository } from "../data/signUpRepository";
 import { enrollmentGrantRepository } from "../data/enrollmentGrantRepository";
 import { MOCK_MEMBER } from "../data/mockAuth";
@@ -85,6 +85,10 @@ type AppState = {
   members: Member[];
   /** Everyone with their hours, alphabetical by last name. */
   roster: RosterEntry[];
+  /** True when the saved roster could not be read. No roster change is saved then. */
+  rosterFailed: boolean;
+  /** Reads the roster again after a failed read. */
+  retryRoster: () => Promise<Member[] | null>;
   projects: Project[];
   /** Everything on the calendar, soonest first is the caller's job. */
   opportunities: Opportunity[];
@@ -266,6 +270,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const [rosterMembers, setRosterMembers] = useState<Member[]>(MEMBERS);
   const [rosterHydrated, setRosterHydrated] = useState(false);
+  const [rosterFailed, setRosterFailed] = useState(false);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [opportunities, setOpportunities] = useState<Opportunity[]>(OPPORTUNITIES);
   const [notices, setNotices] = useState<ShiftNotice[]>([]);
@@ -356,7 +361,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       try {
         return await rosterRepository.load();
       } catch (error: unknown) {
-        if (attempt >= 2) {
+        // An unreadable value is already set aside; trying the same read again
+        // would hide the error the screens need to show.
+        if (error instanceof RosterUnreadableError || attempt >= 2) {
           throw error;
         }
 
@@ -390,8 +397,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           setRosterMembers((current) => mergeStoredRoster(stored, current));
         }
         setRosterHydrated(true);
+        setRosterFailed(false);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!stopped) {
+          setRosterHydrated(false);
+          setRosterFailed(true);
+        }
+      });
 
     return () => {
       stopped = true;
@@ -417,19 +430,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
    * so the screens stop reporting a failure after a good read.
    */
   const retryRoster = useCallback(async (): Promise<Member[] | null> => {
-    const stored = await readRoster().catch(() => null);
+    let stored: Member[] | null;
 
-    if (stored) {
-      const merged = mergeStoredRoster(stored, rosterRef.current);
-
-      setRosterMembers(merged);
-      setRosterHydrated(true);
-
-      return merged;
+    try {
+      stored = await readRoster();
+    } catch {
+      setRosterHydrated(false);
+      setRosterFailed(true);
+      return null;
     }
 
-    setRosterHydrated(false);
-    return null;
+    // A missing saved roster means the seeded list is the whole roster. Only a
+    // saved list replaces it, including an empty list that removed everyone.
+    const merged = stored ? mergeStoredRoster(stored, rosterRef.current) : rosterRef.current;
+
+    if (stored) {
+      setRosterMembers(merged);
+    }
+    setRosterHydrated(true);
+    setRosterFailed(false);
+
+    return merged;
   }, []);
 
   useEffect(() => {
@@ -1322,6 +1343,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     viewerRole,
     members,
     roster,
+    rosterFailed,
+    retryRoster,
     projects,
     opportunities,
     calendarFailed,
