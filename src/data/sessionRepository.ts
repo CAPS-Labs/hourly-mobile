@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 
 import type { AuthSession, PendingWait } from "../context/AuthContext";
 
@@ -14,6 +16,10 @@ import type { AuthSession, PendingWait } from "../context/AuthContext";
  * Waiting screen can be closed and reopened without registering again.
  * Pointing this file at real tokens is the whole change the rest of the app
  * needs; the two methods below are its only surface.
+ *
+ * On iOS and Android the record lives in expo-secure-store (Keychain/Keystore),
+ * never in AsyncStorage. The iOS item is device-only: backups and moves to a
+ * new phone do not carry the signed-in session with them.
  */
 export type StoredAuth = {
   /** The server the phone was last connected to. Kept after signing out. */
@@ -26,18 +32,97 @@ export type StoredAuth = {
 
 const STORAGE_KEY = "hourly.session.v1";
 
+/**
+ * iOS: available after first unlock on this device only, so a backup or a
+ * restored phone does not carry the session. Android uses Keystore-backed
+ * storage automatically. No biometric prompt is required, so launch restore
+ * and sign-out do not get stuck behind a locked screen.
+ */
+const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
+
+function usesWebFallback() {
+  return Platform.OS === "web";
+}
+
+/**
+ * Removes an old plaintext copy after the secure copy is written. Cleanup is
+ * best effort: the secure record is already the source of truth, and a cleanup
+ * error must not fail a successful sign-in or restore.
+ */
+async function removeLegacyAsyncValue() {
+  await AsyncStorage.removeItem(STORAGE_KEY).catch(() => undefined);
+}
+
+/**
+ * expo-secure-store has no web implementation. The web build uses AsyncStorage
+ * only as a compatibility fallback; it is not OS-backed secure storage and
+ * must not hold production session secrets. Web sign-in must move to
+ * HTTP-only, same-site cookies before real authentication is added.
+ */
+async function readValue(): Promise<string | null> {
+  if (usesWebFallback()) {
+    return AsyncStorage.getItem(STORAGE_KEY);
+  }
+
+  const secure = await SecureStore.getItemAsync(STORAGE_KEY);
+
+  if (secure !== null) {
+    await removeLegacyAsyncValue();
+    return secure;
+  }
+
+  // Older builds kept the record in AsyncStorage. Move it once, and only
+  // remove the plaintext copy after the secure write succeeds.
+  const legacy = await AsyncStorage.getItem(STORAGE_KEY);
+
+  if (legacy !== null) {
+    await SecureStore.setItemAsync(STORAGE_KEY, legacy, SECURE_OPTIONS);
+    await removeLegacyAsyncValue();
+    return legacy;
+  }
+
+  return null;
+}
+
+async function writeValue(value: string): Promise<void> {
+  if (usesWebFallback()) {
+    await AsyncStorage.setItem(STORAGE_KEY, value);
+    return;
+  }
+
+  await SecureStore.setItemAsync(STORAGE_KEY, value, SECURE_OPTIONS);
+  await removeLegacyAsyncValue();
+}
+
 /** Writes are chained, so a sign-out cannot land after the sign-in that follows it. */
 let pendingWrite: Promise<void> = Promise.resolve();
 
 function write(stored: StoredAuth) {
   const value = JSON.stringify(stored);
-
-  pendingWrite = pendingWrite.then(
-    () => AsyncStorage.setItem(STORAGE_KEY, value),
-    () => AsyncStorage.setItem(STORAGE_KEY, value)
+  const result = pendingWrite.then(
+    () => writeValue(value),
+    () => writeValue(value)
   );
 
-  return pendingWrite;
+  pendingWrite = result.then(
+    () => undefined,
+    () => undefined
+  );
+
+  return result;
+}
+
+function isOrganization(value: unknown): boolean {
+  const organization = value as { id?: unknown; name?: unknown; slogan?: unknown } | null;
+
+  return Boolean(
+    organization &&
+      typeof organization.id === "number" &&
+      typeof organization.name === "string" &&
+      typeof organization.slogan === "string"
+  );
 }
 
 /** Only a record with the fields the tabs read is worth restoring. */
@@ -50,7 +135,9 @@ function isSession(value: unknown): value is AuthSession {
       session.userId &&
       typeof session.displayName === "string" &&
       typeof session.host === "string" &&
-      session.organization
+      typeof session.deviceLabel === "string" &&
+      (session.role === "admin" || session.role === "member") &&
+      isOrganization(session.organization)
   );
 }
 
@@ -66,8 +153,10 @@ function isPending(value: unknown): value is PendingWait {
       wait.userId &&
       typeof wait.displayName === "string" &&
       typeof wait.host === "string" &&
+      typeof wait.deviceLabel === "string" &&
       typeof wait.expiresAt === "number" &&
-      wait.organization &&
+      Number.isFinite(wait.expiresAt) &&
+      isOrganization(wait.organization) &&
       (wait.role === "admin" || wait.role === "member")
   );
 }
@@ -75,14 +164,18 @@ function isPending(value: unknown): value is PendingWait {
 export const sessionRepository = {
   /** Null the first time this phone runs, or when nothing usable was stored. */
   load: async (): Promise<StoredAuth | null> => {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await readValue();
 
     if (!raw) {
       return null;
     }
 
     try {
-      const parsed = JSON.parse(raw) as Partial<StoredAuth>;
+      const parsed = JSON.parse(raw) as Partial<StoredAuth> | null;
+
+      if (!parsed || typeof parsed !== "object") {
+        return null;
+      }
 
       return {
         host: typeof parsed.host === "string" ? parsed.host : null,
