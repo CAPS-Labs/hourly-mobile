@@ -20,8 +20,11 @@ import {
   WEEKDAY_SHORT,
 } from "../domain/dates";
 
-/** What a day's dot means: a shift the viewer signed up for, or an event for all. */
-export type CalendarMark = "signup" | "org";
+/** What a day's dot means: a signed-up shift, an event for all, or the goal deadline. */
+export type CalendarMark = "signup" | "org" | "deadline";
+
+/** Dot order, so a day shows every type present before any repeat. */
+const MARK_ORDER: CalendarMark[] = ["signup", "org", "deadline"];
 
 type Props = {
   /** Any day in the month to draw. */
@@ -240,6 +243,11 @@ export default function CalendarMonth({
 
           const day = Number(key.slice(-2));
           const marks = marksByDay[key] ?? [];
+          const hasDeadline = marks.includes("deadline");
+          const eventCount = marks.filter((mark) => mark !== "deadline").length;
+          // One dot per mark type, in a fixed order, so every type that is
+          // present stays visible inside the three-dot limit.
+          const dotMarks = MARK_ORDER.filter((mark) => marks.includes(mark));
           const selected = key === selectedKey;
           const today = key === todayKey;
 
@@ -261,9 +269,9 @@ export default function CalendarMonth({
                 month: "long",
                 day: "numeric",
                 year: "numeric",
-              })}, ${marks.length} ${marks.length === 1 ? "event" : "events"}${
-                today ? ", today" : ""
-              }${selected ? ", selected" : ""}`}
+              })}, ${eventCount} ${eventCount === 1 ? "event" : "events"}${
+                hasDeadline ? ", year goal deadline" : ""
+              }${today ? ", today" : ""}${selected ? ", selected" : ""}`}
               accessibilityState={{ selected }}
               style={styles.Cell}
             >
@@ -279,12 +287,16 @@ export default function CalendarMonth({
                 </Text>
 
                 <View style={styles.Dots}>
-                  {marks.slice(0, 3).map((mark, dotIndex) => (
+                  {dotMarks.map((mark, dotIndex) => (
                     <View
                       key={`${key}-${dotIndex}`}
                       style={[
                         styles.Dot,
-                        mark === "signup" ? styles.DotSignup : styles.DotOrg,
+                        mark === "signup"
+                          ? styles.DotSignup
+                          : mark === "deadline"
+                          ? styles.DotDeadline
+                          : styles.DotOrg,
                         selected && mark === "org" && styles.DotOrgSelected,
                       ]}
                     />
@@ -411,6 +423,9 @@ const styles = StyleSheet.create({
   DotOrg: {
     borderWidth: 1.5,
     borderColor: Colors.calendarDot,
+  },
+  DotDeadline: {
+    backgroundColor: Colors.danger,
   },
   DotOrgSelected: {
     borderColor: Colors.text,

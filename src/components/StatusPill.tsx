@@ -14,7 +14,7 @@ import Animated, {
 
 import { Colors } from "../constants/colors";
 
-export type RequestStatus = "pending" | "approved" | "denied";
+export type RequestStatus = "pending" | "approved" | "denied" | "goal";
 
 type Props = {
   status: RequestStatus;
@@ -22,18 +22,20 @@ type Props = {
   textStyle?: StyleProp<TextStyle>;
 };
 
-const ORDER: RequestStatus[] = ["pending", "approved", "denied"];
+const ORDER: RequestStatus[] = ["pending", "approved", "denied", "goal"];
 
 const LABELS: Record<RequestStatus, string> = {
   pending: "Pending",
   approved: "Approved",
   denied: "Denied",
+  goal: "Goal met",
 };
 
 const PALETTE: Record<RequestStatus, { background: string; text: string }> = {
   pending: { background: Colors.accentBlueSoft, text: Colors.accentBlue },
   approved: { background: Colors.successSoft, text: Colors.success },
   denied: { background: Colors.dangerSoft, text: Colors.danger },
+  goal: { background: Colors.successSoft, text: Colors.success },
 };
 
 const PADDING_HORIZONTAL = 10;
@@ -169,8 +171,13 @@ export default function StatusPill({ status, style, textStyle }: Props) {
   const animatedContainerStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       progress.value,
-      [0, 1, 2],
-      [PALETTE.pending.background, PALETTE.approved.background, PALETTE.denied.background]
+      [0, 1, 2, 3],
+      [
+        PALETTE.pending.background,
+        PALETTE.approved.background,
+        PALETTE.denied.background,
+        PALETTE.goal.background,
+      ]
     ),
   }));
 
@@ -181,8 +188,13 @@ export default function StatusPill({ status, style, textStyle }: Props) {
   const animatedTextStyle = useAnimatedStyle(() => ({
     color: interpolateColor(
       progress.value,
-      [0, 1, 2],
-      [PALETTE.pending.text, PALETTE.approved.text, PALETTE.denied.text]
+      [0, 1, 2, 3],
+      [
+        PALETTE.pending.text,
+        PALETTE.approved.text,
+        PALETTE.denied.text,
+        PALETTE.goal.text,
+      ]
     ),
   }));
 

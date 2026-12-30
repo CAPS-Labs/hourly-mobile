@@ -9,6 +9,7 @@ import ErrorBoundary from "./src/components/ErrorBoundary";
 import { ToastProvider } from "./src/components/Toast";
 import { AppStateProvider } from "./src/context/AppStateContext";
 import { AuthProvider } from "./src/context/AuthContext";
+import { YearGoalProvider } from "./src/context/YearGoalContext";
 import RootNavigation from "./src/navigation/RootNavigation";
 
 /**
@@ -41,11 +42,13 @@ export default function App() {
       >
         <AuthProvider>
           <AppStateProvider>
-            <ToastProvider>
-              {/* The app is always dark, so keep the status-bar text light. */}
-              <StatusBar style="light" />
-              <RootNavigation />
-            </ToastProvider>
+            <YearGoalProvider>
+              <ToastProvider>
+                {/* The app is always dark, so keep the status-bar text light. */}
+                <StatusBar style="light" />
+                <RootNavigation />
+              </ToastProvider>
+            </YearGoalProvider>
           </AppStateProvider>
         </AuthProvider>
       </SafeAreaProvider>

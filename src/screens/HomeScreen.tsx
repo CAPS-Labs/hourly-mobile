@@ -12,6 +12,7 @@ import ShiftNotices from "../components/ShiftNotices";
 import SquishyPressable from "../components/SquishyPressable";
 import SubmitHoursModal from "../components/SubmitHoursModal";
 import AccountMenu from "../components/AccountMenu";
+import YearGoalDashboard from "../components/YearGoalDashboard";
 import { Colors } from "../constants/colors";
 import { useAppState } from "../context/AppStateContext";
 import { isAdmin } from "../domain/access";
@@ -80,6 +81,8 @@ function MemberHome() {
             <Text style={styles.StatLabel}>Your Hours</Text>
           </View>
         </View>
+
+        <YearGoalDashboard />
 
         <SquishyPressable
           onPress={() => setSubmitVisible(true)}
