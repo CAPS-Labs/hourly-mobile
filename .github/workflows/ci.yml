@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Typecheck, tests and web export
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Check for code-related changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.event.after }}
+        run: |
+          zero_sha="0000000000000000000000000000000000000000"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            if [ -z "$PR_BASE_SHA" ]; then
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            diff_range="$PR_BASE_SHA...HEAD"
+          else
+            if [ -z "$PUSH_BEFORE_SHA" ] || [ "$PUSH_BEFORE_SHA" = "$zero_sha" ] || [ -z "$PUSH_AFTER_SHA" ]; then
+              echo "code=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            diff_range="$PUSH_BEFORE_SHA..$PUSH_AFTER_SHA"
+          fi
+          changed_files=$(git diff --name-only "$diff_range" || true)
+          if [ -z "$changed_files" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          code_pattern='(^|/)[^/]+\.(ts|tsx|js|jsx|mjs|cjs|json|png|jpe?g|gif|svg|webp)$|^\.github/workflows/|^assets/'
+          if printf '%s\n' "$changed_files" | grep -Eq "$code_pattern"; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up Node.js 24
+        if: steps.changes.outputs.code == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        if: steps.changes.outputs.code == 'true'
+        run: npm ci
+      - name: Typecheck
+        if: steps.changes.outputs.code == 'true'
+        run: npx tsc --noEmit
+      - name: Run tests
+        if: steps.changes.outputs.code == 'true'
+        run: npm test
+      - name: Export web build
+        if: steps.changes.outputs.code == 'true'
+        run: npx expo export -p web
