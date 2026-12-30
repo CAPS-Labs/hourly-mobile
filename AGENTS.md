@@ -25,7 +25,7 @@
 - Submit code changes through a PR. PRs must be reviewed and approved before merging.
 - If a change introduces or removes any dependencies, clearly list each dependency added or removed in the PR description.
 - Do not alter unrelated code or formatting. Preserve existing behavior unless the task explicitly requires a behavior change.
-- Read `CONTRIBUTING.md` before making process or GitHub contribution decisions.
+- Read `CONTRIBUTING.md` and follow its guidelines and requirements for contributions.
 - Use branch protection and required CI where repository settings allow it. Do not merge with failing checks or bypass review controls for normal changes.
 - Apply least privilege to development credentials, automation, tokens, and repository/workflow permissions. Never use personal production credentials for development or CI.
 - Treat security-critical changes as threat-model changes. Before editing auth, authorization, persistence, QR/deep-link handling, or server communication, document the trusted boundary and identify the expected attacker and failure modes.
