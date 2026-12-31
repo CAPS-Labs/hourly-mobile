@@ -40,6 +40,8 @@ export default function RosterScreen({ navigation }: Props) {
     organizationTotalHours,
     viewerRole,
     membershipsOf,
+    rosterFailed,
+    retryRoster,
   } = useAppState();
   const { waiting } = useAuth();
   const topPadding = useTabTopPadding();
@@ -51,6 +53,25 @@ export default function RosterScreen({ navigation }: Props) {
       <MessageScreen
         title="Admins only"
         message="Only organization admins can see the roster and manage volunteers."
+      />
+    );
+  }
+
+  if (rosterFailed) {
+    return (
+      <MessageScreen
+        title="Roster unavailable"
+        message="This phone's roster couldn't be read. Nothing on it can be changed until it loads."
+        back={
+          <Pressable
+            onPress={() => void retryRoster()}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading the roster"
+            style={({ pressed }) => [styles.RetryButton, pressed && { opacity: 0.85 }]}
+          >
+            <Text style={styles.RetryButtonText}>Try again</Text>
+          </Pressable>
+        }
       />
     );
   }
@@ -221,6 +242,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  RetryButton: {
+    alignSelf: "flex-start",
+    backgroundColor: Colors.primary,
+    borderRadius: 999,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    marginBottom: 18,
+  },
+  RetryButtonText: {
+    color: Colors.text,
+    fontSize: 15,
+    fontWeight: "600",
+  },
   List: {
     flex: 1,
   },
@@ -307,7 +341,7 @@ const styles = StyleSheet.create({
   ClearButton: {
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.24)",
+    borderColor: Colors.borderBold,
     borderRadius: 999,
     paddingVertical: 7,
     paddingHorizontal: 12,

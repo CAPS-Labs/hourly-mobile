@@ -10,6 +10,23 @@ import type { Member } from "../types/models";
  */
 const STORAGE_KEY = "hourly.roster.v1";
 
+/** A saved roster that cannot be read, kept apart from a missing one. */
+export class RosterUnreadableError extends Error {
+  constructor() {
+    super("The saved roster could not be read.");
+    this.name = "RosterUnreadableError";
+  }
+}
+
+/**
+ * Moves an unreadable value to a backup key. The copy must succeed before the
+ * live key is cleared: a failed copy leaves the only surviving data in place.
+ */
+async function setAsideUnreadable(raw: string): Promise<void> {
+  await AsyncStorage.setItem(`${STORAGE_KEY}.unreadable.${Date.now()}`, raw);
+  await AsyncStorage.removeItem(STORAGE_KEY);
+}
+
 function isMember(value: unknown): value is Member {
   const member = value as Partial<Member> | null;
 
@@ -36,17 +53,21 @@ export const rosterRepository = {
       return null;
     }
 
+    let parsed: unknown;
+
     try {
-      const parsed = JSON.parse(raw);
-
-      if (!Array.isArray(parsed)) {
-        return null;
-      }
-
-      return parsed.filter(isMember);
+      parsed = JSON.parse(raw);
     } catch {
-      return null;
+      await setAsideUnreadable(raw);
+      throw new RosterUnreadableError();
     }
+
+    if (!Array.isArray(parsed)) {
+      await setAsideUnreadable(raw);
+      throw new RosterUnreadableError();
+    }
+
+    return parsed.filter(isMember);
   },
 
   save: async (members: Member[]): Promise<void> => {

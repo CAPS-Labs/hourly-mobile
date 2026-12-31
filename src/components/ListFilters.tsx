@@ -47,7 +47,7 @@ export default function ListFilters({
         value={query}
         onChangeText={onChangeQuery}
         placeholder={placeholder}
-        placeholderTextColor="#777"
+        placeholderTextColor={Colors.textMuted}
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderColor: Colors.borderSubtle,
     marginBottom: 10,
   },
   Chips: {
@@ -102,11 +102,11 @@ const styles = StyleSheet.create({
   },
   Chip: {
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
+    borderColor: Colors.borderStrong,
     borderRadius: 999,
     paddingVertical: 7,
     paddingHorizontal: 12,
-    backgroundColor: "rgba(255, 255, 255, 0.03)",
+    backgroundColor: Colors.surfaceTint,
   },
   ChipActive: {
     backgroundColor: Colors.primary,

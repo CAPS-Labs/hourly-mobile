@@ -96,8 +96,8 @@ export default function SignInCodeCard({ code, personName, host, meta, hint }: P
           <QRCode
             value={buildEnrollPayload(code, qrHost)}
             size={168}
-            backgroundColor="#ffffff"
-            color="#000000"
+            backgroundColor={Colors.white}
+            color={Colors.black}
           />
         </View>
       )}
@@ -145,20 +145,20 @@ const styles = StyleSheet.create({
   PersonPill: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(143, 208, 138, 0.45)",
-    backgroundColor: "rgba(143, 208, 138, 0.14)",
+    borderColor: Colors.successBorderSoft,
+    backgroundColor: Colors.successSoft,
     paddingVertical: 6,
     paddingHorizontal: 12,
     marginBottom: 14,
   },
   PersonText: {
-    color: "#8FD08A",
+    color: Colors.success,
     fontSize: 12,
     fontWeight: "600",
     textAlign: "center",
   },
   QRWrap: {
-    backgroundColor: "#ffffff",
+    backgroundColor: Colors.white,
     padding: 12,
     borderRadius: 12,
   },
@@ -181,13 +181,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.2)",
-    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    borderColor: Colors.borderStrong,
+    backgroundColor: Colors.surfaceSubtle,
     paddingHorizontal: 10,
   },
   CopyButtonDone: {
-    borderColor: "rgba(143, 208, 138, 0.6)",
-    backgroundColor: "rgba(143, 208, 138, 0.14)",
+    borderColor: Colors.successBorder,
+    backgroundColor: Colors.successSoft,
   },
   CopyText: {
     color: Colors.text,
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   CopyTextDone: {
-    color: "#8FD08A",
+    color: Colors.success,
   },
   NoHostHint: {
     color: Colors.secondaryText,

@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { Colors } from "../constants/colors";
+import { Colors, successAlpha } from "../constants/colors";
 
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 
@@ -78,7 +78,7 @@ const GlowInput = forwardRef<TextInput, GlowInputProps>(function GlowInput(
     if (Platform.OS === "web") {
       return {
         borderColor,
-        boxShadow: `0 0 ${radius}px rgba(143, 208, 138, ${glow})`,
+        boxShadow: `0 0 ${radius}px ${successAlpha(glow)}`,
       };
     }
 
